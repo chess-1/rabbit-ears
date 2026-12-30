@@ -42,7 +42,7 @@ class Graphics {
     x.fillStyle = '#fff'; x.font = f; x.textBaseline = 'middle'; x.fillText(text, padL * u + d, h / 2 + 0.1 * u);
     return toYuv(c);
   }
-  tag(text) { return this.tags[text] ||= this.box(text, '#0b0d10', even(4.2 * this.u), 2.7, 1.2, 1.2, text === 'PAUSED' ? '#ffc857' : '#ff4b3e'); }
+  tag(text) { return this.tags[text] ||= this.box(text, '#0b0d10', even(4.2 * this.u), 2.7, 1.2, 1.2, '#ff4b3e'); }
   setMessages(list) {
     list = list.map((t) => t.trim()).filter(Boolean); if (!list.length) { this.msg = null; return; }
     const u = this.u, f = `${3 * u}px ${TEXT}`; measure.font = f;

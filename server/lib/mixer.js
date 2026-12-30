@@ -9,7 +9,7 @@ class Mixer {
     Object.assign(this, { W, H, fps, main, graphics, cfg, dir, encoder });
     this.frameBytes = W * H * 3 / 2; this.soundBytes = 48000 / fps * 4; this.silence = Buffer.alloc(this.soundBytes);
     this.status = 'off'; this.mix = 0; this.fade = null; this.camera = null; this.t = 0; this.onAirFrames = 0; this.notice = '';
-    this.off = null; this.base = null; this.out = null; this.pool = []; this.waiting = 0; this.late = 0;
+    this.off = null; this.out = null; this.pool = []; this.waiting = 0; this.late = 0;
     this.startEncoder(); this.t0 = performance.now(); this.n = 0; this.loop();
   }
   startEncoder() {
@@ -47,7 +47,7 @@ class Mixer {
     this.t++;
     const live = this.status === 'live', camOn = live && (this.mix > 0 || !!this.fade && this.fade.end === 1);
     const cam = this.camera ? this.camera.next(camOn) : { frame: null, sound: null };
-    let frame = this.off, sound = this.silence, tag = this.status === 'paused' ? 'PAUSED' : '';
+    let frame = this.off, sound = this.silence, tag = '';
     if (live) {
       if (this.fade) { const f = this.fade; f.n++; this.mix = f.from + (f.end - f.from) * f.n / f.total; if (f.n >= f.total) { this.mix = f.end; this.fade = null; } }
       this.watchCamera();
@@ -58,13 +58,13 @@ class Mixer {
       const cs = this.cfg.cameraSound && !camLost && cam.sound || this.silence, vs = vid && vid.sound || this.silence;
       if (m <= 0) { frame = vf; sound = vs; } else if (m >= 1) { frame = cf; sound = cs; }
       else { frame = this.blend(vf, cf, m); sound = this.blendSound(vs, cs, m); }
-      this.base = frame; this.onAirFrames++;
-    } else if (this.status === 'paused') { frame = this.base || this.off; this.onAirFrames++; }
+      this.onAirFrames++;
+    }                                                                  // paused looks the same as off air to viewers, and picks up where it was
     if (!frame) return;
     if (this.waiting > this.fps) { this.late++; return; }               // encoder is behind: skip picture and sound together
     const out = this.pool.pop() || Buffer.allocUnsafe(this.frameBytes);
     frame.copy(out);
-    if (this.status !== 'off') this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tag });
+    if (live) this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tag });
     this.out = out;
     const p = this.enc; if (!p.stdin.writable || p.exitCode !== null) return;
     this.waiting++;
@@ -90,7 +90,7 @@ class Mixer {
   }
   start() { if (this.status === 'off') { this.onAirFrames = 0; if (this.mix < 1) this.main.play(); } this.status = 'live'; }
   pause() { if (this.status === 'live') this.status = 'paused'; }
-  stop() { this.status = 'off'; this.fade = null; this.mix = 0; this.base = null; this.main.reset(); }
+  stop() { this.status = 'off'; this.fade = null; this.mix = 0; this.main.reset(); }
   setMain(m) { if (m === this.main) return; const old = this.main; this.main = m; if (this.status !== 'off' && (this.mix < 1 || this.fade)) m.play(); old.reset(); }
   // Small raw picture for the control room monitors.
   preview(which) {

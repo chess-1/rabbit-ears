@@ -35,6 +35,7 @@ class Channel {
   guide(now = Date.now(), hours = 5) {
     const m = this.mixer, base = { id: this.id, name: this.cfg.name, status: m.status }, whole = (kind, title) => ({ ...base, items: [{ kind, title }] });
     if (m.status === 'off') return whole('off', 'Off air');
+    if (m.status === 'paused') return whole('off', this.cfg.offText || 'Paused');
     if (this.showing === 'camera') return whole('camera', this.camera ? this.camera.name : 'Live camera');
     if (this.showing === 'pictures') return whole('pictures', this.cfg.pictures.title || 'Pictures');
     const p = this.playlist, items = p.schedule(now, now + hours * 3600e3).map((x) => ({ kind: x.kind, title: (x.kind === 'next' ? 'Up next: ' : '') + p.title(x.name), start: x.start, end: x.end }));
