@@ -1,5 +1,14 @@
 # Changes
 
+## 0.8.3
+- Pausing shows viewers the "nothing is playing" picture, and carries on where it was
+- Pick a show in the guide for its name, length, start and end. Pick it again to watch that channel. Arrow keys work too
+
+## 0.8.2
+- Watching fills the whole screen. Move the mouse or tap for Guide and Sound
+- The LIVE tag shows only while a camera is on
+- The guide fills the window too, and unlocking a channel opens it
+
 ## 0.8.1
 - On a Mac, the control room is now inside the app instead of a browser
 
