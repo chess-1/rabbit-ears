@@ -1,5 +1,8 @@
 # Changes
 
+## 0.12.2
+- Sound: Channel Previews keeps its own on or off when you leave it and come back
+
 ## 0.12.1
 - Sound: Channel Previews has its own, off every time you go to it. The other channels share one on or off, and everything starts off when the page opens. The live view on Home works the same way
 
