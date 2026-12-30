@@ -17,8 +17,10 @@ gunzip -t ff.gz 2>/dev/null || curl -fsSL --retry 5 --retry-all-errors "$from.gz
 chmod 755 "$res/runtime/bin/"*
 
 echo "== Server"
-mkdir "$res/server"; cp -R "$root/server/"{server.js,start.sh,package.json,package-lock.json,README.md,lib,public} "$res/server/"
-(cd "$res/server" && npm ci --omit=dev --no-audit --no-fund --os=darwin --cpu=arm64); rm -rf "$res/server/node_modules/.bin"; ls "$res/server/node_modules/@napi-rs"; [ -d "$res/server/node_modules/@napi-rs/canvas-darwin-arm64" ]
+mkdir "$res/server"; cp -R "$root/server/"{server.js,main.js,start.sh,package.json,package-lock.json,README.md,lib,public} "$res/server/"
+(cd "$res/server" && npm ci --omit=dev --no-audit --no-fund --os=darwin --cpu=arm64); rm -rf "$res/server/node_modules/.bin"
+# macOS blocks unsigned Mac libraries outside the app, and the server runs from a copy, so it must not hold any
+if find "$res/server" -type f -exec file {} + | grep Mach-O; then echo "The server holds a Mac library"; exit 1; fi
 
 echo "== App"
 stub() { mkdir -p "$(dirname "sdk/$1")"; printf -- "--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64-macos ]\ninstall-name: '%s'\ncurrent-version: 1\ncompatibility-version: 1\nexports:\n  - targets: [ arm64-macos ]\n    symbols: [ _none ]\n...\n" "$2" > "sdk/$1"; }

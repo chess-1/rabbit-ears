@@ -68,8 +68,9 @@ static NSString *const Control = @"http://localhost:8081";
     started = YES; const char *bad = start_server([[[NSBundle mainBundle] resourcePath] fileSystemRepresentation], [home fileSystemRepresentation], [log fileSystemRepresentation]);
     if (bad) [self say:@"Rabbit Ears could not start" then:[NSString stringWithUTF8String:bad]];
   } else if (server && !alive()) {
-    NSString *text = [NSString stringWithContentsOfFile:log encoding:4 error:NULL]; NSUInteger n = [text length];
-    [self say:@"The server stopped" then:n ? [text substringFromIndex:n > 160 ? n - 160 : 0] : @"Quit Rabbit Ears and open it again."];
+    NSString *text = [NSString stringWithContentsOfFile:log encoding:4 error:NULL]; NSArray *lines = [text componentsSeparatedByString:@"\n"]; NSString *why = nil;
+    for (NSUInteger i = 0; !why && i < [lines count]; i++) if ([[lines objectAtIndex:i] hasPrefix:@"Error: "]) why = [[lines objectAtIndex:i] substringFromIndex:7];
+    [self say:@"The server stopped" then:[(why ? [why stringByAppendingString:@"\n\n"] : @"") stringByAppendingString:@"Quit Rabbit Ears and open it again. The full story is in Library/Logs/Rabbit Ears.log."]];
   }                                                      // restarting after an update: the control room says so itself
 }
 

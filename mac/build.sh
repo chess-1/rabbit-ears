@@ -21,8 +21,10 @@ file "$ff"; if otool -L "$ff" | tail -n +2 | grep -vE '^[[:space:]]*(/usr/lib|/S
 grep -aq h264_videotoolbox "$ff" && echo "has the Mac's own video encoder" || echo "WARNING: no videotoolbox"
 
 echo "== Server"
-mkdir "$res/server"; cp -R "$root/server/"{server.js,start.sh,package.json,package-lock.json,README.md,lib,public} "$res/server/"
-(cd "$res/server" && npm ci --omit=dev --no-audit --no-fund --os=darwin --cpu="$arch"); ls "$res/server/node_modules/@napi-rs"; [ -d "$res/server/node_modules/@napi-rs/canvas-darwin-$arch" ]
+mkdir "$res/server"; cp -R "$root/server/"{server.js,main.js,start.sh,package.json,package-lock.json,README.md,lib,public} "$res/server/"
+(cd "$res/server" && npm ci --omit=dev --no-audit --no-fund --os=darwin --cpu="$arch")
+# macOS blocks unsigned Mac libraries outside the app, and the server runs from a copy, so it must not hold any
+if find "$res/server" -type f -exec file {} + | grep Mach-O; then echo "The server holds a Mac library"; exit 1; fi
 
 echo "== App"
 target=arm64; [ "$arch" = x64 ] && target=x86_64

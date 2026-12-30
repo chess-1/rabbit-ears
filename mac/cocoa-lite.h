@@ -15,7 +15,7 @@ __attribute__((objc_root_class)) @interface NSObject { Class isa; }
 - (void)performSelectorInBackground:(SEL)s withObject:(id)o; - (void)performSelectorOnMainThread:(SEL)s withObject:(id)o waitUntilDone:(BOOL)w; - (void)performSelector:(SEL)s withObject:(id)o afterDelay:(double)d;
 @end
 @interface NSString : NSObject
-- (NSUInteger)length; - (NSString *)substringFromIndex:(NSUInteger)i; - (BOOL)hasPrefix:(NSString *)s; - (NSString *)stringByAppendingString:(NSString *)s; - (NSString *)stringByAppendingPathComponent:(NSString *)s; - (const char *)fileSystemRepresentation;
+- (NSUInteger)length; - (NSString *)substringFromIndex:(NSUInteger)i; - (BOOL)hasPrefix:(NSString *)s; - (id)componentsSeparatedByString:(NSString *)s; - (NSString *)stringByAppendingString:(NSString *)s; - (NSString *)stringByAppendingPathComponent:(NSString *)s; - (const char *)fileSystemRepresentation;
 + (id)stringWithFormat:(NSString *)f, ...; + (id)stringWithUTF8String:(const char *)s; + (id)stringWithContentsOfFile:(NSString *)p encoding:(NSUInteger)e error:(NSError **)x;
 @end
 @interface NSConstantString : NSString @end
