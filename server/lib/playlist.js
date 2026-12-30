@@ -1,0 +1,129 @@
+'use strict';
+// The running order: every video in the folder, in your order, looping back to the top.
+const fs = require('fs'), path = require('path');
+const { spawn } = require('child_process'), { Decoder, probe, FFMPEG } = require('./decoder');
+const TYPES = new Set(['.mp4', '.m4v', '.mov', '.mkv', '.avi', '.wmv', '.asf', '.webm', '.flv', '.mpg', '.mpeg', '.vob', '.ts', '.mts', '.m2ts', '.3gp', '.ogv', '.divx', '.mxf']);
+
+// When a video that is ready at this moment may start: the next quarter hour, say. Up to a minute late still counts, since the clock reads the same.
+// (unless the last video began in that same minute: then it is the next one's turn to wait).
+function slot(ms, minutes, began = -Infinity) {
+  if (!minutes) return ms; const step = minutes * 60000, off = new Date(ms).getTimezoneOffset() * 60000, local = ms - off, at = Math.floor(local / step) * step;
+  return local - at < 60000 && began < at + off ? ms : at + step + off;
+}
+// One picture from about a quarter of the way in, filling the screen. ffmpeg picks a typical one, so not a black or blurred moment.
+function still(file, seconds, w, h) {
+  return new Promise((ok) => {
+    const at = seconds * (0.22 + Math.random() * 0.06), out = [], p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', at.toFixed(2), '-i', file, '-map', '0:v:0', '-vf', `thumbnail=40,scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},format=rgba`, '-frames:v', '1', '-f', 'rawvideo', 'pipe:1'], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 });
+    p.stdout.on('data', (b) => out.push(b)); p.on('error', () => ok(null)); p.on('close', () => { const b = Buffer.concat(out); ok(b.length === w * h * 4 ? b : null); });
+  });
+}
+
+class Playlist {
+  constructor({ dir, cfg, save, w, h, fps, graphics }) {
+    Object.assign(this, { dir, cfg, save, w, h, fps, graphics, wait: null, card: null, items: [], cur: null, dec: null, pre: null, played: 0, sizes: new Map(), last: null });
+    this.scan(); this.timer = setInterval(() => this.scan(), 2000);
+  }
+  title(name) { return this.cfg.titles[name] || path.parse(name).name; }
+  async scan() {
+    if (this.scanning) return; this.scanning = true;
+    try {
+      const names = fs.readdirSync(this.dir).filter((n) => !n.startsWith('.') && TYPES.has(path.extname(n).toLowerCase()));
+      const have = new Set(names);
+      if (this.items.some((i) => !have.has(i.name))) this.items = this.items.filter((i) => have.has(i.name));
+      for (const name of names.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
+        if (this.cfg.hidden.includes(name) || this.items.some((i) => i.name === name)) continue;
+        const { size, mtimeMs } = fs.statSync(path.join(this.dir, name)), key = size + ':' + mtimeMs;
+        // wait until a file has stopped growing before using it
+        if (this.sizes.get(name) !== key && Date.now() - mtimeMs < 4000) { this.sizes.set(name, key); continue; }
+        const p = await probe(path.join(this.dir, name));
+        this.items.push({ name, seconds: p.seconds, audio: p.audio, bad: !p.ok });
+      }
+      const rank = (n) => { const i = this.cfg.order.indexOf(n); return i < 0 ? 1e9 : i; };
+      this.items.sort((a, b) => rank(a.name) - rank(b.name));
+      const order = this.items.map((i) => i.name);
+      if (order.length && order.join('\n') !== this.cfg.order.join('\n')) { this.cfg.order = order; this.save(); }
+    } catch (e) { console.error('Could not read the video folder: ' + e.message); }
+    this.scanning = false;
+  }
+  get playable() { return this.items.filter((i) => !i.bad); }
+  after(name) { const p = this.playable; if (!p.length) return null; return p[(p.findIndex((i) => i.name === name) + 1) % p.length]; }
+  openItem(item, at = 0) { return { name: item.name, item, at, dec: new Decoder({ input: [...(at ? ['-ss', String(at)] : []), '-i', path.join(this.dir, item.name)], w: this.w, h: this.h, fps: this.fps, audio: item.audio }) }; }
+  play(name, at = 0) {
+    this.reset();
+    const item = this.playable.find((i) => i.name === name) || this.playable[0];
+    if (item) this.use(this.openItem(item, item.name === name && at < item.seconds - 5 ? at : 0));
+  }
+  use(o) { this.cur = o.name; this.item = o.item; this.dec = o.dec; this.played = Math.round((o.at || 0) * this.fps); this.began = false; this.wait = null; this.card = null; }
+  reset() { if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = this.wait = this.card = null; this.cur = null; this.played = 0; this.last = null; }
+  get minutes() { return this.cfg.space.on ? this.cfg.space.minutes : 0; }
+  // The video after this one, even if this one was removed while its "Up next" screen is showing.
+  nextUp() { const p = this.playable; return this.wait && !p.some((i) => i.name === this.cur) ? p.find((i) => i.name === this.wait.name) || p[0] : this.after(this.cur); }
+  // Between videos: a screen saying what is next, until the clock reaches its start time.
+  hold(name, until) { if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = null; this.wait = { name, until, from: Date.now() }; this.drawCard(); }
+  // After a restart in the middle of an "Up next" screen.
+  playAfter(name) { this.reset(); const nx = this.after(name), at = slot(Date.now(), this.minutes); if (!nx) return; if (at <= Date.now()) return this.play(nx.name); this.cur = name; this.hold(nx.name, at); }
+  respace() { if (this.wait) { this.wait.until = slot(Date.now(), this.minutes); this.drawCard(); } }
+  // Got ready a little early, so it is there the moment the video ends.
+  drawCard(name = this.wait.name, until = this.wait.until) {
+    const key = [name, until, this.title(name)].join('\n'), item = this.items.find((i) => i.name === name); if (!item || this.card && this.card.key === key) return;
+    const c = this.card = { key, frame: null };
+    still(path.join(this.dir, name), item.seconds, this.w, this.h).then((pic) => { if (this.card === c) c.frame = this.graphics.upNext({ pic, title: this.title(name), at: until }); }).catch((e) => console.error('The up next screen could not be drawn: ' + e.message));
+  }
+  waiting() {
+    const w = this.wait, nx = this.nextUp(), now = Date.now(); if (!nx) { this.reset(); return true; }
+    if (nx.name !== w.name) { w.name = nx.name; if (this.pre) this.pre.dec.stop(); this.pre = null; }
+    this.drawCard();
+    if (w.until - now < 3000 && !this.pre) this.pre = this.openItem(nx);
+    if (now < w.until) { if (this.card && this.card.frame) this.last = this.card.frame; return true; }
+    const o = this.pre || this.openItem(nx); this.pre = null; this.use(o); return false;
+  }
+  next() {
+    if (this.wait && this.waiting()) return { frame: this.last, sound: null };
+    if (!this.dec) { if (!this.playable.length) return { frame: null, sound: null }; this.play(); }
+    const left = this.item.seconds - this.played / this.fps, nx = this.after(this.cur);
+    // open the next video early so there is no gap
+    const over = Date.now() + left * 1000, began = Date.now() - this.played / this.fps * 1000, at = slot(over, this.minutes, began);
+    if (nx && left < 25 && this.minutes && at > over) this.drawCard(nx.name, at);
+    if (nx && left < 3 && at <= over && !this.pre) this.pre = this.openItem(nx);
+    if (this.pre && (!nx || this.pre.name !== nx.name)) { this.pre.dec.stop(); this.pre = null; }
+    if (this.dec.done) {
+      if (!this.began) this.item.bad = true;   // could not be played at all: skip it from now on
+      this.dec.stop();
+      const go = slot(Date.now(), this.minutes, began); if (nx && this.began && go > Date.now()) { this.hold(nx.name, go); return { frame: this.last, sound: null }; }
+      const o = this.pre || (this.after(this.cur) && this.openItem(this.after(this.cur)));
+      this.pre = null;
+      if (!o) { this.reset(); return { frame: null, sound: null }; }
+      this.use(o);
+    }
+    const n = 48000 / this.fps * 4;
+    if (!this.dec.ready(n)) return { frame: this.last, sound: null };
+    const f = this.dec.frame(); this.played++; this.began = true; this.last = f;
+    return { frame: f, sound: this.item.audio ? this.dec.sound(n) : null };
+  }
+  // Now and later, with real times. The guide and the control room both read this.
+  schedule(now = Date.now(), end = now + 5 * 3600e3) {
+    const list = this.playable, out = []; if (!this.cur || !list.length) return out; let t, i;
+    if (this.wait) { const nx = this.nextUp(); t = Math.max(now, this.wait.until); out.push({ kind: 'next', name: nx.name, start: this.wait.from, end: t }); i = list.indexOf(nx); }
+    else { i = Math.max(0, list.findIndex((x) => x.name === this.cur)); t = now - this.played / this.fps * 1000; }
+    while (t < end && out.length < 300) { const v = list[i % list.length], stop = t + Math.max(1, v.seconds) * 1000, to = slot(stop, this.minutes, t); out.push({ kind: 'video', name: v.name, start: Math.round(t), end: Math.round(stop) });
+      if (to > stop) out.push({ kind: 'next', name: list[(i + 1) % list.length].name, start: Math.round(stop), end: Math.round(to) });   // the wait for the next start time
+      t = to; i++; }
+    return out;
+  }
+  move(name, d) {
+    const i = this.items.findIndex((x) => x.name === name), j = i + d;
+    if (i < 0 || j < 0 || j >= this.items.length) return;
+    [this.items[i], this.items[j]] = [this.items[j], this.items[i]];
+    this.cfg.order = this.items.map((x) => x.name); this.save();
+  }
+  remove(name) {
+    if (!this.items.some((i) => i.name === name)) return;
+    const wasOn = this.cur === name, nx = this.after(name);
+    this.items = this.items.filter((i) => i.name !== name);
+    this.cfg.hidden.push(name); this.cfg.order = this.items.map((x) => x.name); this.save();
+    if (wasOn && !this.wait) { this.reset(); if (nx && nx.name !== name) this.play(nx.name); }
+  }
+  unhide(name) { this.cfg.hidden = this.cfg.hidden.filter((n) => n !== name); this.items = this.items.filter((i) => i.name !== name); this.save(); }
+}
+Playlist.prototype.close = function () { clearInterval(this.timer); this.reset(); };
+module.exports = { Playlist, TYPES, slot };

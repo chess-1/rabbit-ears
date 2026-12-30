@@ -1,0 +1,86 @@
+'use strict';
+// Runs one ffmpeg that turns a file or camera into raw pictures and sound we can mix.
+const { spawn } = require('child_process');
+const FFMPEG = process.env.FFMPEG || 'ffmpeg';
+
+class Decoder {
+  constructor({ input, w, h, fps, audio, live }) {
+    this.frameBytes = w * h * 3 / 2;
+    this.frames = []; this.part = null; this.partLen = 0;
+    this.audio = []; this.audioLen = 0;
+    this.maxFrames = 20; this.maxAudio = 48000 * 4 * 2;
+    this.live = live; this.hasAudio = audio; this.ended = false; this.err = ''; this.lastFrameAt = 0; this.got = 0;
+    const vf = `scale=${w}:${h}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad=${w}:${h}:-1:-1:black,setsar=1,fps=${fps},format=yuv420p`;
+    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', ...input,
+      '-map', '0:v:0', '-vf', vf, '-f', 'rawvideo', 'pipe:1'];
+    // aresample pads gaps so sound stays lined up with the picture
+    if (audio) args.push('-map', '0:a:0', '-af', 'aresample=48000:async=1:first_pts=0', '-ac', '2', '-f', 's16le', 'pipe:3');
+    this.p = spawn(FFMPEG, args, { stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
+    this.p.stdout.on('data', (b) => this.onVideo(b));
+    this.p.stdio[3].on('data', (b) => { this.audio.push(b); this.audioLen += b.length; this.flow(); });
+    this.p.stdio[3].on('end', () => { this.soundOver = true; });
+    this.p.stderr.on('data', (b) => { this.err = (this.err + b).slice(-4000); });
+    this.p.on('error', (e) => { this.err = e.message; this.ended = true; });
+    this.p.on('close', () => { this.ended = true; });
+    for (const s of [this.p.stdout, this.p.stdio[3], this.p.stderr]) s.on('error', () => {});
+  }
+  onVideo(b) {
+    let o = 0;
+    while (o < b.length) {
+      if (!this.part) { this.part = Buffer.allocUnsafe(this.frameBytes); this.partLen = 0; }
+      const n = Math.min(b.length - o, this.frameBytes - this.partLen);
+      b.copy(this.part, this.partLen, o, o + n); this.partLen += n; o += n;
+      if (this.partLen === this.frameBytes) { this.frames.push(this.part); this.part = null; this.got++; this.lastFrameAt = Date.now(); }
+    }
+    this.flow();
+  }
+  // Slow ffmpeg down when we have enough buffered, but never starve one stream while holding the other.
+  flow() {
+    if (this.live) return;
+    const v = this.p.stdout, a = this.p.stdio[3];
+    const vFull = this.frames.length >= this.maxFrames, aFull = this.audioLen >= this.maxAudio;
+    const aHungry = this.hasAudio && this.audioLen < 19200, vHungry = this.frames.length < 3;
+    if (vFull && !aHungry) v.pause(); else if (v.isPaused()) v.resume();
+    if (aFull && !vHungry) a.pause(); else if (a.isPaused()) a.resume();
+  }
+  get done() { return this.ended && !this.frames.length; }
+  // A picture and its sound must leave together, or they drift apart. Wait briefly for late sound.
+  ready(bytes) {
+    if (!this.frames.length) return false;
+    if (!this.hasAudio || this.soundOver || this.ended || this.audioLen >= bytes) { this.waited = 0; return true; }
+    this.waited = (this.waited || 0) + 1; this.flow();
+    return this.waited > 30;
+  }
+  frame() { const f = this.frames.shift(); this.flow(); return f; }
+  sound(bytes) {
+    const out = Buffer.alloc(bytes); let o = 0;
+    while (o < bytes && this.audio.length) {
+      const c = this.audio[0], n = Math.min(c.length, bytes - o);
+      c.copy(out, o, 0, n); o += n;
+      if (n === c.length) this.audio.shift(); else this.audio[0] = c.subarray(n);
+    }
+    this.audioLen -= o; this.flow(); return out;
+  }
+  // For a live camera: throw away anything old so we stay close to real time.
+  trim(maxFrames, bytesPerFrame) {
+    let drop = this.frames.length - maxFrames;
+    if (drop > 0) this.frames.splice(0, drop);
+    const extra = this.audioLen - (maxFrames + 6) * bytesPerFrame;
+    if (extra > 0) this.sound(extra - extra % 4);
+  }
+  stop() { this.frames = []; this.audio = []; this.audioLen = 0; this.ended = true; try { this.p.kill('SIGKILL'); } catch {} }
+}
+
+function probe(file) {
+  return new Promise((resolve) => {
+    let out = '';
+    const p = spawn(FFMPEG, ['-hide_banner', '-nostdin', '-i', file], { stdio: ['ignore', 'ignore', 'pipe'] });
+    p.stderr.on('data', (b) => { out = (out + b).slice(-20000); });
+    p.on('error', () => resolve({ ok: false }));
+    p.on('close', () => {
+      const m = out.match(/Duration: (\d+):(\d+):(\d+\.?\d*)/);
+      resolve({ ok: /Stream #.*Video:/.test(out), audio: /Stream #.*Audio:/.test(out), seconds: m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0 });
+    });
+  });
+}
+module.exports = { Decoder, probe, FFMPEG };

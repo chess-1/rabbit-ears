@@ -1,0 +1,44 @@
+'use strict';
+// Settings, saved as one JSON file that only your user account can read (it holds camera links).
+const fs = require('fs'), path = require('path'), os = require('os');
+const mac = process.platform === 'darwin';
+// Before version 0.6 the app was called Home Channel. If its folders are already here, keep using them.
+const place = (now, before) => { now = path.join(os.homedir(), now); before = path.join(os.homedir(), before); return !fs.existsSync(now) && fs.existsSync(before) ? before : now; };
+const dataDir = process.env.RABBIT_EARS_DATA || (mac ? place('Library/Application Support/Rabbit Ears', 'Library/Application Support/Home Channel') : place('.rabbit-ears', '.home-channel'));
+const videoDir = process.env.RABBIT_EARS_VIDEOS || (mac ? place('Movies/Rabbit Ears', 'Movies/Home Channel') : place('Videos/Rabbit Ears', 'Videos/Home Channel'));
+const file = path.join(dataDir, 'settings.json'), oldFile = path.join(dataDir, 'config.json');
+
+const channel = (over = {}) => ({
+  id: 'ch' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), name: 'Home Channel', folder: '',
+  plays: 'videos', order: [], hidden: [], titles: {},
+  pictures: { folders: [], inside: true, seconds: 10, shuffle: true, title: '' },
+  camera: null, cameraSound: true, onDrop: 'videos', fadeSeconds: 2,
+  space: { on: false, minutes: 15 }, lock: { on: false, salt: '', hash: '', version: '' },
+  messageOn: false, messages: [], speed: 'Normal',
+  tickerOn: true, sports: ['nfl', 'nhl', 'lacrosse', 'mls'].map((id, i) => ({ id, on: i < 2, live: true, next: true, final: true })), lacrosse: { nll: true, pll: true, college: false },
+  offLook: 'bars', offText: 'Back soon', ...over
+});
+const server = () => ({ name: os.hostname().replace(/\.(local|lan|home)$/i, '').replace(/-/g, ' ') || 'Rabbit Ears', height: 720, address: '', site: { on: false, folder: '', port: 8090 }, web: true, findable: true, startOnAir: true, cameras: [], updateRepo: 'chess-1/rabbit-ears', updateToken: '', autoCheck: true });
+
+// Settings from version 0.3 and earlier had one channel. The old file is left alone so going back still works.
+function fromOld(o) {
+  const c = channel(), s = server(), take = (to, keys) => { for (const k of keys) if (o[k] !== undefined) to[k] = o[k]; };
+  take(c, ['name', 'order', 'hidden', 'camera', 'cameraSound', 'onDrop', 'fadeSeconds', 'messageOn', 'speed', 'tickerOn', 'sports', 'lacrosse', 'offLook', 'offText']);
+  take(s, ['height', 'cameras', 'startOnAir', 'updateRepo', 'updateToken', 'autoCheck']);
+  if (o.message) c.messages = [{ id: 'm1', text: o.message, on: true }];
+  const img = path.join(dataDir, 'off-air-image'); if (fs.existsSync(img)) fs.copyFileSync(img, path.join(dataDir, 'off-air-' + c.id));
+  return { server: s, channels: [c], resume: o.resume ? { [c.id]: o.resume } : null };
+}
+function read(f) {
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); }
+  catch (e) { const keep = f + '.unreadable-' + Date.now(); fs.copyFileSync(f, keep); console.error('Settings could not be read. Starting fresh; a copy is kept at ' + keep); return null; }
+}
+fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 }); fs.mkdirSync(videoDir, { recursive: true });
+let cfg = null;
+if (fs.existsSync(file)) { const o = read(file); if (o && Array.isArray(o.channels) && o.channels.length) { const d = channel(); cfg = { resume: null, ...o, server: { ...server(), ...o.server, site: { ...server().site, ...(o.server || {}).site } }, channels: o.channels.map((c) => ({ ...d, ...c, pictures: { ...d.pictures, ...c.pictures }, space: { ...d.space, ...c.space }, lock: { ...d.lock, ...c.lock } })) }; } }
+else if (fs.existsSync(oldFile)) { const o = read(oldFile); if (o) cfg = fromOld(o); }
+cfg ||= { server: server(), channels: [channel()], resume: null };
+if (['chhess/home-channel', 'chhess/rabbit-ears'].includes(cfg.server.updateRepo)) { cfg.server.updateRepo = 'chess-1/rabbit-ears'; cfg.server.updateToken = ''; }
+cfg.server.secret ||= require('crypto').randomBytes(32).toString('hex');
+function save() { const tmp = file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2), { mode: 0o600 }); fs.renameSync(tmp, file); }
+module.exports = { cfg, save, dataDir, videoDir, mac, newChannel: channel };
