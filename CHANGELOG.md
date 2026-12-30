@@ -1,5 +1,9 @@
 # Changes
 
+## 0.8.6
+- Shows fill the browser window instead of taking over the screen. Full screen is still there as a button
+- Channel up and Channel down while watching, on screen or with the arrow keys
+
 ## 0.8.5
 - Fixes "The server stopped" on Macs: text and pictures are now drawn without a library that macOS can block
 - Emoji work in messages and titles on every computer
