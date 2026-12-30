@@ -1,14 +1,11 @@
 'use strict';
 // Draws everything that sits on the picture: scrolling message, scores, the LIVE tag and the off-air card.
-const path = require('path'), fs = require('fs');
-const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
-const font = (pkg, w, as) => GlobalFonts.registerFromPath(path.join(path.dirname(require.resolve(pkg + '/package.json')), 'files', `${pkg.split('/')[1]}-latin-${w}-normal.woff2`), as);
-font('@fontsource/barlow', 600, 'HC Text'); font('@fontsource/barlow-condensed', 700, 'HC Head');
-const TEXT = '"HC Text", "Helvetica Neue", Arial, "Apple Color Emoji", sans-serif', HEAD = '"HC Head", "HC Text", Arial, sans-serif';
+const fs = require('fs'), { Canvas, widthOf } = require('./canvas');
+const text = (size) => ({ size, family: 'Text' }), head = (size) => ({ size, family: 'Head' });
 const even = (n) => Math.round(n / 2) * 2;
 
 function toYuv(canvas) {
-  const w = canvas.width, h = canvas.height, d = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const w = canvas.width, h = canvas.height, d = canvas.read(); canvas.free();
   const cw = w / 2, y = Buffer.allocUnsafe(w * h), u = Buffer.allocUnsafe(cw * h / 2), v = Buffer.allocUnsafe(cw * h / 2);
   for (let j = 0, i = 0; j < h; j++) for (let x = 0; x < w; x++, i++) {
     const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
@@ -30,33 +27,28 @@ function blit(frame, W, H, s, X, Y, w, off) {
   plane(s.u, s.w / 2, s.h / 2, S, W / 2, X / 2, Y / 2, w / 2, off / 2);
   plane(s.v, s.w / 2, s.h / 2, S + C, W / 2, X / 2, Y / 2, w / 2, off / 2);
 }
-const measure = createCanvas(8, 8).getContext('2d');
 
 class Graphics {
   constructor(W, H) { this.W = W; this.H = H; this.u = W / 100; this.barM = even(5.6 * this.u); this.barT = even(5.8 * this.u); this.msg = this.tick = null; this.tags = {}; this.label = this.box('Scores', '#1f5fae', this.barT, 3.3, 3.4, 1.8); }
-  box(text, bg, h, size, padL, padR, dot) {
-    const u = this.u, f = `${size * u}px ${HEAD}`; measure.font = f;
-    const d = dot ? 2.2 * u : 0, c = createCanvas(even(measure.measureText(text).width + (padL + padR) * u + d), h), x = c.getContext('2d');
-    x.fillStyle = bg; x.fillRect(0, 0, c.width, h);
-    if (dot) { x.fillStyle = dot; x.beginPath(); x.arc((padL + 0.7) * u, h / 2, 0.7 * u, 0, 7); x.fill(); }
-    x.fillStyle = '#fff'; x.font = f; x.textBaseline = 'middle'; x.fillText(text, padL * u + d, h / 2 + 0.1 * u);
-    return toYuv(c);
+  box(words, bg, h, size, padL, padR, dot) {
+    const u = this.u, f = head(size * u), d = dot ? 2.2 * u : 0, c = new Canvas(even(widthOf(words, f) + (padL + padR) * u + d), h);
+    c.rect(bg, 0, 0, c.width, h); if (dot) c.dot(dot, (padL + 0.7) * u, h / 2, 0.7 * u);
+    c.text(words, padL * u + d, h / 2 + 0.1 * u, f, '#fff', { middle: true }); return toYuv(c);
   }
   tag(text) { return this.tags[text] ||= this.box(text, '#0b0d10', even(4.2 * this.u), 2.7, 1.2, 1.2, '#ff4b3e'); }
   setMessages(list) {
     list = list.map((t) => t.trim()).filter(Boolean); if (!list.length) { this.msg = null; return; }
-    const u = this.u, f = `${3 * u}px ${TEXT}`; measure.font = f;
-    const at = []; let one = 0; for (const t of list) { at.push(one); one += measure.measureText(t).width + 8 * u; } one = even(one);
-    const w = Math.min(30000, one * Math.max(1, Math.ceil(this.W / one))), c = createCanvas(w, this.barM), x = c.getContext('2d');
-    x.fillStyle = '#f4f5f6'; x.fillRect(0, 0, w, this.barM); x.fillStyle = '#14171b'; x.font = f; x.textBaseline = 'middle';
-    for (let p = 0; p < w; p += one) list.forEach((t, i) => x.fillText(t, p + at[i] + 3 * u, this.barM / 2));
+    const u = this.u, f = text(3 * u);
+    const at = []; let one = 0; for (const t of list) { at.push(one); one += widthOf(t, f) + 8 * u; } one = even(one);
+    const w = Math.min(30000, one * Math.max(1, Math.ceil(this.W / one))), c = new Canvas(w, this.barM); c.rect('#f4f5f6', 0, 0, w, this.barM);
+    for (let p = 0; p < w; p += one) list.forEach((t, i) => c.text(t, p + at[i] + 3 * u, this.barM / 2, f, '#14171b', { middle: true }));
     this.msg = toYuv(c);
   }
   // groups: [{ name, games: [{ away, home, when }] }]
   setScores(groups) {
     const key = JSON.stringify(groups); if (key === this.key) return; this.key = key;
-    const u = this.u, h = this.barT, f = `${2.8 * u}px ${TEXT}`, hf = `${2.8 * u}px ${HEAD}`, bits = [];
-    const add = (text, color, font_, pad) => { measure.font = font_; bits.push({ text, color, font: font_, w: measure.measureText(text).width, pad }); };
+    const u = this.u, h = this.barT, f = text(2.8 * u), hf = head(2.8 * u), bits = [];
+    const add = (words, color, font, pad) => bits.push({ words, color, font, w: widthOf(words, font), pad });
     for (const g of groups) {
       if (!g.games.length) continue;
       add(g.name, 'tag', hf, 2.2);
@@ -65,15 +57,14 @@ class Graphics {
     if (!bits.length) { this.tick = null; return; }
     const lead = (b) => b.line ? 2.2 * u : b.color === 'tag' ? 1.8 * u : 0;
     const one = even(bits.reduce((a, b) => a + lead(b) + b.w + b.pad * u, 0) + 2 * u);
-    const w = one > 30000 ? 30000 : one * Math.max(1, Math.ceil(this.W / one)), c = createCanvas(w, h), x = c.getContext('2d');
-    x.fillStyle = '#14202e'; x.fillRect(0, 0, w, h); x.textBaseline = 'middle';
+    const w = one > 30000 ? 30000 : one * Math.max(1, Math.ceil(this.W / one)), c = new Canvas(w, h); c.rect('#14202e', 0, 0, w, h);
     for (let p = 0; p < w; p += one) {
       let q = p + 2 * u;
       for (const b of bits) {
         q += lead(b);
-        if (b.line) { x.fillStyle = '#46566a'; x.fillRect(q, h * 0.2, Math.max(2, 0.12 * u), h * 0.6); }
-        else if (b.color === 'tag') { x.fillStyle = '#f4f5f6'; x.fillRect(q - 0.9 * u, h * 0.2, b.w + 1.8 * u, h * 0.6); x.fillStyle = '#14202e'; x.font = b.font; x.fillText(b.text, q, h / 2 + 0.1 * u); }
-        else { x.fillStyle = b.color; x.font = b.font; x.fillText(b.text, q, h / 2); }
+        if (b.line) { c.rect('#46566a', q, h * 0.2, Math.max(2, 0.12 * u), h * 0.6); }
+        else if (b.color === 'tag') { c.rect('#f4f5f6', q - 0.9 * u, h * 0.2, b.w + 1.8 * u, h * 0.6); c.text(b.words, q, h / 2 + 0.1 * u, b.font, '#14202e', { middle: true }); }
+        else c.text(b.words, q, h / 2, b.font, b.color, { middle: true });
         q += b.w + b.pad * u;
       }
     }
@@ -88,34 +79,29 @@ class Graphics {
   }
   // Between videos: a picture from the next one, its name and when it starts.
   upNext({ pic, title, at }) {
-    const { W, H, u } = this, c = createCanvas(W, H), x = c.getContext('2d'), L = 5 * u, wide = 78 * u; x.fillStyle = '#14202e'; x.fillRect(0, 0, W, H);
-    if (pic) { const d = x.createImageData(W, H); d.data.set(pic); x.putImageData(d, 0, 0); }
-    const g = x.createLinearGradient(0, H * 0.1, 0, H * 0.85); g.addColorStop(0, 'rgba(8,10,13,.15)'); g.addColorStop(1, 'rgba(8,10,13,.88)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const { W, H, u } = this, c = new Canvas(W, H), L = 5 * u, wide = 78 * u, f = text(6.4 * u); c.rect('#14202e', 0, 0, W, H);
+    if (pic) c.pixels(pic); c.fade('rgba(8,10,13,0.15)', 'rgba(8,10,13,0.88)', H * 0.1, H * 0.85);
     // up to two lines, then cut short
-    x.font = `${6.4 * u}px ${TEXT}`; const lines = ['']; for (const w of title.split(/\s+/)) { const l = lines.at(-1), t = l ? l + ' ' + w : w; if (!l || x.measureText(t).width <= wide) lines[lines.length - 1] = t; else lines.push(w); }
-    if (lines.length > 2) { lines.length = 2; lines[1] += '…'; } x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; const base = H - 17.5 * u;
-    lines.forEach((l, i) => x.fillText(l, L, base - (lines.length - 1 - i) * 7 * u - 0, W - 2 * L));
-    x.fillStyle = '#ffc857'; x.font = `${3.6 * u}px ${HEAD}`; x.fillText('Up next', L, base - (lines.length - 1) * 7 * u - 7 * u);
-    x.fillStyle = '#e6e9ec'; x.font = `${2.8 * u}px ${TEXT}`; x.fillText('Starts at ' + new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), L, base + 4.4 * u);
+    const lines = ['']; for (const w of title.split(/\s+/)) { const l = lines.at(-1), t = l ? l + ' ' + w : w; if (!l || widthOf(t, f) <= wide) lines[lines.length - 1] = t; else lines.push(w); }
+    if (lines.length > 2) { lines.length = 2; lines[1] += '…'; } const base = H - 17.5 * u;
+    lines.forEach((l, i) => c.text(l, L, base - (lines.length - 1 - i) * 7 * u, f, '#fff', { max: W - 2 * L }));
+    c.text('Up next', L, base - (lines.length - 1) * 7 * u - 7 * u, head(3.6 * u), '#ffc857');
+    c.text('Starts at ' + new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), L, base + 4.4 * u, text(2.8 * u), '#e6e9ec');
     const s = toYuv(c); return Buffer.concat([s.y, s.u, s.v]);
   }
-  async offAir({ look, text, image }) {
-    const { W, H, u } = this, c = createCanvas(W, H), x = c.getContext('2d'); text = (text || '').trim();
-    x.fillStyle = '#0b0d10'; x.fillRect(0, 0, W, H);
+  async offAir({ look, text: words, image }) {
+    const { W, H, u } = this, c = new Canvas(W, H); words = (words || '').trim(); c.rect('#0b0d10', 0, 0, W, H);
     let bars = true;
-    if (look === 'image' && fs.existsSync(image)) {
-      try { const im = await loadImage(image), s = Math.max(W / im.width, H / im.height); x.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s); bars = false; }
-      catch { console.error('The off-air image could not be opened.'); }
-    }
-    if (bars) ['#b9bcbf', '#b9b43c', '#3fb0b5', '#43a84b', '#a94ba6', '#b23b34', '#3546a6'].forEach((k, i) => { x.fillStyle = k; x.fillRect(Math.floor(i * W / 7), 0, Math.ceil(W / 7), text ? H - 9 * u : H); });
-    if (text) { x.fillStyle = '#0b0d10'; x.fillRect(0, H - 9 * u, W, 9 * u); x.fillStyle = '#fff'; x.font = `${3.6 * u}px ${TEXT}`; x.textBaseline = 'middle'; x.fillText(text, 3.4 * u, H - 4.5 * u, W - 6.8 * u); }
+    if (look === 'image' && fs.existsSync(image)) { try { c.cover(fs.readFileSync(image)); bars = false; } catch { console.error('The off-air image could not be opened.'); } }
+    if (bars) ['#b9bcbf', '#b9b43c', '#3fb0b5', '#43a84b', '#a94ba6', '#b23b34', '#3546a6'].forEach((k, i) => c.rect(k, Math.floor(i * W / 7), 0, Math.ceil(W / 7), words ? H - 9 * u : H));
+    if (words) { c.rect('#0b0d10', 0, H - 9 * u, W, 9 * u); c.text(words, 3.4 * u, H - 4.5 * u, text(3.6 * u), '#fff', { middle: true, max: W - 6.8 * u }); }
     const s = toYuv(c); return Buffer.concat([s.y, s.u, s.v]);
   }
 }
 // A small JPEG from the raw 320x180 picture the mixer gives the control room.
 function thumb(b) {
-  const W = 320, H = 180, c = createCanvas(W, H), x = c.getContext('2d'), im = x.createImageData(W, H), d = im.data;
+  const W = 320, H = 180, c = new Canvas(W, H), d = new Uint8ClampedArray(W * H * 4);
   for (let y = 0, k = 0; y < H; y++) for (let i = 0; i < W; i++, k += 4) { const q = (y >> 1) * W / 2 + (i >> 1), Y = 1.164 * (b[y * W + i] - 16), U = b[W * H + q] - 128, V = b[W * H * 1.25 + q] - 128; d[k] = Y + 1.793 * V; d[k + 1] = Y - 0.213 * U - 0.533 * V; d[k + 2] = Y + 2.112 * U; d[k + 3] = 255; }
-  x.putImageData(im, 0, 0); return c.encode('jpeg', 80);
+  c.pixels(d); const j = c.jpeg(80); c.free(); return j;
 }
 module.exports = { Graphics, thumb };
