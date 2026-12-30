@@ -1,0 +1,44 @@
+# Rabbit Ears server
+
+Plays up to four live channels of your videos or pictures, fades to a UniFi camera and back, and streams to any web browser on your network, with a guide.
+
+## Start it
+
+    bash ~/Downloads/rabbit-ears/start.sh
+
+It needs Node 20+ and ffmpeg (`brew install node ffmpeg`). The control room opens at http://localhost:8081. Keep the Terminal window open while you broadcast. Control-C quits.
+
+- **Videos:** drop them in the control room, or put them in `Movies/Rabbit Ears`. Each added channel has a folder of its own inside that one. MP4, MOV, AVI, WMV, MKV, WebM, FLV, MPG and most other formats work. Copy-protected files (such as iTunes purchases) do not.
+- **Guide names:** the pencil beside a video. Without one, the guide shows the file name.
+- **Pictures:** Channel settings > Pictures, then choose folders. JPG, PNG, WebP, GIF, BMP, TIFF, and HEIC on a Mac. The guide shows one title for the whole channel.
+- **Cameras:** Server settings > Add a camera, with the RTSPS link from UniFi Protect. Then select it in a channel, wait for its picture, and press Fade to camera.
+- **Local website:** Server settings > Local website, then browse to the folder that has your `index.html`. It gets its own address, like `http://192.168.1.42:8090`, and you can change the number. Edits to the files show on the next refresh. Everyone on your network can read what is in that folder (hidden files are left out), so keep only the website in it. It serves plain web files; PHP and databases do not run.
+- **Start times:** Channel settings > Line up start times. When a video ends, viewers see an Up next screen, with a picture from the next video, until the next start time (every 5, 10, 15, 30 or 60 minutes). Short videos mean long gaps, so pick a spacing close to how long yours run.
+- **Locks:** Channel settings > Lock this channel, with a 4-digit PIN. The guide shows the name and nothing else until a device enters the PIN once. Ask every device again, or change the PIN, to lock everyone back out.
+- **Watch:** the address in Server settings, on any device on your network. It opens to the guide.
+
+If macOS asks to allow local network access, incoming connections or a folder, allow it.
+
+## Good to know
+
+- If you ran this when it was called Home Channel, it keeps using your `Home Channel` folders, so nothing is lost.
+- A lock keeps family and guests out of a channel. It is not strong security: the PIN is four digits, and traffic on your home network is not encrypted.
+- Viewers see the picture a few seconds late. The control room does not.
+- Anyone on your network can watch. The control room only opens on the Mac itself.
+- The server finds the web address by itself and checks that it answers. You can type your own in Server settings. If your router gives the Mac a new address, the server shows the new one; reserve it in UniFi to keep it fixed.
+- The check is made from the Mac. If it says working but a phone can't open it, look at the Mac's firewall and that both are on the same network.
+- Settings and camera links are in `Library/Application Support/Rabbit Ears/settings.json`, readable only by your account.
+- UniFi consoles use a self-signed certificate, so the connection is encrypted but the console's identity is not checked.
+- The picture is 720p. For 1080p, quit, set `"height": 1080` in that file and start again.
+- iPhone HDR videos may look a little flat, because the stream is standard range.
+- Scores use ESPN's unofficial public feeds. If they stop, the ticker hides and the channel carries on.
+
+## Updates
+
+Server settings > Check for updates. It looks at the `main` branch on GitHub, and if the version number in `server/package.json` is higher it downloads that version, checks that it loads, swaps it in and restarts. Your videos and settings are not touched. If the new version will not start, the old one comes back by itself. For a private project, add a fine-grained token with read-only Contents access to that one project.
+
+An update is code that runs on your Mac, so keep two-factor sign-in on for the GitHub account.
+
+## Check it
+
+`npm test` plays sample clips, pictures and a stand-in camera, then checks the actual streams and the updater (a few minutes).
