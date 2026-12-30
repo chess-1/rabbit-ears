@@ -9,35 +9,39 @@
 @font-face{font-family:Barlow;font-weight:600;src:url(/font/600)}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:#0f1113;color:#f1f3f5;font:400 17px/1.4 Barlow,"Helvetica Neue",Arial,sans-serif}
-main{max-width:1200px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:20px}
+main{min-height:100vh;min-height:100dvh;padding:24px max(28px,env(safe-area-inset-right)) 24px max(28px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:20px;font-size:clamp(17px,1.15vw,26px)}
 h1{margin:0;font-size:26px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}b{font-weight:600}.dim{color:#c6ccd3}
 #logo{height:40px;align-self:flex-start}[data-view=watch] #logo{display:none}
 video{display:block;width:100%;aspect-ratio:16/9;background:#000}
-.btn{min-height:52px;padding:0 24px;border:0;border-radius:6px;background:#343a42;color:#f1f3f5;font:600 17px Barlow,sans-serif;cursor:pointer}.btn.main{background:#f1f3f5;color:#14171b}.btn:hover{filter:brightness(1.12)}.btn:disabled{opacity:.45;cursor:default}
+.btn{min-height:52px;padding:0 24px;border:0;border-radius:6px;background:#343a42;color:#f1f3f5;font:600 1em Barlow,sans-serif;cursor:pointer}.btn.main{background:#f1f3f5;color:#14171b}.btn:hover{filter:brightness(1.12)}.btn:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid #9cc7ff;outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.grow{flex:1 1 260px;min-width:0}
-/* picture page */
-[data-view=watch] main{max-width:min(1100px,calc((100vh - 170px)*16/9 + 48px));min-width:min(100%,560px)}
+/* watching: the picture fills the window, and the controls come and go */
+[data-view=watch]{overflow:hidden;background:#000}[data-view=watch] #stage{position:fixed;inset:0}[data-view=watch] video{width:100%;height:100%;aspect-ratio:auto;object-fit:contain}
+#watch{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:120px max(28px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));background:linear-gradient(transparent,#000d 70%);transition:opacity .25s}
+.quiet #watch{opacity:0;pointer-events:none}.quiet[data-view=watch]{cursor:none}
+[data-view=watch] #lost{position:fixed;top:max(20px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:6px;background:#000c;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){#watch{transition:none}}
 /* guide */
-[data-view=guide] #stage{display:grid;grid-template-columns:minmax(260px,440px) 1fr;gap:28px;align-items:center}[data-view=guide] #stage[hidden]{display:none}[data-view=guide] video{border-radius:6px}
+[data-view=guide] #stage{display:grid;grid-template-columns:min(46vw,58vh) 1fr;gap:clamp(28px,3vw,56px);align-items:center}[data-view=guide] #stage[hidden]{display:none}[data-view=guide] video{border-radius:6px;cursor:pointer}#aNow{font-size:clamp(28px,2.6vw,56px)}
 .line{display:flex;align-items:center;gap:7px;min-width:0}.line svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}.line span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#grid{display:grid;gap:6px;font-variant-numeric:tabular-nums}.hours{position:relative;height:24px;margin-left:216px;color:#c6ccd3;font-size:15px}.hours span{position:absolute}
-.ch{display:grid;grid-template-columns:210px 1fr;gap:6px;height:80px}.ch>button,.cell{border:0;border-radius:6px;background:#24282e;color:inherit;font:inherit;text-align:left;cursor:pointer}.ch>button{display:flex;align-items:center;gap:12px;padding:0 10px;font-weight:600;min-width:0;overflow-wrap:anywhere}.ch img{width:88px;aspect-ratio:16/9;border-radius:4px;background:#000;object-fit:cover;flex:none}
-.lane{position:relative;overflow:hidden;border-radius:6px}.cell{position:absolute;top:0;bottom:0;padding:0 12px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;border-right:0}.cell.now{background:#3d4650}.cell small{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cell b.line{white-space:nowrap}.cell i{position:absolute;left:0;bottom:0;height:4px;background:#ff4b3e}.cell.off{color:#aab2bb;background:#1a1d21}.thin{padding:0}.thin>*:not(i){visibility:hidden}
-.who{display:flex;align-items:center;gap:7px;min-width:0}.who svg,.shut svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.800}.who svg{color:#8fd3a6}.shut{display:grid;place-items:center;flex:none;width:88px;aspect-ratio:16/9;border-radius:4px;background:#0f1113;color:#ffc857}.shut svg{width:24px;height:24px}#small .shut{width:138px}
+#guide{--who:clamp(210px,17vw,380px);flex:1;display:flex;flex-direction:column}#grid{flex:1;display:grid;grid-template-rows:auto;grid-auto-rows:minmax(80px,20vh);align-content:start;gap:6px;font-variant-numeric:tabular-nums}.hours{position:relative;height:24px;margin-left:calc(var(--who) + 6px);color:#c6ccd3;font-size:max(15px,.85em)}.hours span{position:absolute}
+.ch{display:grid;grid-template-columns:var(--who) 1fr;gap:6px}.ch>button,.cell{border:0;border-radius:6px;background:#24282e;color:inherit;font:inherit;text-align:left;cursor:pointer}.ch>button{display:flex;align-items:center;gap:12px;padding:0 10px;font-weight:600;min-width:0;overflow-wrap:anywhere}.ch img{width:42%;aspect-ratio:16/9;border-radius:4px;background:#000;object-fit:cover;flex:none}
+.lane{position:relative;overflow:hidden;border-radius:6px}.cell{position:absolute;top:0;bottom:0;padding:0 12px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;border-right:0}.cell.now{background:#3d4650}.cell small{font-size:max(15px,.85em);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cell b.line{white-space:nowrap}.cell i{position:absolute;left:0;bottom:0;height:4px;background:#ff4b3e}.cell.off{color:#aab2bb;background:#1a1d21}.thin{padding:0}.thin>*:not(i){visibility:hidden}
+.who{display:flex;align-items:center;gap:7px;min-width:0}.who svg,.shut svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.800}.who svg{color:#8fd3a6}.shut{display:grid;place-items:center;flex:none;width:42%;aspect-ratio:16/9;border-radius:4px;background:#0f1113;color:#ffc857}.shut svg{width:24px;height:24px}#small .shut{width:138px}
 .cell.gap{background:#4a3a12;color:#ffe3a1}.cell.gap.now{background:#6b5214}
 .cell.hid{background:repeating-linear-gradient(135deg,#24282e 0 14px,#1e2227 14px 28px);color:#c6ccd3}.cell.hid svg,#small .lk svg{color:#ffc857}
 dialog{width:min(420px,calc(100vw - 32px));padding:28px;border:1px solid #4a515a;border-radius:10px;background:#1d2024;color:inherit}dialog::backdrop{background:#000b}#pinF{display:flex;flex-direction:column;gap:16px}#pinF .btn{flex:1}#pin{width:100%;height:76px;border:2px solid #6b7580;border-radius:8px;background:#0f1113;color:#fff;font:600 40px Barlow,sans-serif;text-align:center;letter-spacing:.6em;padding-left:.6em;-webkit-text-security:disc}#pinS{min-height:24px;color:#ffc857;font-weight:600}
 #small{display:none}#small button{display:block;width:100%;padding:14px 0 16px;border:0;border-bottom:1px solid #33383f;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}#small .top{display:flex;gap:14px}#small img{width:138px;aspect-ratio:16/9;border-radius:4px;background:#000;object-fit:cover;flex:none}#small b{font-size:19px;line-height:1.25}.bar{height:4px;border-radius:2px;background:#3a4048;margin-top:8px}.bar i{display:block;height:4px;border-radius:2px;background:#ff4b3e}.up{display:flex;gap:12px;color:#c6ccd3}.up span:first-child{flex:none;width:76px}
-@media (max-width:760px){main{padding:16px 16px 28px}[data-view=watch] video{width:calc(100% + 32px);margin:0 -16px}.btn{flex:1;padding:0 12px}[data-view=guide] #stage{grid-template-columns:1fr;gap:14px}#grid,#later,#sooner{display:none}#small{display:block}}
+@media (max-width:760px){main{padding:16px 16px 28px}.btn{flex:1;padding:0 12px}#watch{padding-left:16px;padding-right:16px}#watch .grow{flex-basis:100%}[data-view=guide] #stage{grid-template-columns:1fr;gap:14px}#grid,#later,#sooner{display:none}#small{display:block}#aNow{font-size:26px}}
 </style>
 </head>
 <body data-view="guide">
 <main>
 <img src="/logo.svg" id="logo" alt="Rabbit Ears">
-<div id="stage" hidden><video id="v" muted autoplay playsinline></video><div id="about" hidden><div class="dim">Playing now on <span id="aName"></span></div><h1 id="aNow" style="font-size:32px"></h1><div class="dim" id="aNext"></div><button class="btn main" id="back" style="margin-top:18px">Watch full picture</button></div></div>
-<div id="watch" hidden style="display:contents"><div class="row"><div class="grow" aria-live="polite"><h1 id="name"></h1><div class="dim" id="now"></div></div><button class="btn" id="toGuide">Guide</button><button class="btn main" id="sound">Turn sound on</button><button class="btn" id="full">Full screen</button><button class="btn" id="relock" hidden>Lock on this device</button></div></div>
-<div id="guide" hidden><div class="row" style="justify-content:space-between;margin-bottom:14px"><h1>Guide</h1><div class="row"><button class="btn" id="sooner">Earlier</button><button class="btn" id="later">Later</button></div></div><div id="grid"></div><div id="small"></div><p class="dim" style="margin:18px 0 0">Pick any channel to start watching it. Everything is live, so you join whatever is on.</p></div>
+<div id="stage" hidden><video id="v" muted autoplay playsinline></video><div id="about" hidden><div class="dim">Playing now on <span id="aName"></span></div><h1 id="aNow"></h1><div class="dim" id="aNext"></div><button class="btn main" id="back" style="margin-top:18px">Watch</button></div></div>
+<div id="watch" hidden><div class="grow" aria-live="polite"><h1 id="name"></h1><div class="dim" id="now"></div></div><button class="btn" id="toGuide">Guide</button><button class="btn main" id="sound">Sound on</button><button class="btn" id="full">Full screen</button><button class="btn" id="relock" hidden>Lock on this device</button></div>
+<div id="guide" hidden><div class="row" style="justify-content:space-between;margin-bottom:14px"><h1>Guide</h1><div class="row"><button class="btn" id="sooner">Earlier</button><button class="btn" id="later">Later</button></div></div><div id="grid"></div><div id="small"></div><p class="dim" style="margin:18px 0 0">Pick any channel to start watching it. You join whatever is on now.</p></div>
 <dialog id="dPin" aria-labelledby="pinT"><form id="pinF"><h1 id="pinT"></h1><label for="pin" class="dim">Enter the 4-digit PIN. This device will remember it.</label><input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"><div id="pinS" role="status"></div><div class="row"><button type="button" class="btn" id="pinX">Cancel</button><button class="btn main">Unlock</button></div></form></dialog>
 <div id="lost" class="dim" role="status" hidden>Can't reach the server. Trying again.</div>
 </main>
@@ -64,14 +68,23 @@ setInterval(() => { if (!cur) return; if (v.currentTime !== last) { last = v.cur
 // ---- pages: #/ is the guide, #/c/<channel> is the full picture
 function route() {
   const m = /^\/c\/([a-z0-9]+)$/.exec(location.hash.slice(1)), view = m ? 'watch' : 'guide'; if (m) tune(m[1]);
-  document.body.dataset.view = view; for (const p of ['watch', 'guide']) $(p).hidden = p !== view; $('about').hidden = view !== 'guide'; draw();
+  document.body.dataset.view = view; for (const p of ['watch', 'guide']) $(p).hidden = p !== view; $('about').hidden = view !== 'guide'; show(); draw();
 }
 // the guide opens with the channel this device watched last, or the first one that is on
 function start() { const all = G.channels; let last; try { last = localStorage.last; } catch {} const l = all.filter((x) => x.open), c = l.find((x) => x.id === last && x.status !== 'off') || l.find((x) => x.status !== 'off') || l[0]; if (c) tune(c.id); }
-addEventListener('hashchange', route); const open = (id) => { const c = G && G.channels.find((x) => x.id === id); if (c && !c.open) return ask(c); if (location.hash === '#/c/' + id) route(); else location.hash = '#/c/' + id; };
+addEventListener('hashchange', route); const open = (id) => { const c = G && G.channels.find((x) => x.id === id); if (c && !c.open) return ask(c); if (location.hash === '#/c/' + id) route(); else location.hash = '#/c/' + id; fill(); };
 $('toGuide').onclick = () => { shift = 0; location.hash = '#/'; }; $('back').onclick = () => open(cur); $('later').onclick = () => { shift = Math.min(3, shift + 1); draw(); }; $('sooner').onclick = () => { shift = Math.max(0, shift - 1); draw(); };
-$('sound').onclick = () => { v.muted = !v.muted; v.play().catch(() => {}); }; v.onvolumechange = () => { $('sound').textContent = v.muted ? 'Turn sound on' : 'Turn sound off'; };
-$('full').onclick = () => { if (v.requestFullscreen) v.requestFullscreen(); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); };
+$('sound').onclick = () => { v.muted = !v.muted; v.play().catch(() => {}); }; v.onvolumechange = () => { $('sound').textContent = v.muted ? 'Sound on' : 'Sound off'; };
+// Browsers only allow the whole screen after a click or tap, so picking a show asks for it. An iPhone has no such thing for pages; there the picture fills the window.
+const whole = () => document.fullscreenElement || document.webkitFullscreenElement, root = document.documentElement, grow = root.requestFullscreen || root.webkitRequestFullscreen;
+function fill() { if (whole() || !grow || matchMedia('(display-mode: standalone)').matches) return; try { const p = grow.call(root, { navigationUI: 'hide' }); if (p) p.catch(() => {}); } catch {} }
+$('full').onclick = () => { if (whole()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else if (grow) fill(); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); };
+document.onfullscreenchange = document.onwebkitfullscreenchange = () => { $('full').textContent = whole() ? 'Exit' : 'Full screen'; };
+// the controls show when the mouse moves, the screen is tapped or a key is pressed, then leave by themselves
+let hush, shownAt = 0; const hide = () => { if (document.body.dataset.view === 'watch') document.body.classList.add('quiet'); };
+function show() { if (document.body.classList.contains('quiet')) shownAt = Date.now(); document.body.classList.remove('quiet'); clearTimeout(hush); hush = setTimeout(hide, 3500); }
+addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) show(); }); addEventListener('keydown', show); $('watch').addEventListener('click', show);
+v.onclick = () => { if (document.body.dataset.view === 'guide') return open(cur); if (document.body.classList.contains('quiet') || Date.now() - shownAt < 400) show(); else hide(); };
 
 const then = (c) => c.items.slice(1).find((x) => x.kind !== 'next');
 const words = (c) => { const a = c.items[0], b = then(c); return c.status === 'off' ? 'Nothing is on right now. It comes back by itself.' : (a.kind === 'next' ? `${a.title} at ${clock(a.end)}` : a.kind === 'video' ? a.title + (b ? `. Next: ${b.title} at ${clock(b.start)}` : '') : a.title) + (c.status === 'paused' ? '. Paused' : ''); };
@@ -86,7 +99,7 @@ async function tryPin() {
   const id = asking, pin = $('pin').value; if (!/^\d{4}$/.test(pin)) { $('pinS').textContent = 'The PIN is 4 digits.'; return; } $('pinS').textContent = 'Checking';
   const r = await fetch('/api/unlock', { method: 'POST', body: JSON.stringify({ channel: id, pin }) }).catch(() => null), j = r && await r.json().catch(() => ({}));
   if (!r || !r.ok) { $('pinS').textContent = r ? j.error || 'Try again.' : 'The server is not answering.'; $('pin').value = ''; $('pin').focus(); return; }
-  await load(); asking = null; $('dPin').close(); tune(id); draw();
+  await load(); asking = null; $('dPin').close(); open(id);
 }
 $('pin').oninput = () => { $('pin').value = $('pin').value.replace(/\D/g, ''); if ($('pin').value.length === 4) tryPin(); else if ($('pin').value) $('pinS').textContent = ''; };
 $('pinF').onsubmit = (e) => { e.preventDefault(); tryPin(); }; $('pinX').onclick = () => $('dPin').close(); $('dPin').onclose = () => { asking = null; };
@@ -101,7 +114,7 @@ function draw() {
 }
 function guide(me) {
   if (me) { const a = me.items[0], b = then(me); $('aName').textContent = me.name; $('aNow').textContent = a.title; $('aNext').textContent = a.kind === 'next' ? `Starts at ${clock(a.end)}` : a.start ? `${clock(a.start, true)} to ${clock(a.end)}${b ? ', then ' + b.title : ''}` : KIND[a.kind]; }
-  const now = G.now + (Date.now() - G.got), half = 1800e3, A = Math.floor(now / half) * half + shift * 3600e3, Z = A + 4 * half, pct = (t) => (t - A) / (Z - A) * 100, wide = Math.max(300, $('grid').clientWidth - 216);
+  const now = G.now + (Date.now() - G.got), half = 1800e3, A = Math.floor(now / half) * half + shift * 3600e3, Z = A + 4 * half, pct = (t) => (t - A) / (Z - A) * 100, wide = Math.max(300, $('grid').clientWidth * .8);
   $('sooner').disabled = !shift; $('later').disabled = shift >= 3;
   keep($('grid'), [el('div', { className: 'hours' }, ...[0, 1, 2, 3].map((i) => el('span', { textContent: clock(A + i * half), style: `left:${i * 25}%` }))), ...G.channels.map((c) => el('div', { className: 'ch' }, el('button', { onclick: () => open(c.id) }, img(c), label(c)), el('div', { className: 'lane' }, ...c.items.filter((i) => !i.start || i.end > A && i.start < Z).map((i) => {
     const s = i.start ? Math.max(0, pct(i.start)) : 0, e = i.end ? Math.min(100, pct(i.end)) : 100, live = i.kind !== 'off' && (!i.start || i.start <= now && i.end > now), px = (e - s) / 100 * wide;
