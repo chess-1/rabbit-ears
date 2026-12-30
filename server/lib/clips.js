@@ -41,7 +41,8 @@ class Clips {
     return c;
   }
   drop(c) { if (!c) return; if (c.src) c.src.stop(); if (c.slides) c.slides.close(); c.gone = true; }
-  use(c) { this.drop(this.now); this.now = c; this.n = 0; if (c.ch) this.label(); }
+  get left() { return 99; }                                            // clips fade their own sound
+  use(c) { this.scene = (this.scene || 0) + 1; this.drop(this.now); this.now = c; this.n = 0; if (c.ch) this.label(); }
   // When the whole video is on next, on its own channel
   when({ ch, name }) {
     if (!name) return 'On now'; if (ch.showing !== 'videos') return ''; const now = Date.now(), x = ch.playlist.schedule(now, now + 60 * 864e5, 4000).find((i) => i.kind === 'video' && i.name === name);
@@ -83,7 +84,7 @@ class Clips {
     return this.next_();
   }
   next_() {
-    const c = this.now; if (c.card) { this.n++; this.last = this.graphics.roll(c.frame, this.n / this.fps, c.len / this.fps, this.graphics.bars(this.cfg)); return { frame: this.last, sound: null }; }
+    const c = this.now; if (c.card) { this.n++; if (this.n % (30 * this.fps) === 0) this.lineup(c); this.last = this.graphics.roll(c.frame, this.n / this.fps, this.graphics.bars(this.cfg)); return { frame: this.last, sound: null }; }
     if (this.n && this.n % (10 * this.fps) === 0) this.label();
     if (c.slides) { const r = c.slides.next(); if (r.frame) { this.n++; this.last = r.frame; } return { frame: this.last, sound: null }; }
     const b = 48000 / this.fps * 4; if (!c.src.ready(b)) return { frame: this.last, sound: null };

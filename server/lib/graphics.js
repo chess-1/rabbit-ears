@@ -28,8 +28,10 @@ function blit(frame, W, H, s, X, Y, w, off) {
   plane(s.v, s.w / 2, s.h / 2, S + C, W / 2, X / 2, Y / 2, w / 2, off / 2);
 }
 
+// The tag in front of every game: [background, words]
+const SPORT = { NFL: ['#2b63d6', '#fff'], NHL: ['#f4f5f6', '#14202e'], MLS: ['#1d7a45', '#fff'], Lacrosse: ['#b4521a', '#fff'] };
 class Graphics {
-  constructor(W, H) { this.W = W; this.H = H; this.u = W / 100; this.barM = even(5.6 * this.u); this.barT = even(5.8 * this.u); this.msg = this.tick = null; this.tags = {}; this.label = this.box('Scores', '#1f5fae', this.barT, 3.3, 3.4, 1.8); }
+  constructor(W, H) { this.W = W; this.H = H; this.u = W / 100; this.barM = even(5.6 * this.u); this.barT = even(5.8 * this.u); this.msg = this.tick = null; this.tags = {}; this.ran = 0; this.label = this.box('Scores', '#1f5fae', this.barT, 3.3, 3.4, 1.8); }
   box(words, bg, h, size, padL, padR, dot) {
     const u = this.u, f = head(size * u), d = dot ? 2.2 * u : 0, c = new Canvas(even(widthOf(words, f) + (padL + padR) * u + d), h);
     c.rect(bg, 0, 0, c.width, h); if (dot) c.dot(dot, (padL + 0.7) * u, h / 2, 0.7 * u);
@@ -51,8 +53,7 @@ class Graphics {
     const add = (words, color, font, pad) => bits.push({ words, color, font, w: widthOf(words, font), pad });
     for (const g of groups) {
       if (!g.games.length) continue;
-      add(g.name, 'tag', hf, 2.2);
-      for (const m of g.games) { add(m.away, '#fff', f, 0.9); add(m.home, '#fff', f, 0.9); add(m.when, '#ffc857', f, 0); bits.push({ line: true, w: 0, pad: 2.2 }); }
+      for (const m of g.games) { add(g.name, 'tag', hf, 2.1); add(m.away, '#fff', f, 0.9); add(m.home, '#fff', f, 0.9); add(m.when, '#ffc857', f, 0); bits.push({ line: true, w: 0, pad: 1.4 }); }
     }
     if (!bits.length) { this.tick = null; return; }
     const lead = (b) => b.line ? 2.2 * u : b.color === 'tag' ? 1.8 * u : 0;
@@ -63,17 +64,17 @@ class Graphics {
       for (const b of bits) {
         q += lead(b);
         if (b.line) { c.rect('#46566a', q, h * 0.2, Math.max(2, 0.12 * u), h * 0.6); }
-        else if (b.color === 'tag') { c.rect('#f4f5f6', q - 0.9 * u, h * 0.2, b.w + 1.8 * u, h * 0.6); c.text(b.words, q, h / 2 + 0.1 * u, b.font, '#14202e', { middle: true }); }
+        else if (b.color === 'tag') { const [bg, ink] = SPORT[b.words] || SPORT.NHL; c.rect(bg, q - 0.9 * u, h * 0.2, b.w + 1.8 * u, h * 0.6); c.text(b.words, q, h / 2 + 0.1 * u, b.font, ink, { middle: true }); }
         else c.text(b.words, q, h / 2, b.font, b.color, { middle: true });
         q += b.w + b.pad * u;
       }
     }
     this.tick = toYuv(c);
   }
-  draw(frame, t, { message, ticker, tag, speed }) {
+  draw(frame, t, { message, ticker, tag, speed, tickerSpeed }) {
     const { W, H } = this; let y = H;
     const step = (px, s) => (Math.floor(t * px / 2) * 2) % s.w;
-    if (ticker && this.tick) { y -= this.barT; const L = this.label.w; blit(frame, W, H, this.tick, L, y, W - L, step(even(this.W / 320), this.tick)); blit(frame, W, H, this.label, 0, y, L, 0); }
+    if (ticker && this.tick) { this.ran += this.W / 1280 * (tickerSpeed || 4); y -= this.barT; const L = this.label.w; blit(frame, W, H, this.tick, L, y, W - L, Math.floor(this.ran / 2) * 2 % this.tick.w); blit(frame, W, H, this.label, 0, y, L, 0); }
     if (message && this.msg) { y -= this.barM; blit(frame, W, H, this.msg, 0, y, W, step(this.W / 1280 * ({ Slow: 2, Normal: 4, Fast: 7 }[speed] || 4), this.msg)); }
     if (tag) { const s = this.tag(tag); blit(frame, W, H, s, even(W - s.w - 3.4 * this.u), even(3.2 * this.u), s.w, 0); }
   }
@@ -119,9 +120,9 @@ class Graphics {
     });
     return { back: Buffer.concat([s.y, s.u, s.v]), list: toYuv(list), top };
   }
-  // The list, moved up by itself if there are more channels than fit: a moment at the top, a steady roll, a moment at the end.
-  roll({ back, list, top }, at, total, lift = 0) {
-    const { W, H } = this, out = Buffer.from(back), view = Math.min(list.h, H - lift - top), more = list.h - view, k = Math.max(0, Math.min(1, (at - 2.5) / Math.max(1, total - 5))), y0 = even(more * k), S = W * H;
+  // If there are more channels than fit, the list rolls down and back at a pace you can read, with a rest at each end.
+  roll({ back, list, top }, at, lift = 0) {
+    const { W, H } = this, out = Buffer.from(back), view = Math.min(list.h, H - lift - top), more = Math.max(0, list.h - view), rest = 3, way = more / (3.6 * this.u), t = at % (2 * (rest + way)), k = !more ? 0 : t < rest ? 0 : t < rest + way ? (t - rest) / way : t < 2 * rest + way ? 1 : 1 - (t - 2 * rest - way) / way, y0 = even(more * k), S = W * H;
     list.y.copy(out, top * W, y0 * W, (y0 + view) * W); for (let p = 0; p < 2; p++) (p ? list.v : list.u).copy(out, S + p * S / 4 + top * W / 4, y0 * W / 4, (y0 + view) * W / 4);
     return out;
   }

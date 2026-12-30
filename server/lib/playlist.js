@@ -54,13 +54,14 @@ class Playlist {
     const item = this.playable.find((i) => i.name === name) || this.playable[0];
     if (item) this.use(this.openItem(item, item.name === name && at < item.seconds - 5 ? at : 0));
   }
-  use(o) { this.cur = o.name; this.item = o.item; this.dec = o.dec; this.played = Math.round((o.at || 0) * this.fps); this.began = false; this.wait = null; this.card = null; }
+  use(o) { this.cur = o.name; this.item = o.item; this.dec = o.dec; this.played = Math.round((o.at || 0) * this.fps); this.began = false; this.wait = null; this.card = null; this.scene = (this.scene || 0) + 1; }
+  get left() { return this.wait ? 99 : this.item ? this.item.seconds - this.played / this.fps : 99; }   // seconds, for fading the sound out
   reset() { if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = this.wait = this.card = null; this.cur = null; this.played = 0; this.last = null; }
   get minutes() { return this.cfg.space.on ? this.cfg.space.minutes : 0; }
   // The video after this one, even if this one was removed while its "Up next" screen is showing.
   nextUp() { const p = this.playable; return this.wait && !p.some((i) => i.name === this.cur) ? p.find((i) => i.name === this.wait.name) || p[0] : this.after(this.cur); }
   // Between videos: a screen saying what is next, until the clock reaches its start time.
-  hold(name, until) { if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = null; this.wait = { name, until, from: Date.now() }; this.drawCard(); }
+  hold(name, until) { if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = null; this.scene = (this.scene || 0) + 1; this.wait = { name, until, from: Date.now() }; this.drawCard(); }
   // After a restart in the middle of an "Up next" screen.
   playAfter(name) { this.reset(); const nx = this.after(name), at = slot(Date.now(), this.minutes); if (!nx) return; if (at <= Date.now()) return this.play(nx.name); this.cur = name; this.hold(nx.name, at); }
   respace() { if (this.wait) { this.wait.until = slot(Date.now(), this.minutes); this.drawCard(); } }

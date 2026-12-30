@@ -9,7 +9,7 @@ class Mixer {
     Object.assign(this, { W, H, fps, main, graphics, cfg, dir, encoder });
     this.frameBytes = W * H * 3 / 2; this.soundBytes = 48000 / fps * 4; this.silence = Buffer.alloc(this.soundBytes);
     this.status = 'off'; this.mix = 0; this.fade = null; this.camera = null; this.t = 0; this.onAirFrames = 0; this.notice = '';
-    this.off = null; this.out = null; this.pool = []; this.waiting = 0; this.late = 0;
+    this.off = null; this.out = null; this.pool = []; this.waiting = 0; this.late = 0; this.shown = null; this.change = null; this.music = null;
     this.startEncoder(); this.t0 = performance.now(); this.n = 0; this.loop();
   }
   startEncoder() {
@@ -52,10 +52,10 @@ class Mixer {
       if (this.fade) { const f = this.fade; f.n++; this.mix = f.from + (f.end - f.from) * f.n / f.total; if (f.n >= f.total) { this.mix = f.end; this.fade = null; } }
       this.watchCamera();
       const m = this.mix, needV = m < 1, vid = needV ? this.main.next() : null;
-      const vf = vid && vid.frame || this.off, camLost = !this.camera || Date.now() - (this.camera.dec ? this.camera.dec.lastFrameAt : 0) > 4000;
+      const vf = this.pass(vid && vid.frame) || this.off, camLost = !this.camera || Date.now() - (this.camera.dec ? this.camera.dec.lastFrameAt : 0) > 4000;
       const cf = !camLost && cam.frame || this.off;
       if (m >= 0.5 && cf !== this.off) tag = 'LIVE';                    // only a camera is live, videos and pictures are not
-      const cs = this.cfg.cameraSound && !camLost && cam.sound || this.silence, vs = vid && vid.sound || this.silence;
+      const cs = this.cfg.cameraSound && !camLost && cam.sound || this.silence, vs = this.music ? this.music.read(this.soundBytes, this.cfg.clips.music.volume) || this.silence : this.soften(vid && vid.sound) || this.silence;
       if (m <= 0) { frame = vf; sound = vs; } else if (m >= 1) { frame = cf; sound = cs; }
       else { frame = this.blend(vf, cf, m); sound = this.blendSound(vs, cs, m); }
       this.onAirFrames++;
@@ -65,12 +65,33 @@ class Mixer {
     const out = this.pool.pop() || Buffer.allocUnsafe(this.frameBytes);
     frame.copy(out);
     if (live && this.mix <= 0 && this.main.paint) this.main.paint(out);
-    if (live) this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tag });
+    if (live) this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tickerSpeed: this.cfg.tickerSpeed, tag });
     this.out = out;
     const p = this.enc; if (!p.stdin.writable || p.exitCode !== null) return;
     this.waiting++;
     p.stdin.write(out, () => { if (this.enc !== p) return; this.waiting--; if (this.pool.length < 6 && out !== this.out) this.pool.push(out); });
     p.stdio[3].write(sound);
+  }
+  // From one video to the next. The last picture of the old one gives way to the new one as it starts, so start times don't move.
+  pass(f) {
+    const m = this.main, o = this.cfg.between, was = this.shown; if (!f || m.scene === undefined) { this.shown = f; this.scene = m.scene; this.change = null; return f; }
+    if (this.scene !== m.scene) { if (f === was) return f; this.scene = m.scene; this.change = was && o && o.kind !== 'cut' ? { from: was, n: 0, total: Math.max(2, Math.round(o.seconds * this.fps)) } : null; }
+    this.shown = f; const c = this.change; if (!c) return f; c.n++; if (c.n >= c.total) { this.change = null; return f; }
+    const k = c.n / c.total; return this.effect(o.kind, c.from, f, k * k * (3 - 2 * k));
+  }
+  effect(kind, a, b, k) {
+    const { W, H } = this, S = W * H, o = this.passBuf ||= Buffer.allocUnsafe(this.frameBytes);
+    if (kind === 'black') { const src = k < 0.5 ? a : b, g = Math.round(Math.abs(1 - 2 * k) * 256), y = 16 * (256 - g), c = 128 * (256 - g); for (let i = 0; i < S; i++) o[i] = (src[i] * g + y) >> 8; for (let i = S, n = o.length; i < n; i++) o[i] = (src[i] * g + c) >> 8; return o; }
+    if (kind === 'slide' || kind === 'wipe') {
+      const lean = kind === 'wipe' ? H * 0.28 : 0, row = (base, w, y, h) => { const x = Math.max(0, Math.min(W, k * (W + lean) - lean * (y / h))), e = Math.round(x / 2) * 2 * w / W, at = base + y * w; if (kind === 'slide') { a.copy(o, at, at + e, at + w); b.copy(o, at + w - e, at, at + e); } else { b.copy(o, at, at, at + e); a.copy(o, at + e, at + e, at + w); } };
+      for (let y = 0; y < H; y++) row(0, W, y, H); for (let p = 0; p < 2; p++) for (let y = 0; y < H / 2; y++) row(S + p * S / 4, W / 2, y, H / 2); return o;
+    }
+    const q = Math.round(k * 256), j = 256 - q; for (let i = 0, n = o.length; i < n; i++) o[i] = (a[i] * j + b[i] * q) >> 8; return o;
+  }
+  // The sound goes down at the end of a video and comes up with the next one.
+  soften(s) {
+    const o = this.cfg.between; if (!s || !o || o.kind === 'cut' || this.main.left === undefined) return s; const c = this.change, half = o.seconds / 2, g = Math.max(0, Math.min(1, this.main.left / half, c ? c.n / c.total * 2 : 1)); if (g >= 1) return s;
+    for (let i = 0; i < s.length; i += 2) s.writeInt16LE(Math.round(s.readInt16LE(i) * g), i); return s;
   }
   watchCamera() {
     if (this.mix <= 0 || this.fade && this.fade.end === 0) return;
@@ -89,7 +110,7 @@ class Mixer {
     for (let i = 0; i < o.length; i += 2) o.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(a.readInt16LE(i) * (1 - m) + b.readInt16LE(i) * m))), i);
     return o;
   }
-  start() { if (this.status === 'off') { this.onAirFrames = 0; if (this.mix < 1) this.main.play(); } this.status = 'live'; }
+  start() { if (this.status === 'off') { this.onAirFrames = 0; this.shown = null; if (this.mix < 1) this.main.play(); } this.status = 'live'; }
   pause() { if (this.status === 'live') this.status = 'paused'; }
   stop() { this.status = 'off'; this.fade = null; this.mix = 0; this.main.reset(); }
   setMain(m) { if (m === this.main) return; const old = this.main; this.main = m; if (this.status !== 'off' && (this.mix < 1 || this.fade)) m.play(); old.reset(); }
@@ -102,6 +123,6 @@ class Mixer {
     for (let p = 0; p < 2; p++) for (let y = 0; y < h / 2; y++) for (let x = 0, r = W * H * (1 + p / 4) + y * s * W / 2; x < w / 2; x++) o[k++] = f[r + x * s];
     return o;
   }
-  close() { this.closed = true; this.main.reset(); if (this.camera) this.camera.stop(); try { this.enc.kill('SIGKILL'); } catch {} }
+  close() { this.closed = true; if (this.music) this.music.close(); this.main.reset(); if (this.camera) this.camera.stop(); try { this.enc.kill('SIGKILL'); } catch {} }
 }
 module.exports = { Mixer };
