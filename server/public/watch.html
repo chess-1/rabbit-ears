@@ -38,13 +38,15 @@ dialog{width:min(420px,calc(100vw - 32px));padding:28px;border:1px solid #4a515a
 .cell.sel,.ch>button:focus-visible{outline:3px solid #9cc7ff;outline-offset:-3px}.cell.sel{background:#f1f3f5;color:#14171b}.cell.sel small{color:inherit}#aTimes{font-size:1.15em;margin-top:6px}
 #small .shows{display:flex;flex-direction:column}#small .shows button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0;border:0;color:#c6ccd3}#small .shows button.sel{color:#fff;font-weight:600}#small .shows span:first-child{flex:none;width:76px}#small .chan{border-bottom:1px solid #33383f;padding-bottom:10px}#small .chan .top{border:0;padding:14px 0 8px}
 @media (max-width:760px){[data-view=guide].picked #about{position:fixed;left:0;right:0;bottom:0;z-index:2;padding:20px 16px max(20px,env(safe-area-inset-bottom));background:#24282e;border-top:1px solid #4a515a;border-radius:14px 14px 0 0}.picked main{padding-bottom:280px}}
+#surf .btn{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}#surf svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4}
+@media (max-width:760px){#surf{flex:1 1 100%}}
 </style>
 </head>
 <body data-view="guide">
 <main>
 <img src="/logo.svg" id="logo" alt="Rabbit Ears">
 <div id="stage" hidden><video id="v" muted autoplay playsinline disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback noplaybackrate"></video><div id="about" hidden><div class="dim" id="aName"></div><h1 id="aNow"></h1><div id="aTimes"></div><div class="dim" id="aNext"></div><div class="row" style="margin-top:18px"><button class="btn main" id="back">Watch</button><button class="btn" id="unpick" hidden>Close</button></div></div></div>
-<div id="watch" hidden><div class="grow" aria-live="polite"><h1 id="name"></h1><div class="dim" id="now"></div></div><button class="btn" id="toGuide">Guide</button><button class="btn main" id="sound">Sound on</button><button class="btn" id="full">Full screen</button><button class="btn" id="relock" hidden>Lock on this device</button></div>
+<div id="watch" hidden><div class="grow" aria-live="polite"><h1 id="name"></h1><div class="dim" id="now"></div></div><div class="row" id="surf" role="group" aria-label="Channel"><button class="btn" id="chDown"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg>Channel down</button><button class="btn" id="chUp"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 13l6-6 6 6"/></svg>Channel up</button></div><button class="btn" id="toGuide">Guide</button><button class="btn main" id="sound">Sound on</button><button class="btn" id="full">Full screen</button><button class="btn" id="relock" hidden>Lock on this device</button></div>
 <div id="guide" hidden><div class="row" style="justify-content:space-between;margin-bottom:14px"><h1>Guide</h1><div class="row"><button class="btn" id="sooner">Earlier</button><button class="btn" id="later">Later</button></div></div><div id="grid"></div><div id="small"></div><p class="dim" style="margin:18px 0 0">Pick a show to see when it starts and ends. Pick it again, or pick a channel, to watch what is on that channel now.</p></div>
 <dialog id="dPin" aria-labelledby="pinT"><form id="pinF"><h1 id="pinT"></h1><label for="pin" class="dim">Enter the 4-digit PIN. This device will remember it.</label><input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"><div id="pinS" role="status"></div><div class="row"><button type="button" class="btn" id="pinX">Cancel</button><button class="btn main">Unlock</button></div></form></dialog>
 <div id="lost" class="dim" role="status" hidden>Can't reach the server. Trying again.</div>
@@ -76,12 +78,12 @@ function route() {
 }
 // the guide opens with the channel this device watched last, or the first one that is on
 function start() { const all = G.channels; let last; try { last = localStorage.last; } catch {} const l = all.filter((x) => x.open), c = l.find((x) => x.id === last && x.status !== 'off') || l.find((x) => x.status !== 'off') || l[0]; if (c) tune(c.id); }
-addEventListener('hashchange', route); const open = (id) => { const c = G && G.channels.find((x) => x.id === id); if (c && !c.open) return ask(c); if (location.hash === '#/c/' + id) route(); else location.hash = '#/c/' + id; fill(); };
+addEventListener('hashchange', route); const open = (id) => { const c = G && G.channels.find((x) => x.id === id); if (c && !c.open) return ask(c); if (location.hash === '#/c/' + id) route(); else location.hash = '#/c/' + id; };
 $('toGuide').onclick = () => { shift = 0; location.hash = '#/'; }; $('back').onclick = () => open(sel ? sel.ch : cur); $('unpick').onclick = () => choose(null); $('later').onclick = () => { shift = Math.min(3, shift + 1); draw(); }; $('sooner').onclick = () => { shift = Math.max(0, shift - 1); draw(); };
 $('sound').onclick = () => { v.muted = !v.muted; v.play().catch(() => {}); }; v.onvolumechange = () => { $('sound').textContent = v.muted ? 'Sound on' : 'Sound off'; };
-// Browsers only allow the whole screen after a click or tap, so picking a show asks for it. An iPhone has no such thing for pages; there the picture fills the window.
+// A show fills the browser window. The whole screen is only for whoever presses the button, and an iPhone has no such thing for pages.
 const whole = () => document.fullscreenElement || document.webkitFullscreenElement, root = document.documentElement, grow = root.requestFullscreen || root.webkitRequestFullscreen;
-function fill() { if (whole() || !grow || matchMedia('(display-mode: standalone)').matches) return; try { const p = grow.call(root, { navigationUI: 'hide' }); if (p) p.catch(() => {}); } catch {} }
+function fill() { if (whole() || !grow) return; try { const p = grow.call(root, { navigationUI: 'hide' }); if (p) p.catch(() => {}); } catch {} }
 $('full').onclick = () => { if (whole()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else fill(); }; $('full').hidden = !grow;
 document.onfullscreenchange = document.onwebkitfullscreenchange = () => { $('full').textContent = whole() ? 'Exit' : 'Full screen'; };
 // it is television: nobody pauses it or moves around in it, whether from the page, the keyboard's media keys, headphones or a lock screen
@@ -93,7 +95,13 @@ if (navigator.mediaSession) for (const a of ['play', 'pause', 'stop', 'seekbackw
 let hush, shownAt = 0; const hide = () => { if (document.body.dataset.view === 'watch') document.body.classList.add('quiet'); };
 function show() { if (document.body.classList.contains('quiet')) shownAt = Date.now(); document.body.classList.remove('quiet'); clearTimeout(hush); hush = setTimeout(hide, 3500); }
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) show(); }); addEventListener('keydown', show); $('watch').addEventListener('click', show);
-v.onclick = () => { if (document.body.dataset.view === 'guide') return open(cur); if (document.body.classList.contains('quiet') || Date.now() - shownAt < 400) show(); else hide(); };
+// up and down go through the channels in guide order, round and round, past any that are locked on this device
+const reach = () => G ? G.channels.filter((c) => c.open) : [];
+function surf(by) { const l = reach(), i = l.findIndex((c) => c.id === cur); show(); if (l.length > 1) location.replace('#/c/' + l[(i + by + l.length) % l.length].id); }
+$('chUp').onclick = () => surf(1); $('chDown').onclick = () => surf(-1);
+addEventListener('keydown', (e) => { if (document.body.dataset.view !== 'watch') return; const d = { ArrowUp: 1, PageUp: 1, ChannelUp: 1, ArrowDown: -1, PageDown: -1, ChannelDown: -1 }[e.key]; if (d) { e.preventDefault(); surf(d); } });
+let finger = false; v.onpointerdown = (e) => { finger = e.pointerType !== 'mouse'; };
+v.onclick = () => { if (document.body.dataset.view === 'guide') return open(cur); if (!finger || document.body.classList.contains('quiet') || Date.now() - shownAt < 400) show(); else hide(); };
 
 const then = (c) => c.items.slice(1).find((x) => x.kind !== 'next');
 const words = (c) => { const a = c.items[0], b = then(c); return c.status !== 'live' ? 'Nothing is on right now. It comes back by itself.' : (a.kind === 'next' ? `${a.title} at ${clock(a.end)}` : a.kind === 'video' ? a.title + (b ? `. Next: ${b.title} at ${clock(b.start)}` : '') : a.title) + ''; };
@@ -139,7 +147,7 @@ function draw() {
   if (!G) return; const view = document.body.dataset.view; let me = G.channels.find((c) => c.id === cur); if (me && !me.open) { quiet(); if (view === 'watch') { location.hash = '#/'; ask(me); } me = null; }
   $('stage').hidden = !me; if (!me) { cur = null; if (view === 'watch') { location.hash = '#/'; return; } start(); if (cur) return draw(); }
   document.title = me && view === 'watch' ? me.name + ' - Rabbit Ears' : 'Rabbit Ears';
-  if (view === 'watch' && me) { $('name').textContent = me.name; $('now').textContent = words(me); $('relock').hidden = !me.locked; }
+  if (view === 'watch' && me) { $('name').textContent = me.name; $('now').textContent = words(me); $('relock').hidden = !me.locked; $('surf').hidden = reach().length < 2; }
   if (view === 'guide') guide(me);
 }
 const chan = (c, ...k) => { const b = el('button', { onclick: () => open(c.id) }, ...k); b.dataset.k = c.id + '|'; b.onfocus = () => { if (!drawing && sel) choose(null); }; return b; };
