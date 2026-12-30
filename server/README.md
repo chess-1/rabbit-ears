@@ -4,7 +4,7 @@ Plays up to four live channels of your videos or pictures, fades to a UniFi came
 
 ## Start it
 
-The Mac app needs none of this: open the DMG and drag Rabbit Ears to Applications. To run it from Terminal instead:
+The Mac app needs none of this: open the DMG and drag Rabbit Ears to Applications. The control room is the app window. Closing the window leaves the channels on air, and quitting stops them. To run it from Terminal instead:
 
     bash ~/Downloads/rabbit-ears/start.sh
 
