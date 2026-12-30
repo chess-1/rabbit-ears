@@ -2,7 +2,7 @@
 // The heart of the channel. Thirty times a second it takes a picture and sound from the videos and/or the
 // camera, fades between them, draws the text on top, and passes the result to one encoder that makes the stream.
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
-const { FFMPEG } = require('./decoder');
+const { FFMPEG } = require('./decoder'), pipes = require('./pipes');
 
 class Mixer {
   constructor({ W, H, fps, main, graphics, cfg, dir, encoder }) {
@@ -10,7 +10,8 @@ class Mixer {
     this.frameBytes = W * H * 3 / 2; this.soundBytes = 48000 / fps * 4; this.silence = Buffer.alloc(this.soundBytes);
     this.status = 'off'; this.mix = 0; this.fade = null; this.camera = null; this.t = 0; this.onAirFrames = 0; this.notice = '';
     this.off = null; this.out = null; this.pool = []; this.waiting = 0; this.late = 0; this.shown = null; this.change = null; this.music = null;
-    this.startEncoder(); this.t0 = performance.now(); this.n = 0; this.loop();
+    this.asleep = true; this.warm = 0; this.burst = 0; this.enc = null;            // nothing runs until someone watches: see Channel
+    this.t0 = performance.now(); this.n = 0; this.loop();
   }
   startEncoder() {
     const { W, H, fps, dir } = this, big = H > 720;
@@ -24,16 +25,21 @@ class Mixer {
       '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '160k',
       '-f', 'hls', '-hls_time', '1', '-hls_list_size', '12', '-hls_delete_threshold', '6', '-hls_start_number_source', 'epoch',
       '-hls_flags', 'delete_segments+independent_segments+omit_endlist+temp_file', '-hls_segment_filename', path.join(dir, 's%d.ts'), path.join(dir, 'live.m3u8')];
-    const p = this.enc = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe', 'pipe'] });
+    const way = pipes.open(false), p = this.enc = spawn(FFMPEG, args, { stdio: [way ? way.theirs : 'pipe', 'ignore', 'pipe', 'pipe'] }); if (way) way.started(); const v_ = this.into = way ? way.sock : p.stdin;
     let err = ''; p.stderr.on('data', (b) => { err = (err + b).slice(-1000); });
-    p.stdin.on('error', () => {}); p.stdio[3].on('error', () => {}); p.on('error', (e) => { err = e.message; });
+    v_.on('error', () => {}); p.stdio[3].on('error', () => {}); p.on('error', (e) => { err = e.message; });
     this.waiting = 0; this.pool = [];
-    p.on('close', () => { if (this.closed || this.enc !== p) return; console.error('The encoder stopped, restarting it. ' + err.trim()); setTimeout(() => { if (!this.closed) this.startEncoder(); }, 1000); });
+    p.on('close', () => { v_.destroy(); if (this.closed || this.enc !== p) return; console.error('The encoder stopped, restarting it. ' + err.trim()); setTimeout(() => { if (!this.closed && this.enc === p) this.startEncoder(); }, 1000); });
   }
+  clear() { try { for (const f of fs.readdirSync(this.dir)) fs.rmSync(path.join(this.dir, f), { force: true }); } catch {} }
+  sleep() { this.asleep = true; const p = this.enc; this.enc = null; if (p) try { p.kill('SIGKILL'); this.into.destroy(); } catch {} this.clear(); this.out = this.shown = this.change = null; this.pool = []; if (this.music) this.music.close(); this.music = null; }
+  // back: how many pictures to make right away, so a viewer has something to play at once
+  wake(back) { this.asleep = false; this.clear(); this.startEncoder(); this.back = back; this.warm = performance.now() + 4000; this.burst = 0; }
   loop() {
     if (this.closed) return;
     const due = Math.floor((performance.now() - this.t0) * this.fps / 1000);
     if (due - this.n > this.fps * 2) this.n = due - 1;                 // the Mac slept: skip ahead, don't race
+    if (this.burst) { if (due - this.n < 2) this.burst = 0; else if (performance.now() > this.burst) { this.n = due - 1; this.burst = 0; } else if (this.main.hungry || this.waiting > 12) return void setTimeout(() => this.loop(), 4); }
     for (let k = 0; k < 3 && this.n < due; k++) { this.n++; this.tick(); }
     setTimeout(() => this.loop(), Math.max(1, this.t0 + (this.n + 1) * 1000 / this.fps - performance.now()));
   }
@@ -44,7 +50,7 @@ class Mixer {
     this.fade = { from: this.mix, end, n: 0, total: Math.max(1, Math.round(seconds * this.fps * Math.abs(end - this.mix) || 1)) };
   }
   tick() {
-    this.t++;
+    if (this.asleep) return; this.t++;
     const live = this.status === 'live', camOn = live && (this.mix > 0 || !!this.fade && this.fade.end === 1);
     const cam = this.camera ? this.camera.next(camOn) : { frame: null, sound: null };
     let frame = this.off, sound = this.silence, tag = '';
@@ -52,6 +58,7 @@ class Mixer {
       if (this.fade) { const f = this.fade; f.n++; this.mix = f.from + (f.end - f.from) * f.n / f.total; if (f.n >= f.total) { this.mix = f.end; this.fade = null; } }
       this.watchCamera();
       const m = this.mix, needV = m < 1, vid = needV ? this.main.next() : null;
+      if (this.warm && vid && !vid.frame && performance.now() < this.warm) return;   // just woken: wait for the first picture
       const vf = this.pass(vid && vid.frame) || this.off, camLost = !this.camera || Date.now() - (this.camera.dec ? this.camera.dec.lastFrameAt : 0) > 4000;
       const cf = !camLost && cam.frame || this.off;
       if (m >= 0.5 && cf !== this.off) tag = 'LIVE';                    // only a camera is live, videos and pictures are not
@@ -61,15 +68,16 @@ class Mixer {
       this.onAirFrames++;
     }                                                                  // paused looks the same as off air to viewers, and picks up where it was
     if (!frame) return;
+    if (this.warm) { this.warm = 0; if (this.back) { this.n -= this.back; this.burst = performance.now() + 2500; } }
     if (this.waiting > this.fps) { this.late++; return; }               // encoder is behind: skip picture and sound together
     const out = this.pool.pop() || Buffer.allocUnsafe(this.frameBytes);
     frame.copy(out);
     if (live && this.mix <= 0 && this.main.paint) this.main.paint(out);
     if (live) this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tickerSpeed: this.cfg.tickerSpeed, tag });
     this.out = out;
-    const p = this.enc; if (!p.stdin.writable || p.exitCode !== null) return;
+    const p = this.enc; if (!p || !this.into.writable || p.exitCode !== null) return;
     this.waiting++;
-    p.stdin.write(out, () => { if (this.enc !== p) return; this.waiting--; if (this.pool.length < 6 && out !== this.out) this.pool.push(out); });
+    this.into.write(out, () => { if (this.enc !== p) return; this.waiting--; if (this.pool.length < 6 && out !== this.out) this.pool.push(out); });
     p.stdio[3].write(sound);
   }
   // From one video to the next. The last picture of the old one gives way to the new one as it starts, so start times don't move.
@@ -115,14 +123,17 @@ class Mixer {
   stop() { this.status = 'off'; this.fade = null; this.mix = 0; this.main.reset(); }
   setMain(m) { if (m === this.main) return; const old = this.main; this.main = m; if (this.status !== 'off' && (this.mix < 1 || this.fade)) m.play(); old.reset(); }
   // Small raw picture for the control room monitors.
+  small(f) { const { W, H } = this; return shrink(f, W, H); }
   preview(which) {
     const f = which === 'program' ? this.out : which === 'camera' ? this.camera && this.camera.ready && this.camera.last : this.main.last;
-    if (!f) return null;
-    const { W, H } = this, w = 320, h = 180, s = W / w, o = Buffer.allocUnsafe(w * h * 3 / 2); let k = 0;
+    return f ? this.small(f) : null;
+  }
+  close() { this.closed = true; if (this.music) this.music.close(); this.main.reset(); if (this.camera) this.camera.stop(); try { this.enc.kill('SIGKILL'); this.into.destroy(); } catch {} }
+}
+function shrink(f, W, H) {
+    const w = 320, h = 180, s = W / w, o = Buffer.allocUnsafe(w * h * 3 / 2); let k = 0;
     for (let y = 0; y < h; y++) for (let x = 0, r = y * s * W; x < w; x++) o[k++] = f[r + x * s];
     for (let p = 0; p < 2; p++) for (let y = 0; y < h / 2; y++) for (let x = 0, r = W * H * (1 + p / 4) + y * s * W / 2; x < w / 2; x++) o[k++] = f[r + x * s];
     return o;
-  }
-  close() { this.closed = true; if (this.music) this.music.close(); this.main.reset(); if (this.camera) this.camera.stop(); try { this.enc.kill('SIGKILL'); } catch {} }
 }
 module.exports = { Mixer };

@@ -1,6 +1,6 @@
 'use strict';
 // Runs one ffmpeg that turns a file or camera into raw pictures and sound we can mix.
-const { spawn } = require('child_process');
+const { spawn } = require('child_process'), pipes = require('./pipes');
 const FFMPEG = process.env.FFMPEG || 'ffmpeg', CHIP = process.env.VIDEO_CHIP ? process.env.VIDEO_CHIP === '1' : process.platform === 'darwin';
 
 class Decoder {
@@ -11,20 +11,22 @@ class Decoder {
     this.audio = []; this.audioLen = 0;
     this.maxFrames = 20; this.maxAudio = 48000 * 4 * 2;
     this.live = live; this.hasAudio = audio; this.ended = false; this.err = ''; this.lastFrameAt = 0; this.got = 0;
-    const vf = `scale=${w}:${h}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad=${w}:${h}:-1:-1:black,setsar=1,fps=${fps},format=yuv420p`;
+    // extra pictures are dropped first, so they are never resized
+    const vf = `fps=${fps},scale=${w}:${h}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad=${w}:${h}:-1:-1:black,setsar=1,format=yuv420p`;
     this.open = (chip) => {
     const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', ...(chip ? ['-hwaccel', 'videotoolbox'] : []), ...input,
       '-map', '0:v:0', '-vf', vf, '-f', 'rawvideo', 'pipe:1'];
     // aresample pads gaps so sound stays lined up with the picture
     if (audio) args.push('-map', '0:a:0', '-af', 'aresample=48000:async=1:first_pts=0', '-ac', '2', '-f', 's16le', 'pipe:3');
-    this.p = spawn(FFMPEG, args, { stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
-    const p = this.p; this.p.stdout.on('data', (b) => this.onVideo(b));
+    const way = pipes.open(true);
+    this.p = spawn(FFMPEG, args, { stdio: ['ignore', way ? way.theirs : 'pipe', 'pipe', 'pipe'] }); if (way) way.started();
+    const p = this.p, v = this.v = way ? way.sock : p.stdout; v.on('data', (b) => { if (this.v === v) this.onVideo(b); });
     this.p.stdio[3].on('data', (b) => { this.audio.push(b); this.audioLen += b.length; this.flow(); });
     this.p.stdio[3].on('end', () => { if (this.p === p) this.soundOver = true; });
     this.p.stderr.on('data', (b) => { this.err = (this.err + b).slice(-4000); });
     this.p.on('error', (e) => { this.err = e.message; this.ended = true; });
-    this.p.on('close', () => { if (this.p !== p) return; if (chip && !this.got && !this.ended) { this.audio = []; this.audioLen = 0; this.soundOver = false; this.part = null; return this.open(false); } this.ended = true; });
-    for (const s of [this.p.stdout, this.p.stdio[3], this.p.stderr]) s.on('error', () => {});
+    let open_ = way ? 2 : 1; const over = () => { if (--open_ || this.p !== p) return; if (chip && !this.got && !this.ended) { this.audio = []; this.audioLen = 0; this.soundOver = false; this.part = null; return this.open(false); } this.ended = true; }; p.on('close', over); if (way) v.on('close', over);
+    for (const s of [v, this.p.stdio[3], this.p.stderr]) s.on('error', () => {});
     };
     this.open(CHIP && big);
   }
@@ -41,7 +43,7 @@ class Decoder {
   // Slow ffmpeg down when we have enough buffered, but never starve one stream while holding the other.
   flow() {
     if (this.live) return;
-    const v = this.p.stdout, a = this.p.stdio[3];
+    const v = this.v, a = this.p.stdio[3];
     const vFull = this.frames.length >= this.maxFrames, aFull = this.audioLen >= this.maxAudio;
     const aHungry = this.hasAudio && this.audioLen < 19200, vHungry = this.frames.length < 3;
     if (vFull && !aHungry) v.pause(); else if (v.isPaused()) v.resume();
@@ -72,7 +74,7 @@ class Decoder {
     const extra = this.audioLen - (maxFrames + 6) * bytesPerFrame;
     if (extra > 0) this.sound(extra - extra % 4);
   }
-  stop() { this.frames = []; this.audio = []; this.audioLen = 0; this.ended = true; try { this.p.kill('SIGKILL'); } catch {} }
+  stop() { this.frames = []; this.audio = []; this.audioLen = 0; this.ended = true; try { this.p.kill('SIGKILL'); this.v.destroy(); } catch {} }
 }
 
 function probe(file) {

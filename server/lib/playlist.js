@@ -48,7 +48,7 @@ class Playlist {
   }
   get playable() { return this.items.filter((i) => !i.bad); }
   after(name) { const p = this.playable; if (!p.length) return null; return p[(p.findIndex((i) => i.name === name) + 1) % p.length]; }
-  openItem(item, at = 0) { return { name: item.name, item, at, dec: new Decoder({ input: [...(at ? ['-ss', String(at)] : []), '-i', path.join(this.dir, item.name)], w: this.w, h: this.h, fps: this.fps, audio: item.audio, big: item.big }) }; }
+  openItem(item, at = 0) { return { name: item.name, item, at, dec: this.asleep ? null : new Decoder({ input: [...(at ? ['-ss', String(at)] : []), '-i', path.join(this.dir, item.name)], w: this.w, h: this.h, fps: this.fps, audio: item.audio, big: item.big }) }; }
   play(name, at = 0) {
     this.reset();
     const item = this.playable.find((i) => i.name === name) || this.playable[0];
@@ -67,10 +67,26 @@ class Playlist {
   respace() { if (this.wait) { this.wait.until = slot(Date.now(), this.minutes); this.drawCard(); } }
   // Got ready a little early, so it is there the moment the video ends.
   drawCard(name = this.wait.name, until = this.wait.until) {
+    if (this.asleep) return;
     const key = [name, until, this.title(name)].join('\n'), item = this.items.find((i) => i.name === name); if (!item || this.card && this.card.key === key) return;
     const c = this.card = { key, frame: null };
     still(path.join(this.dir, name), item.seconds, this.w, this.h).then((pic) => { if (this.card === c) c.frame = this.graphics.upNext({ pic, title: this.title(name), at: until }); }).catch((e) => console.error('The up next screen could not be drawn: ' + e.message));
   }
+  // Nobody is watching: no pictures are made, but the clock runs on, so the guide stays true and a viewer joins at the right moment.
+  get canRest() { return this.playable.every((i) => i.seconds > 0); }
+  get hungry() { return !this.wait && !!this.dec && !this.dec.done && this.dec.frames.length < 2; }
+  rest() { this.asleep = true; if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = this.card = this.last = null; }
+  coast(n, now = Date.now()) {
+    if (!this.cur) { if (this.playable.length) this.play(); return; }
+    for (let i = 0; i < 2000; i++) {
+      if (this.wait) { const nx = this.nextUp(), go = this.wait.until; if (!nx) return this.reset(); this.wait.name = nx.name; if (now < go) return; this.use(this.openItem(nx, (now - go) / 1000)); this.began = true; n = 0; }
+      this.played += n; n = 0; const over = this.played / this.fps - this.item.seconds; if (over <= 0) return;
+      const end = now - over * 1000, nx = this.after(this.cur); if (!nx) return this.reset(); const go = slot(end, this.minutes, end - this.item.seconds * 1000);
+      if (go > now) { this.hold(nx.name, go); this.wait.from = end; return; } this.use(this.openItem(nx, (now - go) / 1000)); this.began = true;
+    }
+  }
+  // Someone is watching again. Starts a moment back, so there is something to send right away. Says how many pictures back.
+  unrest() { this.asleep = false; if (!this.cur || this.wait) return 45; const back = Math.min(45, this.played); this.played -= back; this.dec = this.openItem(this.item, this.played / this.fps).dec; this.began = true; return back; }
   waiting() {
     const w = this.wait, nx = this.nextUp(), now = Date.now(); if (!nx) { this.reset(); return true; }
     if (nx.name !== w.name) { w.name = nx.name; if (this.pre) this.pre.dec.stop(); this.pre = null; }

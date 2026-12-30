@@ -120,10 +120,10 @@ class Graphics {
     });
     return { back: Buffer.concat([s.y, s.u, s.v]), list: toYuv(list), top };
   }
-  // If there are more channels than fit, the list rolls down and back at a pace you can read, with a rest at each end.
+  // If there are more channels than fit, the list keeps rolling the same way, and the first one follows the last.
   roll({ back, list, top }, at, lift = 0) {
-    const { W, H } = this, out = Buffer.from(back), view = Math.min(list.h, H - lift - top), more = Math.max(0, list.h - view), rest = 3, way = more / (3.6 * this.u), t = at % (2 * (rest + way)), k = !more ? 0 : t < rest ? 0 : t < rest + way ? (t - rest) / way : t < 2 * rest + way ? 1 : 1 - (t - 2 * rest - way) / way, y0 = even(more * k), S = W * H;
-    list.y.copy(out, top * W, y0 * W, (y0 + view) * W); for (let p = 0; p < 2; p++) (p ? list.v : list.u).copy(out, S + p * S / 4 + top * W / 4, y0 * W / 4, (y0 + view) * W / 4);
+    const { W, H } = this, out = Buffer.from(back), view = Math.min(list.h, H - lift - top), S = W * H, copy = (from, rows, to) => { list.y.copy(out, to * W, from * W, (from + rows) * W); for (let p = 0; p < 2; p++) (p ? list.v : list.u).copy(out, S + p * S / 4 + to * W / 4, from * W / 4, (from + rows) * W / 4); };
+    let from = list.h > view ? even(Math.max(0, at - 3) * 3.6 * this.u) % list.h : 0; for (let done = 0; done < view;) { const k = Math.min(view - done, list.h - from); copy(from, k, top + done); done += k; from = 0; }
     return out;
   }
   async offAir({ look, text: words, image }) {

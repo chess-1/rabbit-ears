@@ -1,17 +1,34 @@
 'use strict';
 // One channel: its own videos or pictures, camera, text and stream.
 const fs = require('fs'), path = require('path');
-const { Playlist } = require('./playlist'), { Slides } = require('./slides'), { Camera } = require('./camera'), { Graphics, thumb } = require('./graphics'), { Mixer } = require('./mixer'), { Clips } = require('./clips');
+const { spawn } = require('child_process'), { FFMPEG } = require('./decoder'), { Playlist } = require('./playlist'), { Slides } = require('./slides'), { Camera } = require('./camera'), { Graphics, thumb } = require('./graphics'), { Mixer } = require('./mixer'), { Clips } = require('./clips');
+
+// One small picture out of a video, for the guide while its channel rests. Two at a time.
+let busy = 0; const line = [];
+async function grab(file, at) {
+  if (busy >= 2) await new Promise((r) => line.push(r)); busy++;
+  try { return await new Promise((ok) => { const o = [], p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', Math.max(0, at).toFixed(2), '-i', file, '-map', '0:v:0', '-vf', 'scale=320:180:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad=320:180:-1:-1:black,setsar=1,format=yuv420p', '-frames:v', '1', '-f', 'rawvideo', 'pipe:1'], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }); p.stdout.on('data', (b) => o.push(b)); p.on('error', () => ok(null)); p.on('close', () => { const b = Buffer.concat(o); ok(b.length === 86400 ? b : null); }); }); }
+  finally { busy--; const n = line.shift(); if (n) n(); }
+}
+const LINGER = 20000, AWAKE = process.env.AWAKE === '1';                 // how long a channel keeps going after the last viewer
 
 class Channel {
-  constructor({ cfg, server, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder, sources }) {
-    Object.assign(this, { cfg, server, scores, save, W, H, fps, id: cfg.id, viewers: new Map(), preview: !!sources });
+  constructor({ cfg, server, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder, sources, onWake }) {
+    Object.assign(this, { cfg, server, scores, save, W, H, fps, id: cfg.id, viewers: new Map(), preview: !!sources, asleep: true, touched: 0, since: performance.now(), onWake });
     this.image = path.join(dataDir, 'off-air-' + cfg.id); this.dir = path.join(tmp, cfg.id); fs.mkdirSync(this.dir, { recursive: true });
     this.graphics = new Graphics(W, H);
     if (sources) this.clips = new Clips({ cfg, sources, w: W, h: H, fps, graphics: this.graphics });
     else { this.videoDir = path.join(videoDir, cfg.folder); fs.mkdirSync(this.videoDir, { recursive: true }); this.playlist = new Playlist({ dir: this.videoDir, cfg, save, w: W, h: H, fps, graphics: this.graphics }); this.slides = new Slides({ cfg, w: W, h: H, fps }); }
     this.mixer = new Mixer({ W, H, fps, main: this.main, graphics: this.graphics, cfg, dir: this.dir, encoder });
-    this.drawMessages(); this.drawScores(); this.ready = this.drawOff(); this.useCamera(cfg.camera);
+    this.drawMessages(); this.drawScores(); this.ready = this.drawOff(); if (this.playlist) this.playlist.asleep = true; this.useCamera(cfg.camera); this.timer = setInterval(() => this.mind(), 500); if (AWAKE) this.touch();
+  }
+  // Making pictures is the heavy work, so it is done only while someone watches, here or in the control room, or while a camera is on.
+  touch() { this.touched = Date.now(); if (!this.asleep || this.closed) return; this.mind(); this.asleep = false; let back = 45; if (this.playlist) { back = this.playlist.unrest(); if (this.mixer.status !== 'live' || this.main !== this.playlist) back = 45; } this.useCamera(this.cfg.camera); this.mixer.wake(back); if (this.onWake) this.onWake(); }
+  mind() {
+    const t = performance.now(), n = Math.floor((t - this.since) * this.fps / 1000), live = this.mixer.status === 'live', list = this.main === this.playlist;
+    if (this.asleep) { this.since += n * 1000 / this.fps; if (live) { this.mixer.onAirFrames += n; if (list) { this.playlist.coast(n); if (!this.playlist.canRest) this.touch(); } } return; }
+    this.since = t; if (AWAKE || Date.now() - this.touched < LINGER || this.onCamera || live && list && !this.playlist.canRest) return;
+    this.camWas = this.camera ? this.camera.state : ''; this.asleep = true; if (this.playlist) this.playlist.rest(); if (this.clips) this.clips.reset(); if (this.camera) this.camera.stop(); this.mixer.camera = null; this.mixer.sleep();
   }
   get main() { return this.clips || (this.cfg.plays === 'pictures' ? this.slides : this.playlist); }
   get camera() { return this.mixer.camera; }
@@ -22,7 +39,7 @@ class Channel {
   useCamera(id) {
     if (this.camera) this.camera.stop(); this.mixer.camera = null;
     const c = this.server.cameras.find((x) => x.id === id); this.cfg.camera = c ? id : null;
-    if (c) this.mixer.camera = new Camera({ link: c.link, name: c.name, w: this.W, h: this.H, fps: this.fps });
+    if (c && !this.asleep) this.mixer.camera = new Camera({ link: c.link, name: c.name, w: this.W, h: this.H, fps: this.fps });
   }
   setPlays(kind) { this.cfg.plays = kind; this.mixer.setMain(this.main); }
   // wait for something to play, then go on air
@@ -45,11 +62,19 @@ class Channel {
     return { ...base, items };
   }
   async thumb() {
+    if (this.asleep) {
+      if (this.pic && Date.now() - this.picAt < 60000) return this.pic; if (this.clips) { const c = this.clips.used()[0]; return c ? c.thumb() : null; }
+      return this.finding ||= (async () => {
+        const p = this.playlist, m = this.mixer, n = p.wait ? p.wait.name : p.cur, i = n && p.items.find((x) => x.name === n); let b = null;
+        if (m.status !== 'live') b = m.off && m.small(m.off); else if (this.cfg.plays === 'pictures') { const f = this.slides.last || this.slides.up && this.slides.up.frame; b = f && m.small(f); } else if (i) b = await grab(path.join(p.dir, n), p.wait ? i.seconds / 4 : p.played / this.fps);
+        if (!b) return this.pic || null; this.picAt = Date.now(); return this.pic = await thumb(b);
+      })().finally(() => { this.finding = null; });
+    }
     if (this.pic && Date.now() - this.picAt < 5000) return this.pic; const b = this.mixer.preview('program'); if (!b) return null;
     this.picAt = Date.now(); return this.pic = await thumb(b);
   }
   watching() { const t = Date.now(); for (const [k, v] of this.viewers) if (t - v > 12000) this.viewers.delete(k); return this.viewers.size; }
   resume() { return this.clips ? { on: true } : { on: this.mixer.status !== 'off', name: this.playlist.cur, wait: !!this.playlist.wait, at: this.playlist.wait ? 0 : Math.max(0, this.playlist.played / this.fps) }; }
-  close() { this.closed = true; this.mixer.close(); for (const m of [this.clips, this.playlist, this.slides]) if (m) m.close(); fs.rmSync(this.dir, { recursive: true, force: true }); }
+  close() { this.closed = true; clearInterval(this.timer); this.mixer.close(); for (const m of [this.clips, this.playlist, this.slides]) if (m) m.close(); fs.rmSync(this.dir, { recursive: true, force: true }); }
 }
 module.exports = { Channel };

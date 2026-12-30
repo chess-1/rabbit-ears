@@ -64,6 +64,7 @@ class Clips {
     const pics = []; let n = 0; const work = async () => { while (n < rows.length) { const i = n++; if (rows[i].file) pics[i] = await still(rows[i].file, rows[i].seconds, W, H); } };
     Promise.all([work(), work(), work()]).then(() => { if (!c.gone) c.frame = this.graphics.lineup(rows.map((r, i) => ({ ...r, pic: pics[i] })), W, H); }).catch((e) => { console.error('The coming up list could not be drawn: ' + e.message); c.failed = true; });
   }
+  get hungry() { const s = this.now && this.now.src; return !!s && !s.done && s.frames.length < 2; }
   skip() { if (this.now) this.now.len = Math.min(this.now.len, this.n); }
   play() { this.reset(); }
   reset() { this.drop(this.now); this.drop(this.up); this.now = this.up = null; this.n = 0; this.last = null; this.rest = 0; }
