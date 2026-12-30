@@ -91,7 +91,7 @@ td input{display:block;margin:0 auto!important}
 <body class="off">
 <nav class="tabs" aria-label="Channels"><img src="/logo.svg" alt="Rabbit Ears" style="height:36px;align-self:center;margin:0 18px 10px 0"><span id="tabList"></span><button class="link" id="addCh">Add channel</button><button class="link" id="upFlag" style="margin-left:auto" hidden></button><button class="link" id="openSrv">Server settings</button></nav>
 <section id="home" aria-label="Home"><div class="htop"><div><h1 id="hOn"></h1><div id="hBad"></div></div><label class="hidesw">Hide names<input type="checkbox" role="switch" class="sw" id="hHide"></label><div class="seg" style="gap:10px"><button class="btn" id="hStop" style="min-height:48px">Stop all</button><button class="btn" id="hStart" style="min-height:48px">Start all</button><button class="btn main" id="hScr" style="min-height:48px">Screens off</button></div></div>
-<div class="hbody"><div class="hmain"><ul class="probs" id="hProb" hidden></ul><div id="hView" hidden><button class="scr" id="vOff" aria-label="Stop watching"><canvas width="320" height="180"></canvas><video playsinline></video></button><div class="vs"><span class="dim">Watching live</span><h2 id="vN"></h2><b id="vW"></b><span class="dim num" id="vI"></span><div class="seg" style="gap:10px;margin-top:auto"><button class="btn main" id="vX" style="min-height:48px">Stop watching</button><button class="btn" id="vM" style="min-height:48px">Mute</button><button class="btn" id="vG" style="min-height:48px">Open channel</button></div></div></div><div class="dim" id="hHint">Click a channel to see it live here.</div>
+<div class="hbody"><div class="hmain"><ul class="probs" id="hProb" hidden></ul><div id="hView" hidden><button class="scr" id="vOff" aria-label="Stop watching"><canvas width="320" height="180"></canvas><video playsinline muted></video></button><div class="vs"><span class="dim">Watching live</span><h2 id="vN"></h2><b id="vW"></b><span class="dim num" id="vI"></span><div class="seg" style="gap:10px;margin-top:auto"><button class="btn main" id="vX" style="min-height:48px">Stop watching</button><button class="btn" id="vM" style="min-height:48px">Sound on</button><button class="btn" id="vG" style="min-height:48px">Open channel</button></div></div></div><div class="dim" id="hHint">Click a channel to see it live here.</div>
 <div class="hrow top" aria-hidden="true"><span>Channel</span><span>On now</span><span>Next</span><span class="w">Watching</span></div><div id="hRows"></div></div><div class="hside"><h2>This Mac</h2><ul class="facts" id="hFacts"></ul></div></div></section>
 <header><div id="tally" aria-live="polite">Off air</div><h1 id="chan">Home Channel</h1><button class="link" id="openSet">Channel settings</button>
 <div class="stats num"><span><span class="dim">Watching</span> <strong id="viewers">0</strong></span><span><span class="dim">On air for</span> <strong id="up">0:00</strong></span><span><span class="dim">Time</span> <strong id="clock"></strong></span></div></header>
@@ -284,18 +284,21 @@ function home(o) {
   set($('scLock'), { now: 'This Mac locks as soon as the screens go off. The channels keep playing.', later: 'This Mac locks a while after the screens go off. Set "Require password after display is turned off" to Immediately to lock it at once.', off: 'This Mac does not ask for a password when the screens come back. You can change that.' }[c.lock] || 'To lock it too, set "Require password after display is turned off" to Immediately.');
 }
 // the live view: one channel at a time, with sound, only while you want it
-let VIEW = null, hls = null, quiet = (() => { try { return localStorage.quiet === '1'; } catch { return false; } })(), seenAt = 0, seenT = 0; const vid = $('hView').querySelector('video');
+let VIEW = null, hls = null, loud = { all: false, preview: false }, seenAt = 0, seenT = 0; const vid = $('hView').querySelector('video');
+// sound: the channels share one choice, the preview has its own, and both start off
+const ear = (flip) => { const k = VIEW === 'preview' ? 'preview' : 'all'; if (flip) loud[k] = vid.muted; vid.muted = !loud[k]; earS(); }, earS = () => set($('vM'), vid.muted ? 'Sound on' : 'Sound off');
+vid.onvolumechange = earS;
 function watch(id) {
   if (id === VIEW) return; VIEW = id; if (hls) { hls.destroy(); hls = null; } vid.pause(); vid.removeAttribute('src'); vid.load(); $('hView').classList.remove('going'); $('hView').hidden = !id; $('hHint').hidden = !!id;
-  if (id) { $('hView').querySelector('canvas').getContext('2d').clearRect(0, 0, 320, 180); vid.muted = quiet; tune(id); $('hView').scrollIntoView({ block: 'nearest' }); } if (S && S.home) home(S.home);
+  if (id) { $('hView').querySelector('canvas').getContext('2d').clearRect(0, 0, 320, 180); loud.preview = false; ear(); tune(id); $('hView').scrollIntoView({ block: 'nearest' }); } if (S && S.home) home(S.home);
 }
 function tune(id) {
-  const src = `/ch/${id}/live.m3u8`, play = () => vid.play().catch((e) => { if (e.name === 'NotAllowedError') { vid.muted = true; set($('vM'), 'Sound on'); vid.play().catch(() => {}); } }); seenT = Date.now(); if (hls) hls.destroy(); hls = null;
+  const src = `/ch/${id}/live.m3u8`, play = () => vid.play().catch((e) => { if (e.name === 'NotAllowedError') { vid.muted = true; vid.play().catch(() => {}); } }); seenT = Date.now(); if (hls) hls.destroy(); hls = null;
   if (window.Hls && Hls.isSupported()) { hls = new Hls({ liveSyncDurationCount: 2, backBufferLength: 10 }); hls.loadSource(src); hls.attachMedia(vid); } else vid.src = src; play();
 }
 vid.onplaying = () => { if (VIEW) $('hView').classList.add('going'); };
 setInterval(() => { if (!VIEW) return; if (vid.currentTime !== seenAt) { seenAt = vid.currentTime; seenT = Date.now(); } else if (Date.now() - seenT > 10000 && !document.hidden) { $('hView').classList.remove('going'); tune(VIEW); } }, 1000);
-$('vX').onclick = $('vOff').onclick = () => watch(null); $('vG').onclick = () => go(VIEW); $('vM').onclick = () => { vid.muted = quiet = !quiet; try { localStorage.quiet = quiet ? '1' : ''; } catch {} set($('vM'), quiet ? 'Sound on' : 'Mute'); }; set($('vM'), quiet ? 'Sound on' : 'Mute');
+$('vX').onclick = $('vOff').onclick = () => watch(null); $('vG').onclick = () => go(VIEW); $('vM').onclick = () => { ear(true); vid.play().catch(() => {}); };
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && VIEW && !document.querySelector('dialog[open]')) watch(null); });
 $('hHide').onchange = (e) => act('hide', { value: e.target.checked });
 async function fix(type, more) { const r = await fetch('/api/action', { method: 'POST', headers: { 'X-Rabbit-Ears': '1' }, body: JSON.stringify({ type, ...more }) }).catch(() => null), j = r ? await r.json() : {}; if (!r || !r.ok) say(j.error || 'The server is not answering.'); else say('Trying again.'); }

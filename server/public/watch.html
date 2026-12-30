@@ -65,17 +65,17 @@ const clock = (t, short) => new Date(t).toLocaleTimeString([], { hour: 'numeric'
 const KIND = { preview: 'All day', camera: 'Live camera', pictures: 'Pictures', off: '', locked: 'Enter the PIN to see what is on' }, thumb = (c) => `/ch/${c.id}/thumb.jpg?${Math.floor(Date.now() / 10000)}`;
 let G = null, cur = null, hls, last = 0, lastAt = 0, shift = 0;
 
-// ---- sound: one choice for every channel, remembered on this device
-let loud = false; try { loud = localStorage.sound === '1'; } catch {}
+// ---- sound: the channels share one choice. The preview has its own, off every time you come to it. Both are off when the page opens
+let all = false, pre = false, on = null; const loud = () => on === 'preview' ? pre : all;
 // browsers may hold back sound until you press something: then it plays silently, and the next press or key brings the sound
-const sound = () => { v.muted = !loud; const p = v.play(); if (p) p.catch((e) => { if (e.name === 'NotAllowedError' && !v.muted) { v.muted = true; v.play().catch(() => {}); } }); };
-for (const k of ['pointerup', 'keydown']) addEventListener(k, (e) => { if (loud && v.muted && !(e.target.closest && e.target.closest('#sound'))) sound(); }, true);
-for (const k of ['loadedmetadata', 'playing']) v.addEventListener(k, () => { if (loud && v.muted && navigator.userActivation && navigator.userActivation.hasBeenActive) v.muted = false; });
+const sound = () => { v.muted = !loud(); const p = v.play(); if (p) p.catch((e) => { if (e.name === 'NotAllowedError' && !v.muted) { v.muted = true; v.play().catch(() => {}); } }); };
+for (const k of ['pointerup', 'keydown']) addEventListener(k, (e) => { if (loud() && v.muted && !(e.target.closest && e.target.closest('#sound'))) sound(); }, true);
+for (const k of ['loadedmetadata', 'playing']) v.addEventListener(k, () => { if (loud() && v.muted && navigator.userActivation && navigator.userActivation.hasBeenActive) v.muted = false; });
 
 // ---- playing
 function tune(id) {
   if (cur === id && (hls || v.src)) return; cur = id; try { localStorage.last = id; } catch {} last = 0; lastAt = Date.now();
-  if (hls) { hls.destroy(); hls = null; } const src = `/ch/${id}/live.m3u8`;
+  if (hls) { hls.destroy(); hls = null; } if (on !== id) { on = id; pre = false; } v.muted = !loud(); v.onvolumechange(); const src = `/ch/${id}/live.m3u8`;
   if (window.Hls && Hls.isSupported()) { hls = new Hls({ liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 8, backBufferLength: 10 }); hls.loadSource(src); hls.attachMedia(v); hls.on(Hls.Events.MANIFEST_PARSED, sound); }
   else { v.src = src + '?' + Date.now(); sound(); }
 }
@@ -91,7 +91,7 @@ function route() {
 function start() { const all = G.channels; let last; try { last = localStorage.last; } catch {} const l = all.filter((x) => x.open), c = l.find((x) => x.id === last && x.status !== 'off') || l.find((x) => x.status !== 'off') || l[0]; if (c) tune(c.id); }
 addEventListener('hashchange', route); const open = (id) => { const c = G && G.channels.find((x) => x.id === id); if (c && !c.open) return ask(c); if (location.hash === '#/c/' + id) route(); else location.hash = '#/c/' + id; };
 $('toGuide').onclick = () => { shift = 0; location.hash = '#/'; }; $('back').onclick = () => open(sel ? sel.ch : cur); $('unpick').onclick = () => choose(null); $('later').onclick = () => { shift = Math.min(3, shift + 1); draw(); }; $('sooner').onclick = () => { shift = Math.max(0, shift - 1); draw(); };
-$('sound').onclick = () => { loud = v.muted; try { localStorage.sound = loud ? '1' : ''; } catch {} sound(); }; v.onvolumechange = () => { $('sound').textContent = v.muted ? 'Sound on' : 'Sound off'; };
+$('sound').onclick = () => { if (on === 'preview') pre = v.muted; else all = v.muted; sound(); }; v.onvolumechange = () => { $('sound').textContent = v.muted ? 'Sound on' : 'Sound off'; };
 // A show fills the browser window. The whole screen is only for whoever presses the button, and an iPhone has no such thing for pages.
 const whole = () => document.fullscreenElement || document.webkitFullscreenElement, root = document.documentElement, grow = root.requestFullscreen || root.webkitRequestFullscreen;
 function fill() { if (whole() || !grow) return; try { const p = grow.call(root, { navigationUI: 'hide' }); if (p) p.catch(() => {}); } catch {} }
