@@ -15,7 +15,7 @@ main() {
   export HC_LAUNCHER=1
   while true; do
     cd "$app" || exit 1
-    if [ ! -d node_modules/hls.js ] || [ ! -d node_modules/@napi-rs/canvas ]; then
+    if [ ! -d node_modules/hls.js ] || [ ! -d node_modules/canvaskit-wasm ]; then
       echo "Getting ready, first time only..."
       npm install --omit=dev --no-audit --no-fund || exit 1
     fi
