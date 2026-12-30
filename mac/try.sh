@@ -2,9 +2,10 @@
 # Installs the DMG the way a person would, opens the app, and checks that it plays, then quits.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; shots="$root/build/shots"; mkdir -p "$shots" "$HOME/Movies/Rabbit Ears"
-bin="$root/build/Rabbit Ears.app/Contents/Resources/runtime/bin"
-"$bin/ffmpeg" -loglevel error -y -f lavfi -i testsrc2=s=1280x720:r=30 -f lavfi -i sine=440 -t 120 -c:v h264_videotoolbox -b:v 3M -pix_fmt yuv420p -c:a aac "$HOME/Movies/Rabbit Ears/Test video.mp4"
-vol="$(hdiutil attach -nobrowse "$root"/build/*.dmg | grep -o '/Volumes/.*')"; ls -la "$vol"; cp -R "$vol/Rabbit Ears.app" /Applications/; hdiutil detach "$vol"
+arch=x64; dmg="$(ls "$root"/build/x64/*.dmg 2>/dev/null || true)"; [ "$(uname -m)" = arm64 ] && arch=arm64 && dmg="$(ls "$root"/build/*.dmg)"
+bin="$root/build/$arch/Rabbit Ears.app/Contents/Resources/runtime/bin"
+"$bin/ffmpeg" -loglevel error -y -f lavfi -i testsrc2=s=1280x720:r=30 -f lavfi -i sine=440 -t 120 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "$HOME/Movies/Rabbit Ears/Test video.mp4"
+vol="$(hdiutil attach -nobrowse "$dmg" | grep -o '/Volumes/.*')"; ls -la "$vol"; cp -R "$vol/Rabbit Ears.app" /Applications/; hdiutil detach "$vol"
 open "/Applications/Rabbit Ears.app"
 get() { curl -fsS -m 3 http://localhost:8081/api/state 2>/dev/null | "$bin/node" -p "const s=JSON.parse(require('fs').readFileSync(0));$1" 2>/dev/null || true; }
 for i in $(seq 1 60); do [ "$(get "s.status==='live'&&s.elapsed>3")" = true ] && break; sleep 1; done
