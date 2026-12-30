@@ -65,7 +65,7 @@ const clock = (t, short) => new Date(t).toLocaleTimeString([], { hour: 'numeric'
 const KIND = { preview: 'All day', camera: 'Live camera', pictures: 'Pictures', off: '', locked: 'Enter the PIN to see what is on' }, thumb = (c) => `/ch/${c.id}/thumb.jpg?${Math.floor(Date.now() / 10000)}`;
 let G = null, cur = null, hls, last = 0, lastAt = 0, shift = 0;
 
-// ---- sound: the channels share one choice. The preview has its own, off every time you come to it. Both are off when the page opens
+// ---- sound: the channels share one choice. The preview has its own. Both are off when the page opens, and kept while it stays open
 let all = false, pre = false, on = null; const loud = () => on === 'preview' ? pre : all;
 // browsers may hold back sound until you press something: then it plays silently, and the next press or key brings the sound
 const sound = () => { v.muted = !loud(); const p = v.play(); if (p) p.catch((e) => { if (e.name === 'NotAllowedError' && !v.muted) { v.muted = true; v.play().catch(() => {}); } }); };
@@ -75,7 +75,7 @@ for (const k of ['loadedmetadata', 'playing']) v.addEventListener(k, () => { if 
 // ---- playing
 function tune(id) {
   if (cur === id && (hls || v.src)) return; cur = id; try { localStorage.last = id; } catch {} last = 0; lastAt = Date.now();
-  if (hls) { hls.destroy(); hls = null; } if (on !== id) { on = id; pre = false; } v.muted = !loud(); v.onvolumechange(); const src = `/ch/${id}/live.m3u8`;
+  if (hls) { hls.destroy(); hls = null; } on = id; v.muted = !loud(); v.onvolumechange(); const src = `/ch/${id}/live.m3u8`;
   if (window.Hls && Hls.isSupported()) { hls = new Hls({ liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 8, backBufferLength: 10 }); hls.loadSource(src); hls.attachMedia(v); hls.on(Hls.Events.MANIFEST_PARSED, sound); }
   else { v.src = src + '?' + Date.now(); sound(); }
 }

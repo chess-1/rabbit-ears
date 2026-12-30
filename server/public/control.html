@@ -290,7 +290,7 @@ const ear = (flip) => { const k = VIEW === 'preview' ? 'preview' : 'all'; if (fl
 vid.onvolumechange = earS;
 function watch(id) {
   if (id === VIEW) return; VIEW = id; if (hls) { hls.destroy(); hls = null; } vid.pause(); vid.removeAttribute('src'); vid.load(); $('hView').classList.remove('going'); $('hView').hidden = !id; $('hHint').hidden = !!id;
-  if (id) { $('hView').querySelector('canvas').getContext('2d').clearRect(0, 0, 320, 180); loud.preview = false; ear(); tune(id); $('hView').scrollIntoView({ block: 'nearest' }); } if (S && S.home) home(S.home);
+  if (id) { $('hView').querySelector('canvas').getContext('2d').clearRect(0, 0, 320, 180); ear(); tune(id); $('hView').scrollIntoView({ block: 'nearest' }); } if (S && S.home) home(S.home);
 }
 function tune(id) {
   const src = `/ch/${id}/live.m3u8`, play = () => vid.play().catch((e) => { if (e.name === 'NotAllowedError') { vid.muted = true; vid.play().catch(() => {}); } }); seenT = Date.now(); if (hls) hls.destroy(); hls = null;
