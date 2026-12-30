@@ -1,5 +1,13 @@
 # Changes
 
+## 0.9.1
+- Up to 10 channels. Large videos, like 4K from a phone, now use the Mac's video chip
+- Channel Previews has its own live message and sports ticker, and a setting for how long the Coming up list stays up
+- The Coming up list shows every channel, and rolls by itself when they don't all fit
+- Clips say the day for videos that are further off, like "Plays tomorrow at 3:00 PM"
+- With more channels than fit, the guide scrolls while the picture stays put
+- Guide is the first button, next to the others. The progress line on preview clips is gone
+
 ## 0.9.0
 - Channel Previews: a first channel of random clips from the others, with each video's name and when it plays next. Turn it on in its tab
 - Drag the tabs to set the order of the guide
