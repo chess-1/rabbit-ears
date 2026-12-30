@@ -1,5 +1,8 @@
 # Changes
 
+## 0.12.1
+- Sound: Channel Previews has its own, off every time you go to it. The other channels share one on or off, and everything starts off when the page opens. The live view on Home works the same way
+
 ## 0.12.0
 - Much lighter on the Mac: a channel makes pictures only while someone is watching it. The others keep their place in the schedule and are back a few seconds after someone tunes in
 - 60 picture a second phone videos take less work, and pictures move between programs the quickest way this Mac allows
