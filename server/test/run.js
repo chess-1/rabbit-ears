@@ -32,7 +32,7 @@ const runs = (px) => px.map(name).filter((n, i, a) => n !== a[i - 1]);
   const srv = spawn('node', [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, NO_OPEN: '1', WATCH_PORT: W, CONTROL_PORT: C, RABBIT_EARS_DATA: d + '/data', RABBIT_EARS_VIDEOS: vids, SCORES_BASE: `http://127.0.0.1:${espn.address().port}` }, stdio: ['ignore', 'ignore', 'inherit'] });
   try {
     for (let i = 0; i < 50; i++) { try { await state(); break; } catch { await wait(200); } }
-    check('a new channel starts videos every 30 minutes', await (async () => { const { space } = await state(); return space.on && space.minutes === 30; })()); await act('space', { key: 'on', value: false });
+    check('a new channel starts videos every 30 minutes', await (async () => { const { space } = await state(); return space.on && space.minutes === 30; })()); await act('space', { key: 'on', value: false }); await act('between', { key: 'kind', value: 'cut' });
     check('goes on air by itself', !!await until((s) => s.status === 'live' && s.playing, 8000)); CH = (await state()).ch; await wait(3500);
     let r = await record(18), seq = runs(r.px).filter((x) => x !== 'other'); const ring = ['red', 'green', 'yellow'];
     check('plays every video in order and loops', seq.length >= 4 && seq.every((c, i) => !i || c === ring[(ring.indexOf(seq[i - 1]) + 1) % 3]), seq.join(' '));
