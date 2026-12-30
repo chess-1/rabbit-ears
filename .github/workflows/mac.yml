@@ -1,0 +1,38 @@
+name: Mac app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['mac/**', '.github/workflows/mac.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    # GitHub is often short of Macs, so ask for several kinds and take whichever comes
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15, macos-26-intel, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the app and DMG
+        run: bash mac/build.sh
+      - uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          path: build/*.dmg
+          archive: false
+      - name: Install it, open it, play, quit
+        run: bash mac/try.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.mac }}
+          path: build/shots
+      - name: Full test on a Mac
+        run: |
+          brew install ffmpeg
+          export FFMPEG="$(ls -d "$PWD"/build/$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)/*.app)/Contents/Resources/runtime/bin/ffmpeg"
+          cd server && npm ci && npm test
