@@ -2,7 +2,7 @@
 const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), os = require('os');
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, dataDir, videoDir, mac, newChannel } = require('./lib/store');
-const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics } = require('./lib/graphics'), { isPicture } = require('./lib/canvas');
+const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics } = require('./lib/graphics'), { isPicture } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Night, info: macInfo, lockSettings } = require('./lib/night');
 const { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, tooWide } = require('./lib/site'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
@@ -17,8 +17,16 @@ const channels = [], scores = new Scores(() => cfg.preview.clips.on ? [cfg.previ
 const own = () => channels.filter((c) => !c.preview), extra = () => channels.find((c) => c.preview);   // the Preview channel, when on, is first
 const open = (c, more = {}) => { const ch = new Channel({ ...more, cfg: c, server: S, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder: encoders.includes('h264_videotoolbox') ? 'h264_videotoolbox' : 'libx264' }); if (more.sources) channels.unshift(ch); else channels.push(ch); return ch; };
 cfg.channels.forEach((c) => open(c));
+const night = new Night({ cfg: S.night, save }), began = Date.now();
 const inPreview = (c) => cfg.preview.clips.pick[c.id] ?? !c.cfg.lock.on;           // a locked channel only if you say so
-function runPreview(on) { const now = extra(); if (on && !now) open(cfg.preview, { sources: () => own().filter(inPreview) }).goOnAir(); else if (!on && now) { channels.splice(channels.indexOf(now), 1); now.close(); } }
+// music for the Preview channel, instead of the sound of the videos
+async function runMusic(list) {
+  const ch = extra(), o = cfg.preview.clips.music; if (!ch) return; const m = ch.mixer; if (m.music) m.music.close(); m.music = null; if (!o.on || !o.station) return;
+  // picked for you rather than by you: if it is down, the next ones in the list are tried
+  if (!list) { list = [o.station]; const s = o.station; if (o.auto) { try { list.push(...(await stations({ kind: o.kind })).filter((x) => x.url !== s.url).slice(0, 5)); } catch {} if (o.station !== s || !o.on || extra() !== ch || m.music) return; } }
+  m.music = new Radio({ list, fps, onStation: (s) => { o.station = s; save(); } });
+}
+function runPreview(on) { const now = extra(); if (on && !now) open(cfg.preview, { sources: () => own().filter(inPreview) }).goOnAir(), runMusic(); else if (!on && now) { channels.splice(channels.indexOf(now), 1); now.close(); } }
 { const back = cfg.resume; cfg.resume = null; save(); for (const c of own()) { const b = back && back[c.id]; if (b ? b.on : S.startOnAir) c.goOnAir(b); } runPreview(cfg.preview.clips.on); }
 
 // ---- helpers
@@ -128,23 +136,58 @@ const updater = new Updater({ cfg: S, dataDir, onRestart() { cfg.resume = Object
 setTimeout(() => { if (S.autoCheck) updater.check(); }, 30000); setInterval(() => { if (S.autoCheck) updater.check(); }, 24 * 3600e3);
 
 // ---- the control room: only answers on this Mac
+const TABS = () => [{ id: 'home', name: 'Home', status: '', fixed: true }, { id: 'preview', name: 'Channel Previews', status: cfg.preview.clips.on ? 'live' : 'off', preview: true, fixed: true }, ...own().map((x) => ({ id: x.id, name: x.cfg.name, status: x.mixer.status, locked: x.cfg.lock.on }))];
+// skipped pictures over the last ten minutes, one count a minute
+const lates = []; let lateWas = 0; setInterval(() => { const n = channels.reduce((a, c) => a + c.mixer.late, 0); lates.push(Math.max(0, n - lateWas)); lateWas = n; if (lates.length > 10) lates.shift(); }, 60000).unref();
+const gb = (n) => n / 1e9 < 10 ? (n / 1e9).toFixed(1) : String(Math.round(n / 1e9));
+function overview() {
+  const now = Date.now(), problems = [], say = (text, more, act, label) => problems.push({ text, more, act, label });
+  const rows = channels.map((c) => {
+    const m = c.mixer, r = { id: c.id, name: c.preview ? 'Channel Previews' : c.cfg.name, status: m.status, viewers: c.watching(), locked: c.cfg.lock.on, now: '', info: '', done: null, next: '', nextInfo: '' }, mins = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} seconds` : s < 3600 ? `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}` : `${Math.floor(s / 3600)} hr ${Math.round(s % 3600 / 60)} min`; };
+    if (c.preview) { const a = c.clips.about, k = c.clips, x = k.now; r.now = a ? a.channel ? `${a.title} on ${a.channel}` : a.title : 'Waiting for a channel that is on air'; if (x) { r.done = Math.min(1, k.n / x.len); r.info = `${mins((x.len - k.n) / fps * 1000)} left`; } r.next = `Clips from ${k.used().length} ${k.used().length === 1 ? 'channel' : 'channels'}`; const u = m.music; r.nextInfo = u ? `Music: ${u.station.name}` : ''; if (u && u.state === 'error') say(`${u.station.name} is not playing.`, 'Channel Previews has no sound.', { go: 'preview' }, 'Pick another'); return r; }
+    const p = c.playlist, bad = c.cfg.plays === 'videos' ? p.items.filter((i) => i.bad) : []; if (bad.length) say(`${bad.length === 1 ? 'One video' : bad.length + ' videos'} on ${c.cfg.name} can't be played.`, `${bad.slice(0, 3).map((b) => b.name).join(', ')}${bad.length > 3 ? ' and more' : ''} ${bad.length === 1 ? 'is' : 'are'} skipped.`, { go: c.id }, 'Show it');
+    if (c.camera && c.camera.state === 'error') say(`${c.camera.name} has no picture.`, `${c.camera.error || ''} It is the camera for ${c.cfg.name}.`, { type: 'selectCamera', ch: c.id, id: c.cfg.camera }, 'Try again');
+    if (m.status === 'off') { r.now = c.main.playable.length ? 'Stopped' : c.cfg.plays === 'pictures' ? 'No pictures yet' : 'No videos yet'; return r; }
+    if (m.status === 'paused') { r.now = 'Paused'; r.info = p.cur ? p.title(p.cur) : ''; return r; }
+    if (c.showing === 'camera') { r.now = c.camera ? c.camera.name : 'Live camera'; r.info = 'Live'; return r; }
+    if (c.showing === 'pictures') { const o = c.cfg.pictures; r.now = o.title || 'Pictures'; r.info = `A new picture every ${o.seconds === 60 ? 'minute' : o.seconds + ' seconds'}`; r.next = `${c.slides.files.length.toLocaleString('en-US')} pictures`; r.nextInfo = o.shuffle ? 'Shuffled' : 'In order'; return r; }
+    const plan = p.schedule(now, now + 60 * 864e5, 6), vids = plan.filter((x) => x.kind === 'video'), at = (t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    if (p.wait) { r.status = 'waiting'; r.now = 'Up next screen'; r.info = `${mins(p.wait.until - now)} until the next video`; r.done = (now - p.wait.from) / Math.max(1, p.wait.until - p.wait.from); if (vids[0]) { r.next = p.title(vids[0].name); r.nextInfo = at(p.wait.until); } }
+    else if (vids[0]) { r.now = p.title(vids[0].name); r.info = `${mins(vids[0].end - now)} left`; r.done = (now - vids[0].start) / Math.max(1, vids[0].end - vids[0].start); if (vids[1]) { r.next = p.title(vids[1].name); r.nextInfo = at(vids[1].start); } }
+    return r;
+  });
+  if (!cfg.preview.clips.on) rows.unshift({ id: 'preview', name: 'Channel Previews', status: 'off', viewers: 0, now: 'Turned off', info: '', done: null, next: '', nextInfo: '' });
+  let free = null; try { const f = fs.statfsSync(videoDir); free = f.bavail * f.bsize; } catch {}
+  const late = lates.reduce((a, b) => a + b, 0), cams = cameras(), good = cams.filter((x) => x.state === 'ready').length, st = addressState(), here = address(), up = (now - began) / 60000, score = scores.summary(cfg.channels.find((c) => c.tickerOn) || cfg.channels[0]), tick = cfg.channels.some((c) => c.tickerOn);
+  if (macInfo.power === 'battery') say('This Mac is on battery.', `${macInfo.battery}% left. Plug it in, or the channels stop when it runs out.`);
+  if (S.web && st === 'bad') say('The web address is not answering.', here, { go: 'server' }, 'Server settings'); if (free !== null && free < 10e9) say('The disk is nearly full.', `${gb(free)} GB free.`); if (late > 300) say('This Mac is not keeping up.', `${late.toLocaleString('en-US')} pictures skipped in ten minutes. Stop a channel or close other apps.`);
+  const u = updater.state();
+  return { rows, problems, on: own().filter((c) => c.mixer.status === 'live').length, of: own().length, screens: { mac, lock: macInfo.lock, ...S.night },
+    facts: [{ id: 'web', name: 'Watch at ' + here.replace(/^https?:\/\//, ''), text: !S.web ? 'Turned off' : st === 'bad' ? 'Not answering' : `Working, ${((n) => n === 1 ? '1 watching' : n + ' watching')(rows.reduce((a, r) => a + r.viewers, 0))}`, ok: S.web && st !== 'bad' },
+      ...(macInfo.power ? [{ name: 'Staying awake', text: macInfo.power === 'plugged' ? 'Plugged in. Leave the lid open.' : 'On battery', ok: macInfo.power === 'plugged' }] : []),
+      { name: 'Keeping up', text: late ? `${late.toLocaleString('en-US')} pictures skipped in ten minutes` : 'No skipped pictures', ok: late <= 300 }, ...(free !== null ? [{ name: `${gb(free)} GB free`, text: 'On the disk with your videos', ok: free > 10e9 }] : []),
+      ...(cams.length ? [{ name: 'Cameras', text: `${good} of ${cams.length} connected`, ok: good === cams.length || !cams.some((x) => x.state === 'error') }] : []), ...(tick ? [{ name: 'Sports scores', text: score.state === 'down' ? 'ESPN is not answering' : score.state === 'loading' ? 'Getting scores' : 'Up to date', ok: score.state !== 'down' }] : []),
+      { name: 'Running for ' + (up < 60 ? Math.floor(up) + ' min' : up < 1440 ? Math.floor(up / 60) + ' hr' : Math.floor(up / 1440) + (up < 2880 ? ' day' : ' days')), text: `Version ${u.version}${u.found ? `, ${u.found.version} is ready` : ''}`, ok: !u.found }] };
+}
 const state = (id) => {
+  if (id === 'home') return { ...state(own()[0].id), ch: 'home', name: 'Home', plays: 'home', notice: '', home: overview() };
   if (id === 'preview') {
     const c = cfg.preview, { on, seconds, next, lineup, list } = c.clips, ch = extra(), m = ch && ch.mixer;
     return { ...state(own()[0].id), ch: 'preview', name: 'Channel Previews', plays: 'preview', status: m ? m.status : 'off', program: 'main', mix: 0, fading: false, fadeTo: null, notice: '', upNext: null, videos: [], playing: null, camera: null, cameraState: null, lock: { on: false, hasPin: false }, onAirSeconds: m ? Math.floor(m.onAirFrames / fps) : 0, viewers: ch ? ch.watching() : 0, late: m ? m.late : 0,
-      messageOn: c.messageOn, messages: c.messages, speed: c.speed, tickerOn: c.tickerOn, sports: c.sports.map((s) => ({ ...s, label: LABEL[s.id] })), lacrosse: c.lacrosse, scores: scores.summary(c),
+      between: c.between, messageOn: c.messageOn, messages: c.messages, speed: c.speed, tickerOn: c.tickerOn, tickerSpeed: c.tickerSpeed, sports: c.sports.map((s) => ({ ...s, label: LABEL[s.id] })), lacrosse: c.lacrosse, scores: scores.summary(c),
+      music: { ...c.clips.music, kinds: Object.entries(KINDS).map(([k, v]) => [k, v[0]]), state: m && m.music ? m.music.state : '', error: m && m.music ? m.music.error : '' },
       clips: { on, seconds, next, lineup, list, guide: cfg.preview.name, title: cfg.preview.clips.title, now: ch ? ch.clips.about : null, from: own().map((c) => ({ id: c.id, name: c.cfg.name, on: inPreview(c), locked: c.cfg.lock.on, status: c.mixer.status })) } };
   }
   const ch = own().find((c) => c.id === id) || own()[0], c = ch.cfg, m = ch.mixer, cam = ch.camera, p = ch.playlist, cur = p.item, plan = m.status === 'live' && ch.showing === 'videos' ? p.schedule(Date.now(), Date.now() + 48 * 3600e3) : [], later = new Map(), a = addresses(), here = address();
   plan.forEach((x, i) => { if (x.kind === 'video' && (i || p.wait) && !later.has(x.name)) later.set(x.name, x.start); });
   return {
-    ch: ch.id, space: c.space, lock: { on: c.lock.on, hasPin: !!c.lock.hash }, upNext: p.wait && { title: p.title(p.wait.name), at: p.wait.until, from: p.wait.from }, tabs: [{ id: 'preview', name: 'Channel Previews', status: cfg.preview.clips.on ? 'live' : 'off', preview: true }, ...own().map((x) => ({ id: x.id, name: x.cfg.name, status: x.mixer.status, locked: x.cfg.lock.on }))], full: own().length >= MOST, only: own().length < 2, mac,
+    ch: ch.id, space: c.space, lock: { on: c.lock.on, hasPin: !!c.lock.hash }, upNext: p.wait && { title: p.title(p.wait.name), at: p.wait.until, from: p.wait.from }, tabs: TABS(), between: c.between, full: own().length >= MOST, only: own().length < 2, mac,
     server: { name: S.name, web: S.web, findable: S.findable, startOnAir: S.startOnAir, autoCheck: S.autoCheck, address: here, addressAuto: !S.address, addressState: addressState(), network: a.length > 0, others: a.filter((x) => x !== here), cameras: cameras(), site: { on: S.site.on, folder: S.site.folder.replace(os.homedir() + '/', '~/'), port: S.site.port, host: new URL(here).hostname, url: siteUrl(), state: siteState(), error: siteError } }, update: updater.state(),
     name: c.name, plays: c.plays, status: m.status, program: m.program === 'videos' ? 'main' : m.program, mix: m.mix, fading: !!m.fade, fadeTo: m.fade ? (m.fade.end ? 'camera' : 'main') : null, fadeSeconds: c.fadeSeconds, notice: m.notice, onAirSeconds: Math.floor(m.onAirFrames / fps), viewers: ch.watching(), late: m.late,
     folder: ch.videoDir, playing: p.cur, playingTitle: p.cur && p.title(p.cur), elapsed: p.played / fps, length: cur && p.cur ? cur.seconds : 0, videos: p.items.map(({ name, seconds, bad }) => ({ name, seconds, bad, title: p.title(name), named: !!c.titles[name], about: p.about(name), at: later.get(name) })),
     pictures: { ...c.pictures, folders: c.pictures.folders.map((f) => ({ path: f, note: ch.slides.notes[f] || 'Looking for pictures' })), count: ch.slides.files.length, current: ch.slides.cur && path.basename(ch.slides.cur) },
     camera: c.camera, cameraState: cam ? cam.state : null, cameraError: cam ? cam.error : '', cameraSound: c.cameraSound, onDrop: c.onDrop,
-    messageOn: c.messageOn, messages: c.messages, speed: c.speed, tickerOn: c.tickerOn, sports: c.sports.map((s) => ({ ...s, label: LABEL[s.id] })), lacrosse: c.lacrosse, scores: scores.summary(c), offLook: c.offLook, offText: c.offText, hasOffImage: fs.existsSync(ch.image)
+    messageOn: c.messageOn, messages: c.messages, speed: c.speed, tickerOn: c.tickerOn, tickerSpeed: c.tickerSpeed, sports: c.sports.map((s) => ({ ...s, label: LABEL[s.id] })), lacrosse: c.lacrosse, scores: scores.summary(c), offLook: c.offLook, offText: c.offText, hasOffImage: fs.existsSync(ch.image)
   };
 };
 const pick = (v, list) => { if (!list.includes(v)) throw new Refuse('That choice is not available.'); return v; };
@@ -179,6 +222,7 @@ const actions = {
   messageOn(c, { value }) { c.cfg.messageOn = !!value; }, speed(c, { value }) { c.cfg.speed = pick(value, ['Slow', 'Normal', 'Fast']); },
   messageAdd(c, { text, only }) { const t = str(text, 300).trim(), l = c.cfg.messages; if (!t) throw new Refuse('Type a message first.'); let m = l.find((x) => x.text === t); if (!m) { if (l.length >= 30) throw new Refuse('Remove a message first.'); m = { id: 'm' + Date.now().toString(36), text: t }; l.push(m); } if (only) { l.forEach((x) => { x.on = false; }); c.cfg.messageOn = true; } m.on = true; c.drawMessages(); },
   messageUse(c, { id, value }) { const m = c.cfg.messages.find((x) => x.id === id); if (m) m.on = !!value; c.drawMessages(); }, messageRemove(c, { id }) { c.cfg.messages = c.cfg.messages.filter((x) => x.id !== id); c.drawMessages(); },
+  tickerSpeed(c, { value }) { c.cfg.tickerSpeed = pick(value, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); },
   tickerOn(c, { value }) { c.cfg.tickerOn = !!value; if (value) scores.refresh(); },
   sport(c, { id, key, value }) { const s = c.cfg.sports.find((x) => x.id === id); if (!s) throw new Refuse('Unknown sport.'); s[pick(key, ['on', 'live', 'next', 'final'])] = !!value; c.drawScores(); if (key === 'on' && value) scores.refresh(); },
   sportMove(c, { id, by }) { const l = c.cfg.sports, i = l.findIndex((x) => x.id === id), j = i + (by < 0 ? -1 : 1); if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; c.drawScores(); },
@@ -193,10 +237,24 @@ const actions = {
   lockOn(c, { value }) { if (value && !c.cfg.lock.hash) throw new Refuse('Pick a 4-digit PIN first.'); c.cfg.lock.on = !!value; if (value) delete cfg.preview.clips.pick[c.id]; },
   async lockPin(c, { pin }) { pin = String(pin || '').trim(); if (!okPin(pin)) throw new Refuse('The PIN needs to be 4 digits.'); await setPin(c.cfg.lock, pin); if (!c.cfg.lock.on) delete cfg.preview.clips.pick[c.id]; c.cfg.lock.on = true; },
   lockAgain(c) { newPass(c.cfg.lock); },
+  between(c, { key, value }) { if (pick(key, ['kind', 'seconds']) === 'kind') c.cfg.between.kind = pick(value, ['cut', 'dissolve', 'black', 'slide', 'wipe']); else c.cfg.between.seconds = pick(value, [0.5, 1, 2, 3]); },
+  // music on the preview channel
+  async music(c, { key, value, station }) {
+    const o = cfg.preview.clips.music, find = async () => { let l; try { l = await stations({ kind: o.kind }); } catch { throw new Refuse('The list of stations can\'t be reached right now. Try again in a moment.'); } if (!l.length) throw new Refuse('No stations found for that. Pick another kind.'); o.station = l[0]; o.auto = true; return l.slice(0, 6); };
+    if (key === 'on') { o.on = !!value; if (o.on && !o.station) { try { return runMusic(await find()); } catch (e) { o.on = false; throw e; } } return runMusic(); }
+    if (key === 'kind') { o.kind = pick(value, Object.keys(KINDS)); return runMusic(await find()); }
+    if (key === 'volume') { o.volume = pick(value, [0.25, 0.5, 1]); return; }
+    if (key === 'station') { const url = String(station && station.url || '').trim(); let u; try { u = new URL(url); } catch {} if (!u || !/^https?:$/.test(u.protocol)) throw new Refuse('Paste a link that starts with http:// or https://.'); o.station = { id: str(station.id, 60), name: str(station.name, 80).trim() || u.hostname, url: u.href.slice(0, 1000), from: str(station.from, 60) }; o.auto = false; o.on = true; return runMusic(); }
+    throw new Refuse('Unknown button.');
+  },
+  // home
+  startAll() { for (const c of own()) if (c.mixer.status !== 'live' && c.main.playable.length) { c.mixer.notice = ''; c.mixer.start(); } }, stopAll() { for (const c of own()) { c.mixer.stop(); c.mixer.notice = ''; } },
+  async screensOff() { if (!mac) throw new Refuse('This works on a Mac.'); setTimeout(() => night.now(), 1500); }, lockSettings() { return lockSettings(); },
+  night(c, { key, value }) { const o = S.night; if (key === 'idle') o.idle = pick(value, [0, 5, 15, 30, 60]); else if (key === 'nightly') o.nightly = !!value; else if (key === 'at') { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new Refuse('Pick a time.'); o.at = value; } night.night = undefined; night.done = false; },
   // channels: the order of the tabs is the order of the guide
   moveChannel(c, { to }) { const l = cfg.channels, i = l.indexOf(c.cfg); to = Math.max(0, Math.min(l.length - 1, Math.round(+to) || 0)); l.splice(to, 0, ...l.splice(i, 1)); channels.sort((a, b) => l.indexOf(a.cfg) - l.indexOf(b.cfg)); },   // Preview is not in the list, so it stays first
   preview(c, { key, value, id }) {
-    const o = cfg.preview.clips; if (key === 'seconds') o.seconds = pick(value, [30, 60, 120, 180]); else if (key === 'list') o.list = pick(value, [10, 20, 30, 60]); else if (key === 'guide') cfg.preview.name = str(value, 60).trim() || 'Preview'; else if (key === 'title') o.title = str(value, 100).trim();
+    const o = cfg.preview.clips; if (key === 'seconds') o.seconds = pick(value, [30, 60, 120, 180]); else if (key === 'list') o.list = pick(value, [60, 120, 180, 300]); else if (key === 'guide') cfg.preview.name = str(value, 60).trim() || 'Preview'; else if (key === 'title') o.title = str(value, 100).trim();
     else if (key === 'from') { if (own().some((x) => x.id === id)) o.pick[id] = !!value; }
     else { o[pick(key, ['on', 'next', 'lineup'])] = !!value; if (key === 'on') runPreview(o.on); else if (key === 'next' && extra() && extra().clips.now && extra().clips.now.ch) extra().clips.label(); }
   },
@@ -242,8 +300,8 @@ const actions = {
   updateForgetToken() { S.updateToken = ''; }
 };
 // what can be pressed while the Preview tab is open: its own settings and the server's
-const TEXT = ['messageOn', 'speed', 'messageAdd', 'messageUse', 'messageRemove', 'tickerOn', 'sport', 'sportMove', 'lacrosse'];                            // the preview channel has its own message and ticker
-const FROM_PREVIEW = new Set([...TEXT, 'preview', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'sitePort', 'siteFolder', 'sitePick', 'web', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
+const TEXT = ['between', 'messageOn', 'speed', 'messageAdd', 'messageUse', 'messageRemove', 'tickerOn', 'tickerSpeed', 'sport', 'sportMove', 'lacrosse'];                            // the preview channel has its own message and ticker
+const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'sitePort', 'siteFolder', 'sitePick', 'web', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
  // How hard the Mac is working, in the log now and then
 function load() {
   const on = channels.filter((c) => c.mixer.status !== 'off'), late = channels.reduce((a, c) => a + c.mixer.late, 0), cpu = process.cpuUsage(load.was), secs = (Date.now() - load.at) / 1000, own_ = (cpu.user + cpu.system) / 1e4 / secs; load.was = process.cpuUsage(); load.at = Date.now();
@@ -262,14 +320,15 @@ const control = http.createServer(async (req, res) => {
       if (Object.hasOwn(ART, p)) return art(res, p);
       if (p.startsWith('/font/')) return font(res, p.slice(6));
       if (p === '/api/state') return send(res, 200, state(id));
+      if (p === '/api/radio') { const kind = u.searchParams.get('kind'), name = str(u.searchParams.get('name'), 60).trim(); if (!Object.hasOwn(KINDS, kind) && name.length < 2) return send(res, 400, { error: 'Type a station name.' }); try { return send(res, 200, { list: await stations(Object.hasOwn(KINDS, kind) ? { kind } : { name }) }); } catch { return send(res, 502, { error: 'The list of stations can\'t be reached right now.' }); } }
       if (p === '/api/preview') { const b = id === 'preview' && !extra() ? null : ch.mixer.preview(u.searchParams.get('of')); return b ? send(res, 200, b, 'application/octet-stream') : send(res, 204, '', 'text/plain'); }
       return send(res, 404, { error: 'Not found' });
     }
     if (req.method !== 'POST' || req.headers['x-rabbit-ears'] !== '1') return send(res, 403, { error: 'Not allowed' });
     if (p === '/api/action') {
       const b = JSON.parse(await readBody(req, 20000)); if (!Object.hasOwn(actions, b.type)) throw new Refuse('Unknown button.');
-      const pre = b.ch === 'preview'; if (pre && !FROM_PREVIEW.has(b.type)) throw new Refuse('Pick a channel first.'); if (b.ch && !pre && !byId(b.ch)) throw new Refuse('That channel was removed.');
-      const c = pre && TEXT.includes(b.type) ? extra() || { cfg: cfg.preview, drawMessages() {}, drawScores() {} } : !pre && byId(b.ch) || own()[0], go = await actions[b.type](c, b); save(); return send(res, 200, state(['addChannel', 'removeChannel'].includes(b.type) ? go : pre ? 'preview' : c.id));
+      const home = b.ch === 'home', pre = b.ch === 'preview' || home; if (pre && !FROM_PREVIEW.has(b.type)) throw new Refuse('Pick a channel first.'); if (b.ch && !pre && !byId(b.ch)) throw new Refuse('That channel was removed.');
+      const c = pre && TEXT.includes(b.type) ? extra() || { cfg: cfg.preview, drawMessages() {}, drawScores() {} } : !pre && byId(b.ch) || own()[0], go = await actions[b.type](c, b); save(); return send(res, 200, state(['addChannel', 'removeChannel'].includes(b.type) ? go : home ? 'home' : pre ? 'preview' : c.id));
     }
     if (p === '/api/image') {
       const b = await readBody(req, 30e6), t = ch.image + '.new'; fs.writeFileSync(t, b);
