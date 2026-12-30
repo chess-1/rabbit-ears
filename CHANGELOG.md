@@ -1,0 +1,46 @@
+# Changes
+
+## 0.7.2
+- Updates come from chess-1/rabbit-ears on GitHub
+
+## 0.7.1
+- The guide shows the wait before the next start time as its own amber Up next block
+- Start times can be opened from the control room, above the running order
+
+## 0.7.0
+- Lock a channel with a 4-digit PIN. The guide hides what is on until a device enters it, then that device remembers
+- Line up start times: an Up next screen fills the gap until the next quarter hour, or the spacing you pick
+
+## 0.6.0
+- The app is now called Rabbit Ears, with its own logo
+- Settings and videos from before the new name are still used where they are
+
+## 0.5.0
+- Local website: share a website from a folder on this Mac, on its own port
+
+## 0.4.1
+- The web page opens to the guide, with what is on now and what is coming up
+- Finds this Mac's address, checks that it works, and lets you change it
+- If the usual port is busy, it takes the next free one instead of stopping
+- Cameras say Select, Selected and Connected
+
+## 0.4.0
+- Up to four channels, each with its own tab, videos, text and camera
+- A guide showing what is on now and next, in any web browser
+- Channels can show pictures from your folders instead of videos
+- Give any video a friendly name for the guide
+- Server settings: one web address, cameras for every channel, and updates
+- Several messages can scroll one after another
+
+## 0.3.0
+- Check for updates, with the old version kept in case a new one won't start
+- After an update, the same video carries on where it was
+- The camera box keeps its shape before a camera is added
+
+## 0.2.0
+- New fade layout: what viewers see on top, videos and camera side by side below
+- Plays AVI, WMV, FLV, MPG and most other video formats
+- Sound stays in step with the picture
+
+## 0.1.0
+- First version: video loop, UniFi camera, fades, messages, scores and web page
