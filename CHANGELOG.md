@@ -1,5 +1,8 @@
 # Changes
 
+## 0.8.0
+- Rabbit Ears is now a Mac app you can install from a DMG, with nothing else to set up
+
 ## 0.7.2
 - Updates come from chess-1/rabbit-ears on GitHub
 
