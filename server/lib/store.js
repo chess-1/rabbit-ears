@@ -20,7 +20,7 @@ const channel = (over = {}) => ({
   offLook: 'bars', offText: 'Back soon', ...over
 });
 const previewOf = (o = {}) => { const d = { on: false, seconds: 60, next: true, lineup: true, list: 60, music: { on: false, kind: 'hits', station: null, volume: 1 }, title: '', pick: {} }; const c = channel(), k = o.clips; if (k && ![60, 120, 180, 300].includes(k.list)) k.list = 60; return { ...c, ...o, id: 'preview', plays: 'preview', name: o.name || 'Preview', camera: null, tickerOn: !!o.tickerOn, messageOn: !!o.messageOn, offLook: 'bars', offText: 'Clips start soon', between: { ...c.between, ...o.between }, clips: { ...d, ...o.clips, music: { ...d.music, ...(o.clips || {}).music } } }; };
-const server = () => ({ name: os.hostname().replace(/\.(local|lan|home)$/i, '').replace(/-/g, ' ') || 'Rabbit Ears', height: 720, address: '', site: { on: false, folder: '', port: 8090 }, night: { idle: 0, nightly: false, at: '23:00' }, web: true, findable: true, startOnAir: true, cameras: [], updateRepo: 'chess-1/rabbit-ears', updateToken: '', autoCheck: true });
+const server = () => ({ name: os.hostname().replace(/\.(local|lan|home)$/i, '').replace(/-/g, ' ') || 'Rabbit Ears', height: 720, address: '', site: { on: false, folder: '', port: 8090 }, night: { idle: 0, nightly: false, at: '23:00' }, hide: false, web: true, findable: true, startOnAir: true, cameras: [], updateRepo: 'chess-1/rabbit-ears', updateToken: '', autoCheck: true });
 
 // Settings from version 0.3 and earlier had one channel. The old file is left alone so going back still works.
 function fromOld(o) {
@@ -43,5 +43,6 @@ cfg ||= { server: server(), channels: [channel()], resume: null };
 if (['chhess/home-channel', 'chhess/rabbit-ears'].includes(cfg.server.updateRepo)) { cfg.server.updateRepo = 'chess-1/rabbit-ears'; cfg.server.updateToken = ''; }
 cfg.preview = previewOf(cfg.preview);
 cfg.server.secret ||= require('crypto').randomBytes(32).toString('hex');
-function save() { const tmp = file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2), { mode: 0o600 }); fs.renameSync(tmp, file); }
-module.exports = { cfg, save, dataDir, videoDir, mac, newChannel: channel };
+let gone = false; const forget = () => { gone = true; };   // after a reset nothing may write the old settings back
+function save() { if (gone) return; const tmp = file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2), { mode: 0o600 }); fs.renameSync(tmp, file); }
+module.exports = { cfg, save, forget, dataDir, videoDir, mac, newChannel: channel };
