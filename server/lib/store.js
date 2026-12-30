@@ -18,7 +18,7 @@ const channel = (over = {}) => ({
   tickerOn: true, sports: ['nfl', 'nhl', 'lacrosse', 'mls'].map((id, i) => ({ id, on: i < 2, live: true, next: true, final: true })), lacrosse: { nll: true, pll: true, college: false },
   offLook: 'bars', offText: 'Back soon', ...over
 });
-const previewOf = (o = {}) => { const d = { on: false, seconds: 60, next: true, lineup: true, title: '', pick: {} }; return { ...channel(), ...o, id: 'preview', plays: 'preview', name: o.name || 'Preview', camera: null, tickerOn: false, messageOn: false, offLook: 'bars', offText: 'Clips start soon', clips: { ...d, ...o.clips } }; };
+const previewOf = (o = {}) => { const d = { on: false, seconds: 60, next: true, lineup: true, list: 20, title: '', pick: {} }; const c = channel(); return { ...c, ...o, id: 'preview', plays: 'preview', name: o.name || 'Preview', camera: null, tickerOn: !!o.tickerOn, messageOn: !!o.messageOn, offLook: 'bars', offText: 'Clips start soon', clips: { ...d, ...o.clips } }; };
 const server = () => ({ name: os.hostname().replace(/\.(local|lan|home)$/i, '').replace(/-/g, ' ') || 'Rabbit Ears', height: 720, address: '', site: { on: false, folder: '', port: 8090 }, web: true, findable: true, startOnAir: true, cameras: [], updateRepo: 'chess-1/rabbit-ears', updateToken: '', autoCheck: true });
 
 // Settings from version 0.3 and earlier had one channel. The old file is left alone so going back still works.

@@ -1,28 +1,32 @@
 'use strict';
 // Runs one ffmpeg that turns a file or camera into raw pictures and sound we can mix.
 const { spawn } = require('child_process');
-const FFMPEG = process.env.FFMPEG || 'ffmpeg';
+const FFMPEG = process.env.FFMPEG || 'ffmpeg', CHIP = process.env.VIDEO_CHIP ? process.env.VIDEO_CHIP === '1' : process.platform === 'darwin';
 
 class Decoder {
-  constructor({ input, w, h, fps, audio, live }) {
+  // big: let the Mac's video chip do the work. If it can't, the same file is opened again without it.
+  constructor({ input, w, h, fps, audio, live, big }) {
     this.frameBytes = w * h * 3 / 2;
     this.frames = []; this.part = null; this.partLen = 0;
     this.audio = []; this.audioLen = 0;
     this.maxFrames = 20; this.maxAudio = 48000 * 4 * 2;
     this.live = live; this.hasAudio = audio; this.ended = false; this.err = ''; this.lastFrameAt = 0; this.got = 0;
     const vf = `scale=${w}:${h}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad=${w}:${h}:-1:-1:black,setsar=1,fps=${fps},format=yuv420p`;
-    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', ...input,
+    this.open = (chip) => {
+    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', ...(chip ? ['-hwaccel', 'videotoolbox'] : []), ...input,
       '-map', '0:v:0', '-vf', vf, '-f', 'rawvideo', 'pipe:1'];
     // aresample pads gaps so sound stays lined up with the picture
     if (audio) args.push('-map', '0:a:0', '-af', 'aresample=48000:async=1:first_pts=0', '-ac', '2', '-f', 's16le', 'pipe:3');
     this.p = spawn(FFMPEG, args, { stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
-    this.p.stdout.on('data', (b) => this.onVideo(b));
+    const p = this.p; this.p.stdout.on('data', (b) => this.onVideo(b));
     this.p.stdio[3].on('data', (b) => { this.audio.push(b); this.audioLen += b.length; this.flow(); });
-    this.p.stdio[3].on('end', () => { this.soundOver = true; });
+    this.p.stdio[3].on('end', () => { if (this.p === p) this.soundOver = true; });
     this.p.stderr.on('data', (b) => { this.err = (this.err + b).slice(-4000); });
     this.p.on('error', (e) => { this.err = e.message; this.ended = true; });
-    this.p.on('close', () => { this.ended = true; });
+    this.p.on('close', () => { if (this.p !== p) return; if (chip && !this.got && !this.ended) { this.audio = []; this.audioLen = 0; this.soundOver = false; this.part = null; return this.open(false); } this.ended = true; });
     for (const s of [this.p.stdout, this.p.stdio[3], this.p.stderr]) s.on('error', () => {});
+    };
+    this.open(CHIP && big);
   }
   onVideo(b) {
     let o = 0;
@@ -78,8 +82,8 @@ function probe(file) {
     p.stderr.on('data', (b) => { out = (out + b).slice(-20000); });
     p.on('error', () => resolve({ ok: false }));
     p.on('close', () => {
-      const m = out.match(/Duration: (\d+):(\d+):(\d+\.?\d*)/);
-      resolve({ ok: /Stream #.*Video:/.test(out), audio: /Stream #.*Audio:/.test(out), seconds: m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0 });
+      const z = /Stream #.*Video:.*?[ ,](\d{3,5})x(\d{3,5})/.exec(out), m = out.match(/Duration: (\d+):(\d+):(\d+\.?\d*)/);
+      resolve({ ok: /Stream #.*Video:/.test(out), audio: /Stream #.*Audio:/.test(out), big: !!z && z[1] * z[2] > 1280 * 720 * 1.1, seconds: m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0 });
     });
   });
 }

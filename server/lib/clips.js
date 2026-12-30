@@ -2,9 +2,11 @@
 // The Preview channel: short pieces from the other channels, chosen as it goes.
 // It answers the same calls as the video list, so the mixer doesn't care which one it is playing.
 const path = require('path'), { Decoder } = require('./decoder'), { Slides } = require('./slides'), { still } = require('./playlist');
-const LIST = 10;                                                       // seconds for the Coming up list
 const mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const clock = (t) => { const d = new Date(t), hm = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() || t - Date.now() < 6 * 3600e3 ? hm : d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + hm; };
+const clock = (t) => { const d = new Date(t), hm = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); return whichDay(d) ? whichDay(d) + ' ' + hm : hm; };
+const whichDay = (d) => { const n = new Date(), day = (x) => Math.round(new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime() / 864e5), away = day(d) - day(n); return away < 1 || d - n < 6 * 3600e3 ? '' : away === 1 ? 'tomorrow' : d.toLocaleDateString('en-US', away < 7 ? { weekday: 'long' } : { month: 'short', day: 'numeric' }); };
+// Plays at 8:30 PM, plays tomorrow at 3:00 PM, plays Friday at 3:00 PM, plays Jan 9 at 3:00 PM
+const plays = (t) => { const d = new Date(t), w = whichDay(d); return `Plays ${w ? (/\d/.test(w) ? 'on ' : '') + w + ' at' : 'next at'} ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`; };
 // Anywhere in the video that leaves room for the clip, and well away from where the last one began.
 function spot(seconds, len, before, random = Math.random) {
   const room = seconds - len; if (room <= 1) return 0; let best = random() * room; if (before === undefined) return best;
@@ -20,7 +22,7 @@ class Clips {
   choose() {
     const all = this.used(); if (!all.length) return null; this.turn = this.turn.filter((c) => all.includes(c));
     if (!this.turn.length) {
-      if (this.o.lineup && this.since >= Math.max(3, all.length)) { this.since = 0; return { card: true, len: LIST * this.fps }; }
+      if (this.o.lineup && this.since >= Math.max(3, all.length)) { this.since = 0; return { card: true, len: this.o.list * this.fps }; }
       this.turn = mix(all); if (this.turn.length > 1 && this.turn[0] === this.lastCh) this.turn.push(this.turn.shift());
     }
     const ch = this.lastCh = this.turn.shift(), len = this.o.seconds; this.since++;
@@ -34,7 +36,7 @@ class Clips {
   open(c) {
     if (!c) return null;
     if (c.card) { this.lineup(c); return c; }
-    if (c.name) c.src = new Decoder({ input: [...(c.at ? ['-ss', c.at.toFixed(2)] : []), '-i', path.join(c.ch.playlist.dir, c.name)], w: this.w, h: this.h, fps: this.fps, audio: c.item.audio });
+    if (c.name) c.src = new Decoder({ input: [...(c.at ? ['-ss', c.at.toFixed(2)] : []), '-i', path.join(c.ch.playlist.dir, c.name)], w: this.w, h: this.h, fps: this.fps, audio: c.item.audio, big: c.item.big });
     else { c.slides = new Slides({ cfg: { pictures: { ...c.ch.cfg.pictures, shuffle: true } }, w: this.w, h: this.h, fps: this.fps, files: c.ch.slides.files }); c.slides.load(); }
     return c;
   }
@@ -42,26 +44,24 @@ class Clips {
   use(c) { this.drop(this.now); this.now = c; this.n = 0; if (c.ch) this.label(); }
   // When the whole video is on next, on its own channel
   when({ ch, name }) {
-    if (!name) return 'On now'; if (ch.showing !== 'videos') return ''; const now = Date.now(), x = ch.playlist.schedule(now, now + 7 * 24 * 3600e3).find((i) => i.kind === 'video' && i.name === name);
-    return !x ? '' : x.start <= now ? 'On now' : 'Plays next at ' + clock(x.start);
+    if (!name) return 'On now'; if (ch.showing !== 'videos') return ''; const now = Date.now(), x = ch.playlist.schedule(now, now + 60 * 864e5, 4000).find((i) => i.kind === 'video' && i.name === name);
+    return !x ? '' : x.start <= now ? 'On now' : plays(x.start);
   }
   label() {
     const c = this.now, title = c.title || c.ch.playlist.title(c.name), when = this.o.next ? this.when(c) : '', key = [c.ch.cfg.name, title, when].join('\n');
     if (key !== c.key) { c.key = key; c.over = this.graphics.clip({ channel: c.ch.cfg.name, title, when }); }
   }
+  // One line for every channel, in guide order: what is on, and what comes after it.
   lineup(c) {
-    const now = Date.now(), rows = [];
-    for (const ch of this.used()) {
-      const name = ch.cfg.name, whole = ch.guide().items[0];
-      if (ch.showing !== 'videos') { rows.push({ name, title: whole.title, start: 0, a: 'On now', b: ch.showing === 'pictures' ? 'all day' : 'live', b64: ch }); continue; }
-      const p = ch.playlist; for (const x of p.schedule(now, now + 24 * 3600e3).filter((i) => i.kind === 'video').slice(0, 3)) {
-        const on = x.start <= now, m = Math.max(1, Math.round((x.end - x.start) / 60e3));
-        rows.push({ name, title: p.title(x.name), start: on ? 0 : x.start, a: on ? 'On now' : clock(x.start), b: on ? 'until ' + clock(x.end) : m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} min`, file: path.join(p.dir, x.name), seconds: p.items.find((i) => i.name === x.name).seconds });
-      }
-    }
-    // what is on every channel now, then whatever starts soonest
-    const list = [...rows.filter((r) => !r.start), ...rows.filter((r) => r.start).sort((a, b) => a.start - b.start)].slice(0, 5), W = Math.round(this.w * 0.111 / 2) * 2, H = Math.round(W * 9 / 32) * 2;
-    Promise.all(list.map((r) => r.file ? still(r.file, r.seconds, W, H) : null)).then((pics) => { if (!c.gone) c.frame = this.graphics.lineup(list.map((r, i) => ({ ...r, pic: pics[i] })), W, H); }).catch((e) => { console.error('The coming up list could not be drawn: ' + e.message); c.failed = true; });
+    const now = Date.now(), W = Math.round(this.w * 0.124 / 2) * 2, H = Math.round(W * 9 / 32) * 2;
+    const rows = this.used().map((ch) => {
+      const name = ch.cfg.name; if (ch.showing !== 'videos') return { name, title: ch.guide().items[0].title, a: 'On now', b: ch.showing === 'pictures' ? 'All day' : 'Live', then: '' };
+      const p = ch.playlist, [x, y] = p.schedule(now, now + 60 * 864e5, 6).filter((i) => i.kind === 'video'); if (!x) return null; const on = x.start <= now;
+      return { name, title: p.title(x.name), a: on ? 'On now' : clock(x.start), b: on ? 'until ' + clock(x.end) : 'until ' + clock(x.end), then: y && y.name !== x.name ? `Then ${p.title(y.name)} at ${clock(y.start)}` : '', file: path.join(p.dir, x.name), seconds: x && p.items.find((i) => i.name === x.name).seconds };
+    }).filter(Boolean);
+    // a few pictures at a time, so ten channels don't all read their videos at once
+    const pics = []; let n = 0; const work = async () => { while (n < rows.length) { const i = n++; if (rows[i].file) pics[i] = await still(rows[i].file, rows[i].seconds, W, H); } };
+    Promise.all([work(), work(), work()]).then(() => { if (!c.gone) c.frame = this.graphics.lineup(rows.map((r, i) => ({ ...r, pic: pics[i] })), W, H); }).catch((e) => { console.error('The coming up list could not be drawn: ' + e.message); c.failed = true; });
   }
   skip() { if (this.now) this.now.len = Math.min(this.now.len, this.n); }
   play() { this.reset(); }
@@ -70,7 +70,7 @@ class Clips {
     const none = { frame: this.last, sound: null };
     if (this.rest > 0) { this.rest--; return none; }
     const c = this.now, left = c ? c.len - this.n : 0;
-    if (!this.up && left < 3 * this.fps) { this.up = this.open(this.choose()); if (!this.up && !c) { this.last = null; this.rest = this.fps; return { frame: null, sound: null }; } }
+    if (!this.up && left < 5 * this.fps) { this.up = this.open(this.choose()); if (!this.up && !c) { this.last = null; this.rest = this.fps; return { frame: null, sound: null }; } }
     // the channel was stopped, locked or left out: leave it at once
     const lost = c && c.ch && this.n % this.fps === 0 && !this.used().includes(c.ch), over = c && (c.src && c.src.done || c.failed); if (over && !this.n) this.rest = this.fps;
     if (!c || left <= 0 || over || lost) {
@@ -83,7 +83,7 @@ class Clips {
     return this.next_();
   }
   next_() {
-    const c = this.now; if (c.card) { this.n++; this.last = c.frame; return { frame: c.frame, sound: null }; }
+    const c = this.now; if (c.card) { this.n++; this.last = this.graphics.roll(c.frame, this.n / this.fps, c.len / this.fps, this.graphics.bars(this.cfg)); return { frame: this.last, sound: null }; }
     if (this.n && this.n % (10 * this.fps) === 0) this.label();
     if (c.slides) { const r = c.slides.next(); if (r.frame) { this.n++; this.last = r.frame; } return { frame: this.last, sound: null }; }
     const b = 48000 / this.fps * 4; if (!c.src.ready(b)) return { frame: this.last, sound: null };
@@ -92,8 +92,8 @@ class Clips {
     return { frame: this.last, sound: s };
   }
   // the names, on top of the clip
-  paint(out) { const c = this.now; if (c && c.over && this.n) this.graphics.lay(out, c.over, this.n / c.len); }
+  paint(out) { const c = this.now; if (c && c.over && this.n) this.graphics.lay(out, c.over, this.graphics.bars(this.cfg)); }
   get about() { const c = this.now; return !c ? null : c.card ? { title: 'Coming up list' } : { channel: c.ch.cfg.name, title: c.title || c.ch.playlist.title(c.name) }; }
   close() { this.reset(); }
 }
-module.exports = { Clips, spot };
+module.exports = { Clips, spot, plays };

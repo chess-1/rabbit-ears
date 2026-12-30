@@ -103,22 +103,27 @@ class Graphics {
     }
     return { h, y, ky, uv, kc };
   }
-  lay(frame, o, done) {
-    const { W, H } = this, S = W * H, from = W * (H - o.h); for (let i = 0, n = o.y.length; i < n; i++) frame[from + i] = o.y[i] + (frame[from + i] * o.ky[i] >> 8);
-    for (let p = 0; p < 2; p++) { const s = o.uv[p], b = S + p * S / 4 + S / 4 - s.length; for (let i = 0, n = s.length; i < n; i++) frame[b + i] = s[i] + (frame[b + i] * o.kc[i] >> 8); }
-    // how far through the clip
-    const bar = even(0.45 * this.u), w = even(W * Math.min(1, done)); for (let j = H - bar; j < H; j++) frame.fill(182, j * W, j * W + w);
-    for (let p = 0; p < 2; p++) for (let j = (H - bar) / 2; j < H / 2; j++) { const b = S + p * S / 4 + j * W / 2; frame.fill(p ? 170 : 124, b, b + w / 2); }
+  bars(cfg) { return (cfg.tickerOn && this.tick ? this.barT : 0) + (cfg.messageOn && this.msg ? this.barM : 0); }   // how much of the bottom the ticker and message take
+  lay(frame, o, lift = 0) {
+    const { W } = this, S = W * this.H, H = this.H - lift, from = W * (H - o.h); for (let i = 0, n = o.y.length; i < n; i++) frame[from + i] = o.y[i] + (frame[from + i] * o.ky[i] >> 8);
+    for (let p = 0; p < 2; p++) { const s = o.uv[p], b = S + p * S / 4 + H * W / 4 - s.length; for (let i = 0, n = s.length; i < n; i++) frame[b + i] = s[i] + (frame[b + i] * o.kc[i] >> 8); }
   }
   lineup(rows, pw, ph) {
-    const { W, H, u } = this, c = new Canvas(W, H), L = 5 * u, R = W - 5 * u, top = 13.2 * u, step = 8.2 * u; c.rect('#0d5c63', 0, 0, W, H); c.text('Coming up', L, 9.6 * u, text(5.4 * u), '#fff'); const rf = head(3.2 * u); c.text('Rabbit Ears', R - widthOf('Rabbit Ears', rf), 9 * u, rf, '#cfe6e8');
+    const { W, H, u } = this, L = 5 * u, R = W - 5 * u, top = even(13.2 * u), step = 10.6 * u, c = new Canvas(W, H); c.rect('#0d5c63', 0, 0, W, H); c.text('Coming up', L, 9.6 * u, text(5.4 * u), '#fff'); const rf = head(3.2 * u); c.text('Rabbit Ears', R - widthOf('Rabbit Ears', rf), 9 * u, rf, '#cfe6e8'); const s = toYuv(c);
+    const list = new Canvas(W, even(rows.length * step + 1.5 * u)), big = text(3 * u), small = text(1.8 * u); list.rect('#0d5c63', 0, 0, W, list.height);
     rows.forEach((r, i) => {
-      const y = top + i * step, x = L + pw + 2 * u, big = text(3 * u), small = text(1.8 * u), side = Math.max(widthOf(r.a, big), widthOf(r.b, small)); c.rect('#3f8389', L, y, R - L, Math.max(1, 0.1 * u));
-      if (r.pic) c.stamp(r.pic, L, y + (step - ph) / 2, pw, ph); else c.rect('#0a474d', L, y + (step - ph) / 2, pw, ph);
-      const room = R - x - side - 3 * u; c.text(r.name, x, y + 3 * u, small, '#cfe6e8', { max: room }); c.text(r.title, x, y + 6.4 * u, big, '#fff', { max: room });
-      c.text(r.a, R - widthOf(r.a, big), y + 4 * u, big, '#ffd98a'); c.text(r.b, R - widthOf(r.b, small), y + 6.6 * u, small, '#cfe6e8');
+      const y = i * step, x = L + pw + 2 * u, side = Math.max(widthOf(r.a, big), widthOf(r.b, small)), py = y + (step - ph) / 2; list.rect('#3f8389', L, y, R - L, Math.max(1, 0.1 * u));
+      if (r.pic) list.stamp(r.pic, L, py, pw, ph); else list.rect('#0a474d', L, py, pw, ph);
+      const room = R - x - side - 3 * u, m = r.then ? 0 : 1.2 * u; list.text(r.name, x, y + 3 * u + m, small, '#cfe6e8', { max: room }); list.text(r.title, x, y + 6.3 * u + m, big, '#fff', { max: room }); if (r.then) list.text(r.then, x, y + 9 * u, small, '#cfe6e8', { max: R - x });
+      list.text(r.a, R - widthOf(r.a, big), y + 4.4 * u + m, big, '#ffd98a'); list.text(r.b, R - widthOf(r.b, small), y + 6.8 * u + m, small, '#cfe6e8');
     });
-    const s = toYuv(c); return Buffer.concat([s.y, s.u, s.v]);
+    return { back: Buffer.concat([s.y, s.u, s.v]), list: toYuv(list), top };
+  }
+  // The list, moved up by itself if there are more channels than fit: a moment at the top, a steady roll, a moment at the end.
+  roll({ back, list, top }, at, total, lift = 0) {
+    const { W, H } = this, out = Buffer.from(back), view = Math.min(list.h, H - lift - top), more = list.h - view, k = Math.max(0, Math.min(1, (at - 2.5) / Math.max(1, total - 5))), y0 = even(more * k), S = W * H;
+    list.y.copy(out, top * W, y0 * W, (y0 + view) * W); for (let p = 0; p < 2; p++) (p ? list.v : list.u).copy(out, S + p * S / 4 + top * W / 4, y0 * W / 4, (y0 + view) * W / 4);
+    return out;
   }
   async offAir({ look, text: words, image }) {
     const { W, H, u } = this, c = new Canvas(W, H); words = (words || '').trim(); c.rect('#0b0d10', 0, 0, W, H);

@@ -37,7 +37,7 @@ class Playlist {
         // wait until a file has stopped growing before using it
         if (this.sizes.get(name) !== key && Date.now() - mtimeMs < 4000) { this.sizes.set(name, key); continue; }
         const p = await probe(path.join(this.dir, name));
-        this.items.push({ name, seconds: p.seconds, audio: p.audio, bad: !p.ok });
+        this.items.push({ name, seconds: p.seconds, audio: p.audio, big: p.big, bad: !p.ok });
       }
       const rank = (n) => { const i = this.cfg.order.indexOf(n); return i < 0 ? 1e9 : i; };
       this.items.sort((a, b) => rank(a.name) - rank(b.name));
@@ -48,7 +48,7 @@ class Playlist {
   }
   get playable() { return this.items.filter((i) => !i.bad); }
   after(name) { const p = this.playable; if (!p.length) return null; return p[(p.findIndex((i) => i.name === name) + 1) % p.length]; }
-  openItem(item, at = 0) { return { name: item.name, item, at, dec: new Decoder({ input: [...(at ? ['-ss', String(at)] : []), '-i', path.join(this.dir, item.name)], w: this.w, h: this.h, fps: this.fps, audio: item.audio }) }; }
+  openItem(item, at = 0) { return { name: item.name, item, at, dec: new Decoder({ input: [...(at ? ['-ss', String(at)] : []), '-i', path.join(this.dir, item.name)], w: this.w, h: this.h, fps: this.fps, audio: item.audio, big: item.big }) }; }
   play(name, at = 0) {
     this.reset();
     const item = this.playable.find((i) => i.name === name) || this.playable[0];
@@ -102,11 +102,11 @@ class Playlist {
     return { frame: f, sound: this.item.audio ? this.dec.sound(n) : null };
   }
   // Now and later, with real times. The guide and the control room both read this.
-  schedule(now = Date.now(), end = now + 5 * 3600e3) {
+  schedule(now = Date.now(), end = now + 5 * 3600e3, most = 300) {
     const list = this.playable, out = []; if (!this.cur || !list.length) return out; let t, i;
     if (this.wait) { const nx = this.nextUp(); t = Math.max(now, this.wait.until); out.push({ kind: 'next', name: nx.name, start: this.wait.from, end: t }); i = list.indexOf(nx); }
     else { i = Math.max(0, list.findIndex((x) => x.name === this.cur)); t = now - this.played / this.fps * 1000; }
-    while (t < end && out.length < 300) { const v = list[i % list.length], stop = t + Math.max(1, v.seconds) * 1000, to = slot(stop, this.minutes, t); out.push({ kind: 'video', name: v.name, start: Math.round(t), end: Math.round(stop) });
+    while (t < end && out.length < most) { const v = list[i % list.length], stop = t + Math.max(1, v.seconds) * 1000, to = slot(stop, this.minutes, t); out.push({ kind: 'video', name: v.name, start: Math.round(t), end: Math.round(stop) });
       if (to > stop) out.push({ kind: 'next', name: list[(i + 1) % list.length].name, start: Math.round(stop), end: Math.round(to) });   // the wait for the next start time
       t = to; i++; }
     return out;
