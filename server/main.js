@@ -1,9 +1,9 @@
 'use strict';
 const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), os = require('os');
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
-const { cfg, save, dataDir, videoDir, mac, newChannel } = require('./lib/store');
+const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics } = require('./lib/graphics'), { isPicture } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Night, info: macInfo, lockSettings } = require('./lib/night');
-const { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, tooWide } = require('./lib/site'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
+const files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, tooWide } = require('./lib/site'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
@@ -140,21 +140,22 @@ const TABS = () => [{ id: 'home', name: 'Home', status: '', fixed: true }, { id:
 // skipped pictures over the last ten minutes, one count a minute
 const lates = []; let lateWas = 0; setInterval(() => { const n = channels.reduce((a, c) => a + c.mixer.late, 0); lates.push(Math.max(0, n - lateWas)); lateWas = n; if (lates.length > 10) lates.shift(); }, 60000).unref();
 const gb = (n) => n / 1e9 < 10 ? (n / 1e9).toFixed(1) : String(Math.round(n / 1e9));
+const plainName = (c) => S.hide ? `Channel ${own().indexOf(c) + 1}` : c.cfg.name;
 function overview() {
-  const now = Date.now(), problems = [], say = (text, more, act, label) => problems.push({ text, more, act, label });
+  const now = Date.now(), problems = [], say = (text, more, act, label, plain) => problems.push({ text: S.hide && plain || text, more: S.hide && plain ? '' : more, act, label }), hush = (r, now, next, info) => { if (S.hide) { if (now !== null) r.now = now; if (next !== null) r.next = next; if (info !== undefined) r.info = info; } return r; };   // hush: with names hidden, say only what kind of thing is on
   const rows = channels.map((c) => {
-    const m = c.mixer, r = { id: c.id, name: c.preview ? 'Channel Previews' : c.cfg.name, status: m.status, viewers: c.watching(), locked: c.cfg.lock.on, now: '', info: '', done: null, next: '', nextInfo: '' }, mins = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} seconds` : s < 3600 ? `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}` : `${Math.floor(s / 3600)} hr ${Math.round(s % 3600 / 60)} min`; };
-    if (c.preview) { const a = c.clips.about, k = c.clips, x = k.now; r.now = a ? a.channel ? `${a.title} on ${a.channel}` : a.title : 'Waiting for a channel that is on air'; if (x) { r.done = Math.min(1, k.n / x.len); r.info = `${mins((x.len - k.n) / fps * 1000)} left`; } r.next = `Clips from ${k.used().length} ${k.used().length === 1 ? 'channel' : 'channels'}`; const u = m.music; r.nextInfo = u ? `Music: ${u.station.name}` : ''; if (u && u.state === 'error') say(`${u.station.name} is not playing.`, 'Channel Previews has no sound.', { go: 'preview' }, 'Pick another'); return r; }
-    const p = c.playlist, bad = c.cfg.plays === 'videos' ? p.items.filter((i) => i.bad) : []; if (bad.length) say(`${bad.length === 1 ? 'One video' : bad.length + ' videos'} on ${c.cfg.name} can't be played.`, `${bad.slice(0, 3).map((b) => b.name).join(', ')}${bad.length > 3 ? ' and more' : ''} ${bad.length === 1 ? 'is' : 'are'} skipped.`, { go: c.id }, 'Show it');
-    if (c.camera && c.camera.state === 'error') say(`${c.camera.name} has no picture.`, `${c.camera.error || ''} It is the camera for ${c.cfg.name}.`, { type: 'selectCamera', ch: c.id, id: c.cfg.camera }, 'Try again');
+    const m = c.mixer, r = { id: c.id, name: c.preview ? 'Channel Previews' : plainName(c), status: m.status, viewers: c.watching(), locked: c.cfg.lock.on, now: '', info: '', done: null, next: '', nextInfo: '' }, mins = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} seconds` : s < 3600 ? `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}` : `${Math.floor(s / 3600)} hr ${Math.round(s % 3600 / 60)} min`; };
+    if (c.preview) { const a = c.clips.about, k = c.clips, x = k.now; r.now = a ? a.channel ? `${a.title} on ${a.channel}` : a.title : 'Waiting for a channel that is on air'; if (x) { r.done = Math.min(1, k.n / x.len); r.info = `${mins((x.len - k.n) / fps * 1000)} left`; } r.next = `Clips from ${k.used().length} ${k.used().length === 1 ? 'channel' : 'channels'}`; const u = m.music; r.nextInfo = u ? `Music: ${u.station.name}` : ''; if (u && u.state === 'error') say(`${u.station.name} is not playing.`, 'Channel Previews has no sound.', { go: 'preview' }, 'Pick another'); if (S.hide) r.nextInfo = u ? 'Music' : ''; return hush(r, x ? 'Playing' : 'Waiting', null); }
+    const p = c.playlist, bad = c.cfg.plays === 'videos' ? p.items.filter((i) => i.bad) : []; if (bad.length) say(`${bad.length === 1 ? 'One video' : bad.length + ' videos'} on ${c.cfg.name} can't be played.`, `${bad.slice(0, 3).map((b) => b.name).join(', ')}${bad.length > 3 ? ' and more' : ''} ${bad.length === 1 ? 'is' : 'are'} skipped.`, { go: c.id }, 'Show it', `${bad.length === 1 ? 'One video' : bad.length + ' videos'} can't be played.`);
+    if (c.camera && c.camera.state === 'error') say(`${c.camera.name} has no picture.`, `${c.camera.error || ''} It is the camera for ${c.cfg.name}.`, { type: 'selectCamera', ch: c.id, id: c.cfg.camera }, 'Try again', 'A camera has no picture.');
     if (m.status === 'off') { r.now = c.main.playable.length ? 'Stopped' : c.cfg.plays === 'pictures' ? 'No pictures yet' : 'No videos yet'; return r; }
-    if (m.status === 'paused') { r.now = 'Paused'; r.info = p.cur ? p.title(p.cur) : ''; return r; }
-    if (c.showing === 'camera') { r.now = c.camera ? c.camera.name : 'Live camera'; r.info = 'Live'; return r; }
-    if (c.showing === 'pictures') { const o = c.cfg.pictures; r.now = o.title || 'Pictures'; r.info = `A new picture every ${o.seconds === 60 ? 'minute' : o.seconds + ' seconds'}`; r.next = `${c.slides.files.length.toLocaleString('en-US')} pictures`; r.nextInfo = o.shuffle ? 'Shuffled' : 'In order'; return r; }
+    if (m.status === 'paused') { r.now = 'Paused'; r.info = p.cur ? p.title(p.cur) : ''; return hush(r, null, null, ''); }
+    if (c.showing === 'camera') { r.now = c.camera ? c.camera.name : 'Live camera'; r.info = 'Live'; return hush(r, 'Live camera', null); }
+    if (c.showing === 'pictures') { const o = c.cfg.pictures; r.now = o.title || 'Pictures'; r.info = `A new picture every ${o.seconds === 60 ? 'minute' : o.seconds + ' seconds'}`; r.next = `${c.slides.files.length.toLocaleString('en-US')} pictures`; r.nextInfo = o.shuffle ? 'Shuffled' : 'In order'; return hush(r, 'Pictures', null); }
     const plan = p.schedule(now, now + 60 * 864e5, 6), vids = plan.filter((x) => x.kind === 'video'), at = (t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     if (p.wait) { r.status = 'waiting'; r.now = 'Up next screen'; r.info = `${mins(p.wait.until - now)} until the next video`; r.done = (now - p.wait.from) / Math.max(1, p.wait.until - p.wait.from); if (vids[0]) { r.next = p.title(vids[0].name); r.nextInfo = at(p.wait.until); } }
     else if (vids[0]) { r.now = p.title(vids[0].name); r.info = `${mins(vids[0].end - now)} left`; r.done = (now - vids[0].start) / Math.max(1, vids[0].end - vids[0].start); if (vids[1]) { r.next = p.title(vids[1].name); r.nextInfo = at(vids[1].start); } }
-    return r;
+    return hush(r, p.wait ? 'Waiting' : vids[0] ? 'Playing' : null, r.next && 'Next video');
   });
   if (!cfg.preview.clips.on) rows.unshift({ id: 'preview', name: 'Channel Previews', status: 'off', viewers: 0, now: 'Turned off', info: '', done: null, next: '', nextInfo: '' });
   let free = null; try { const f = fs.statfsSync(videoDir); free = f.bavail * f.bsize; } catch {}
@@ -162,7 +163,7 @@ function overview() {
   if (macInfo.power === 'battery') say('This Mac is on battery.', `${macInfo.battery}% left. Plug it in, or the channels stop when it runs out.`);
   if (S.web && st === 'bad') say('The web address is not answering.', here, { go: 'server' }, 'Server settings'); if (free !== null && free < 10e9) say('The disk is nearly full.', `${gb(free)} GB free.`); if (late > 300) say('This Mac is not keeping up.', `${late.toLocaleString('en-US')} pictures skipped in ten minutes. Stop a channel or close other apps.`);
   const u = updater.state();
-  return { rows, problems, on: own().filter((c) => c.mixer.status === 'live').length, of: own().length, screens: { mac, lock: macInfo.lock, ...S.night },
+  return { rows, problems, hide: S.hide, on: own().filter((c) => c.mixer.status === 'live').length, of: own().length, screens: { mac, lock: macInfo.lock, ...S.night },
     facts: [{ id: 'web', name: 'Watch at ' + here.replace(/^https?:\/\//, ''), text: !S.web ? 'Turned off' : st === 'bad' ? 'Not answering' : `Working, ${((n) => n === 1 ? '1 watching' : n + ' watching')(rows.reduce((a, r) => a + r.viewers, 0))}`, ok: S.web && st !== 'bad' },
       ...(macInfo.power ? [{ name: 'Staying awake', text: macInfo.power === 'plugged' ? 'Plugged in. Leave the lid open.' : 'On battery', ok: macInfo.power === 'plugged' }] : []),
       { name: 'Keeping up', text: late ? `${late.toLocaleString('en-US')} pictures skipped in ten minutes` : 'No skipped pictures', ok: late <= 300 }, ...(free !== null ? [{ name: `${gb(free)} GB free`, text: 'On the disk with your videos', ok: free > 10e9 }] : []),
@@ -170,7 +171,7 @@ function overview() {
       { name: 'Running for ' + (up < 60 ? Math.floor(up) + ' min' : up < 1440 ? Math.floor(up / 60) + ' hr' : Math.floor(up / 1440) + (up < 2880 ? ' day' : ' days')), text: `Version ${u.version}${u.found ? `, ${u.found.version} is ready` : ''}`, ok: !u.found }] };
 }
 const state = (id) => {
-  if (id === 'home') return { ...state(own()[0].id), ch: 'home', name: 'Home', plays: 'home', notice: '', home: overview() };
+  if (id === 'home') return { ...state(own()[0].id), ch: 'home', name: 'Home', plays: 'home', notice: '', tabs: TABS().map((t) => t.fixed ? t : { ...t, name: plainName(byId(t.id)) }), home: overview() };
   if (id === 'preview') {
     const c = cfg.preview, { on, seconds, next, lineup, list } = c.clips, ch = extra(), m = ch && ch.mixer;
     return { ...state(own()[0].id), ch: 'preview', name: 'Channel Previews', plays: 'preview', status: m ? m.status : 'off', program: 'main', mix: 0, fading: false, fadeTo: null, notice: '', upNext: null, videos: [], playing: null, camera: null, cameraState: null, lock: { on: false, hasPin: false }, onAirSeconds: m ? Math.floor(m.onAirFrames / fps) : 0, viewers: ch ? ch.watching() : 0, late: m ? m.late : 0,
@@ -265,7 +266,18 @@ const actions = {
     made.pictures = { ...pictures, folders: [], title: '' }; if (fs.existsSync(c.image)) fs.copyFileSync(c.image, path.join(dataDir, 'off-air-' + made.id));
     cfg.channels.push(made); return open(made).id;
   },
-  removeChannel(c) { if (own().length < 2) throw new Refuse('Keep at least one channel.'); delete cfg.preview.clips.pick[c.id]; c.close(); channels.splice(channels.indexOf(c), 1); cfg.channels = cfg.channels.filter((x) => x.id !== c.id); fs.rmSync(c.image, { force: true }); return own()[0].id; },
+  // its videos go to the Trash first: if that does not work, the channel stays
+  async removeChannel(c) {
+    if (own().length < 2) throw new Refuse('Keep at least one channel.'); if (c.leaving) throw new Refuse('That channel is being removed.'); c.leaving = true;
+    try { await files.takeAway(files.videosIn(c.videoDir), mac); } catch (e) { console.error(e); c.leaving = false; throw new Refuse('The videos could not be moved to the Trash, so the channel was kept.'); }
+    if (c.cfg.folder) files.tidy(c.videoDir); delete cfg.preview.clips.pick[c.id]; c.close(); channels.splice(channels.indexOf(c), 1); cfg.channels = cfg.channels.filter((x) => x.id !== c.id); fs.rmSync(c.image, { force: true }); return own()[0].id;
+  },
+  // back to how it was on the first day. The server restarts by itself
+  reset(c, { word }) {
+    if (word !== 'RESET') throw new Refuse('Type RESET to go ahead.'); forget();
+    setTimeout(() => { const all = channels.splice(0); all.forEach((x) => x.close()); try { files.wipe({ videoDir, dataDir, cfg }); } catch (e) { console.error(e); } quit(75); }, 500);
+  },
+  hide(c, { value }) { S.hide = !!value; },
   // server settings
   addCamera(c, { link, name }) {
     if (!parseLink(link)) throw new Refuse('That link should start with rtsps:// or rtsp://. Copy the whole link from UniFi Protect.'); if (S.cameras.length >= 20) throw new Refuse('Remove a camera first.');
@@ -301,7 +313,7 @@ const actions = {
 };
 // what can be pressed while the Preview tab is open: its own settings and the server's
 const TEXT = ['between', 'messageOn', 'speed', 'messageAdd', 'messageUse', 'messageRemove', 'tickerOn', 'tickerSpeed', 'sport', 'sportMove', 'lacrosse'];                            // the preview channel has its own message and ticker
-const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'sitePort', 'siteFolder', 'sitePick', 'web', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
+const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'reset', 'hide', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'sitePort', 'siteFolder', 'sitePick', 'web', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
  // How hard the Mac is working, in the log now and then
 function load() {
   const on = channels.filter((c) => c.mixer.status !== 'off'), late = channels.reduce((a, c) => a + c.mixer.late, 0), cpu = process.cpuUsage(load.was), secs = (Date.now() - load.at) / 1000, own_ = (cpu.user + cpu.system) / 1e4 / secs; load.was = process.cpuUsage(); load.at = Date.now();
@@ -320,6 +332,9 @@ const control = http.createServer(async (req, res) => {
       if (Object.hasOwn(ART, p)) return art(res, p);
       if (p.startsWith('/font/')) return font(res, p.slice(6));
       if (p === '/api/state') return send(res, 200, state(id));
+      if (p === '/hls.js') return file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400');
+      { const m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|s\d+\.ts)$/.exec(p), c = m && byId(m[1]); if (c) return file(res, path.join(c.dir, m[2]), m[2] === 'live.m3u8' ? 'application/vnd.apple.mpegurl' : 'video/mp2t', 'no-store'); }   // the live view on Home. Not counted as someone watching
+      if (p === '/api/files') return send(res, 200, { ...files.count(id === 'all' ? files.everything(videoDir, cfg) : files.videosIn(ch.videoDir)), name: ch.cfg.name, folders: ch.cfg.pictures.folders.length, trash: mac });
       if (p === '/api/radio') { const kind = u.searchParams.get('kind'), name = str(u.searchParams.get('name'), 60).trim(); if (!Object.hasOwn(KINDS, kind) && name.length < 2) return send(res, 400, { error: 'Type a station name.' }); try { return send(res, 200, { list: await stations(Object.hasOwn(KINDS, kind) ? { kind } : { name }) }); } catch { return send(res, 502, { error: 'The list of stations can\'t be reached right now.' }); } }
       if (p === '/api/preview') { const b = id === 'preview' && !extra() ? null : ch.mixer.preview(u.searchParams.get('of')); return b ? send(res, 200, b, 'application/octet-stream') : send(res, 204, '', 'text/plain'); }
       return send(res, 404, { error: 'Not found' });
@@ -342,7 +357,7 @@ const control = http.createServer(async (req, res) => {
       if (ch.cfg.hidden.includes(name) && fs.existsSync(to)) { req.resume(); ch.playlist.unhide(name); await ch.playlist.scan(); return send(res, 200, state(ch.id)); }
       const q = path.parse(name); for (let i = 2; fs.existsSync(to); i++) to = path.join(dir, `${q.name} ${i}${q.ext}`);
       const part = path.join(dir, `.${path.basename(to)}.${process.pid}.${Date.now()}.part`);
-      return pipeline(req, fs.createWriteStream(part), (e) => { if (e) { fs.rm(part, { force: true }, () => {}); if (!res.destroyed) send(res, 500, { error: 'The copy did not finish. Check free space and try again.' }); return; } fs.renameSync(part, to); send(res, 200, state(ch.id)); });
+      return pipeline(req, fs.createWriteStream(part), (e) => { if (e) { fs.rm(part, { force: true }, () => {}); if (!res.destroyed) send(res, 500, { error: 'The copy did not finish. Check free space and try again.' }); return; } try { fs.renameSync(part, to); } catch { return send(res, 400, { error: 'That channel was removed.' }); } send(res, 200, state(ch.id)); });
     }
     send(res, 404, { error: 'Not found' });
   } catch (e) {
