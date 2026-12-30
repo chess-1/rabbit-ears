@@ -5,7 +5,7 @@ const { cfg, save, dataDir, videoDir, mac, newChannel } = require('./lib/store')
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics } = require('./lib/graphics'), { isPicture } = require('./lib/canvas');
 const { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, tooWide } = require('./lib/site'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
-const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 4;
+const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 8;
 let encoders;
 try { encoders = execFileSync(FFMPEG, ['-hide_banner', '-encoders'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); }
 catch (e) { console.error(e.code === 'ENOENT' ? 'Error: ffmpeg is needed and was not found. On a Mac, run:  brew install ffmpeg' : 'Error: macOS did not let ffmpeg run. Open System Settings > Privacy & Security, click Open Anyway next to ffmpeg, then open Rabbit Ears again.'); process.exit(1); }
@@ -14,9 +14,12 @@ if (process.argv.includes('--self-test')) { new Graphics(1280, 720).offAir({ loo
 
 const S = cfg.server, H = S.height === 1080 ? 1080 : 720, W = H * 16 / 9, fps = 30, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rabbit-ears-'));
 const channels = [], scores = new Scores(() => cfg.channels, () => channels.forEach((c) => c.drawScores()));
-const open = (c) => { const ch = new Channel({ cfg: c, server: S, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder: encoders.includes('h264_videotoolbox') ? 'h264_videotoolbox' : 'libx264' }); channels.push(ch); return ch; };
-cfg.channels.forEach(open);
-{ const back = cfg.resume; cfg.resume = null; save(); for (const c of channels) { const b = back && back[c.id]; if (b ? b.on : S.startOnAir) c.goOnAir(b); } }
+const own = () => channels.filter((c) => !c.preview), extra = () => channels.find((c) => c.preview);   // the Preview channel, when on, is first
+const open = (c, more = {}) => { const ch = new Channel({ ...more, cfg: c, server: S, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder: encoders.includes('h264_videotoolbox') ? 'h264_videotoolbox' : 'libx264' }); if (more.sources) channels.unshift(ch); else channels.push(ch); return ch; };
+cfg.channels.forEach((c) => open(c));
+const inPreview = (c) => cfg.preview.clips.pick[c.id] ?? !c.cfg.lock.on;           // a locked channel only if you say so
+function runPreview(on) { const now = extra(); if (on && !now) open(cfg.preview, { sources: () => own().filter(inPreview) }).goOnAir(); else if (!on && now) { channels.splice(channels.indexOf(now), 1); now.close(); } }
+{ const back = cfg.resume; cfg.resume = null; save(); for (const c of own()) { const b = back && back[c.id]; if (b ? b.on : S.startOnAir) c.goOnAir(b); } runPreview(cfg.preview.clips.on); }
 
 // ---- helpers
 class Refuse extends Error {}
@@ -126,13 +129,18 @@ setTimeout(() => { if (S.autoCheck) updater.check(); }, 30000); setInterval(() =
 
 // ---- the control room: only answers on this Mac
 const state = (id) => {
-  const ch = byId(id) || channels[0], c = ch.cfg, m = ch.mixer, cam = ch.camera, p = ch.playlist, cur = p.item, plan = m.status === 'live' && ch.showing === 'videos' ? p.schedule(Date.now(), Date.now() + 48 * 3600e3) : [], later = new Map(), a = addresses(), here = address();
+  if (id === 'preview') {
+    const { on, seconds, next, lineup } = cfg.preview.clips, ch = extra(), m = ch && ch.mixer;
+    return { ...state(own()[0].id), ch: 'preview', name: 'Channel Previews', plays: 'preview', status: m ? m.status : 'off', program: 'main', mix: 0, fading: false, fadeTo: null, notice: '', upNext: null, videos: [], playing: null, camera: null, cameraState: null, lock: { on: false, hasPin: false }, onAirSeconds: m ? Math.floor(m.onAirFrames / fps) : 0, viewers: ch ? ch.watching() : 0, late: m ? m.late : 0,
+      clips: { on, seconds, next, lineup, guide: cfg.preview.name, title: cfg.preview.clips.title, now: ch ? ch.clips.about : null, from: own().map((c) => ({ id: c.id, name: c.cfg.name, on: inPreview(c), locked: c.cfg.lock.on, status: c.mixer.status })) } };
+  }
+  const ch = own().find((c) => c.id === id) || own()[0], c = ch.cfg, m = ch.mixer, cam = ch.camera, p = ch.playlist, cur = p.item, plan = m.status === 'live' && ch.showing === 'videos' ? p.schedule(Date.now(), Date.now() + 48 * 3600e3) : [], later = new Map(), a = addresses(), here = address();
   plan.forEach((x, i) => { if (x.kind === 'video' && (i || p.wait) && !later.has(x.name)) later.set(x.name, x.start); });
   return {
-    ch: ch.id, space: c.space, lock: { on: c.lock.on, hasPin: !!c.lock.hash }, upNext: p.wait && { title: p.title(p.wait.name), at: p.wait.until, from: p.wait.from }, tabs: channels.map((x) => ({ id: x.id, name: x.cfg.name, status: x.mixer.status, locked: x.cfg.lock.on })), most: MOST, mac,
+    ch: ch.id, space: c.space, lock: { on: c.lock.on, hasPin: !!c.lock.hash }, upNext: p.wait && { title: p.title(p.wait.name), at: p.wait.until, from: p.wait.from }, tabs: [{ id: 'preview', name: 'Channel Previews', status: cfg.preview.clips.on ? 'live' : 'off', preview: true }, ...own().map((x) => ({ id: x.id, name: x.cfg.name, status: x.mixer.status, locked: x.cfg.lock.on }))], full: own().length >= MOST, only: own().length < 2, mac,
     server: { name: S.name, web: S.web, findable: S.findable, startOnAir: S.startOnAir, autoCheck: S.autoCheck, address: here, addressAuto: !S.address, addressState: addressState(), network: a.length > 0, others: a.filter((x) => x !== here), cameras: cameras(), site: { on: S.site.on, folder: S.site.folder.replace(os.homedir() + '/', '~/'), port: S.site.port, host: new URL(here).hostname, url: siteUrl(), state: siteState(), error: siteError } }, update: updater.state(),
     name: c.name, plays: c.plays, status: m.status, program: m.program === 'videos' ? 'main' : m.program, mix: m.mix, fading: !!m.fade, fadeTo: m.fade ? (m.fade.end ? 'camera' : 'main') : null, fadeSeconds: c.fadeSeconds, notice: m.notice, onAirSeconds: Math.floor(m.onAirFrames / fps), viewers: ch.watching(), late: m.late,
-    folder: ch.videoDir, playing: p.cur, playingTitle: p.cur && p.title(p.cur), elapsed: p.played / fps, length: cur && p.cur ? cur.seconds : 0, videos: p.items.map(({ name, seconds, bad }) => ({ name, seconds, bad, title: p.title(name), named: !!c.titles[name], at: later.get(name) })),
+    folder: ch.videoDir, playing: p.cur, playingTitle: p.cur && p.title(p.cur), elapsed: p.played / fps, length: cur && p.cur ? cur.seconds : 0, videos: p.items.map(({ name, seconds, bad }) => ({ name, seconds, bad, title: p.title(name), named: !!c.titles[name], about: p.about(name), at: later.get(name) })),
     pictures: { ...c.pictures, folders: c.pictures.folders.map((f) => ({ path: f, note: ch.slides.notes[f] || 'Looking for pictures' })), count: ch.slides.files.length, current: ch.slides.cur && path.basename(ch.slides.cur) },
     camera: c.camera, cameraState: cam ? cam.state : null, cameraError: cam ? cam.error : '', cameraSound: c.cameraSound, onDrop: c.onDrop,
     messageOn: c.messageOn, messages: c.messages, speed: c.speed, tickerOn: c.tickerOn, sports: c.sports.map((s) => ({ ...s, label: LABEL[s.id] })), lacrosse: c.lacrosse, scores: scores.summary(c), offLook: c.offLook, offText: c.offText, hasOffImage: fs.existsSync(ch.image)
@@ -155,8 +163,8 @@ const actions = {
   start(c) { const m = c.mixer; if (m.status === 'off' && !c.main.playable.length) { if (!(c.camera && c.camera.ready)) throw new Refuse(`Add ${mainWord(c)} or a camera first.`); m.mix = 1; } m.notice = ''; m.start(); },
   pause(c) { c.mixer.pause(); }, stop(c) { c.mixer.stop(); c.mixer.notice = ''; },
   play(c, { name }) { const m = c.mixer; if (c.cfg.plays !== 'videos') throw new Refuse('This channel is playing pictures.'); if (!c.playlist.playable.some((i) => i.name === name)) throw new Refuse('That video can\'t be played.'); if (c.onCamera) throw new Refuse('Fade back to the videos first.'); c.playlist.play(name); if (m.status === 'off') m.onAirFrames = 0; m.status = 'live'; },
-  move(c, { name, by }) { c.playlist.move(name, by < 0 ? -1 : 1); }, remove(c, { name }) { c.playlist.remove(name); delete c.cfg.titles[name]; },
-  title(c, { name, text }) { if (!c.playlist.items.some((i) => i.name === name)) throw new Refuse('That video was removed.'); const t = str(text, 100).trim(); if (t && t !== path.parse(name).name) c.cfg.titles[name] = t; else delete c.cfg.titles[name]; },
+  move(c, { name, by }) { c.playlist.move(name, by < 0 ? -1 : 1); }, remove(c, { name }) { c.playlist.remove(name); delete c.cfg.titles[name]; delete c.cfg.about[name]; },
+  title(c, { name, text, about }) { if (!c.playlist.items.some((i) => i.name === name)) throw new Refuse('That video was removed.'); const t = str(text, 100).trim(); if (t && t !== path.parse(name).name) c.cfg.titles[name] = t; else delete c.cfg.titles[name]; if (about !== undefined) { const a = str(about, 600).trim(); if (a) c.cfg.about[name] = a; else delete c.cfg.about[name]; } },
   fade(c) {
     const m = c.mixer; if (m.status !== 'live') throw new Refuse('Press Start first.'); if (m.fade) return;
     const to = m.mix >= 1 ? 'videos' : 'camera';
@@ -181,18 +189,24 @@ const actions = {
   folderAdd(c, { path: f }) { addFolder(c, f); return c.slides.scan(); }, folderRemove(c, { path: f }) { c.cfg.pictures.folders = c.cfg.pictures.folders.filter((x) => x !== f); return c.slides.scan(); },
   async folderPick(c) { for (const f of await askFolder('Choose one or more picture folders')) addFolder(c, f); return c.slides.scan(); },
   async space(c, { key, value }) { if (pick(key, ['on', 'minutes']) === 'on') c.cfg.space.on = !!value; else c.cfg.space.minutes = pick(value, [5, 10, 15, 30, 60]); c.playlist.respace(); },
-  lockOn(c, { value }) { if (value && !c.cfg.lock.hash) throw new Refuse('Pick a 4-digit PIN first.'); c.cfg.lock.on = !!value; },
-  async lockPin(c, { pin }) { pin = String(pin || '').trim(); if (!okPin(pin)) throw new Refuse('The PIN needs to be 4 digits.'); await setPin(c.cfg.lock, pin); c.cfg.lock.on = true; },
+  lockOn(c, { value }) { if (value && !c.cfg.lock.hash) throw new Refuse('Pick a 4-digit PIN first.'); c.cfg.lock.on = !!value; if (value) delete cfg.preview.clips.pick[c.id]; },
+  async lockPin(c, { pin }) { pin = String(pin || '').trim(); if (!okPin(pin)) throw new Refuse('The PIN needs to be 4 digits.'); await setPin(c.cfg.lock, pin); if (!c.cfg.lock.on) delete cfg.preview.clips.pick[c.id]; c.cfg.lock.on = true; },
   lockAgain(c) { newPass(c.cfg.lock); },
-  // channels
+  // channels: the order of the tabs is the order of the guide
+  moveChannel(c, { to }) { const l = cfg.channels, i = l.indexOf(c.cfg); to = Math.max(0, Math.min(l.length - 1, Math.round(+to) || 0)); l.splice(to, 0, ...l.splice(i, 1)); channels.sort((a, b) => l.indexOf(a.cfg) - l.indexOf(b.cfg)); },   // Preview is not in the list, so it stays first
+  preview(c, { key, value, id }) {
+    const o = cfg.preview.clips; if (key === 'seconds') o.seconds = pick(value, [30, 60, 120, 180]); else if (key === 'guide') cfg.preview.name = str(value, 60).trim() || 'Preview'; else if (key === 'title') o.title = str(value, 100).trim();
+    else if (key === 'from') { if (own().some((x) => x.id === id)) o.pick[id] = !!value; }
+    else { o[pick(key, ['on', 'next', 'lineup'])] = !!value; if (key === 'on') runPreview(o.on); else if (key === 'next' && extra() && extra().clips.now && extra().clips.now.ch) extra().clips.label(); }
+  },
   addChannel(c) {
-    if (channels.length >= MOST) throw new Refuse(`${MOST} channels is the most for now.`);
-    const names = new Set(cfg.channels.map((x) => x.name)); let n = channels.length + 1; while (names.has('Channel ' + n) || fs.existsSync(path.join(videoDir, 'Channel ' + n))) n++;
-    const { id, name, folder, order, hidden, titles, pictures, resume, lock, ...same } = structuredClone(c.cfg), made = newChannel({ ...same, name: 'Channel ' + n, folder: 'Channel ' + n });
+    if (own().length >= MOST) throw new Refuse(`${MOST} channels is the most for now.`);
+    const names = new Set(cfg.channels.map((x) => x.name)); let n = own().length + 1; while (names.has('Channel ' + n) || fs.existsSync(path.join(videoDir, 'Channel ' + n))) n++;
+    const { id, name, folder, order, hidden, titles, about, space, pictures, resume, lock, ...same } = structuredClone(c.cfg), made = newChannel({ ...same, name: 'Channel ' + n, folder: 'Channel ' + n });
     made.pictures = { ...pictures, folders: [], title: '' }; if (fs.existsSync(c.image)) fs.copyFileSync(c.image, path.join(dataDir, 'off-air-' + made.id));
     cfg.channels.push(made); return open(made).id;
   },
-  removeChannel(c) { if (channels.length < 2) throw new Refuse('Keep at least one channel.'); c.close(); channels.splice(channels.indexOf(c), 1); cfg.channels = cfg.channels.filter((x) => x.id !== c.id); fs.rmSync(c.image, { force: true }); return channels[0].id; },
+  removeChannel(c) { if (own().length < 2) throw new Refuse('Keep at least one channel.'); delete cfg.preview.clips.pick[c.id]; c.close(); channels.splice(channels.indexOf(c), 1); cfg.channels = cfg.channels.filter((x) => x.id !== c.id); fs.rmSync(c.image, { force: true }); return own()[0].id; },
   // server settings
   addCamera(c, { link, name }) {
     if (!parseLink(link)) throw new Refuse('That link should start with rtsps:// or rtsp://. Copy the whole link from UniFi Protect.'); if (S.cameras.length >= 20) throw new Refuse('Remove a camera first.');
@@ -216,7 +230,7 @@ const actions = {
   siteFolder(c, { path: f }) { return siteFolder(String(f || '').trim().replace(/\/index\.html?$/i, '')); },
   async sitePick() { const [f] = await askFolder('Choose the folder with your index.html'); if (f) await siteFolder(f); },
   web(c, { value }) { S.web = !!value; }, findable(c, { value }) { S.findable = !!value; announce(); }, startOnAir(c, { value }) { S.startOnAir = !!value; }, autoCheck(c, { value }) { S.autoCheck = !!value; },
-  async updateCheck() { await updater.check(); if (updater.found && channels.every((x) => x.mixer.status === 'off')) updater.install(); },
+  async updateCheck() { await updater.check(); if (updater.found && own().every((x) => x.mixer.status === 'off')) updater.install(); },
   updateInstall() { if (!updater.found) throw new Refuse('Check for updates first.'); updater.install(); },
   updateFrom(c, { repo, token }) {
     repo = String(repo ?? S.updateRepo).trim().replace(/^https?:\/\/github\.com\//i, '').replace(/(\.git)?\/*$/, '');
@@ -226,25 +240,27 @@ const actions = {
   },
   updateForgetToken() { S.updateToken = ''; }
 };
+// what can be pressed while the Preview tab is open: its own settings and the server's
+const FROM_PREVIEW = new Set(['preview', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'sitePort', 'siteFolder', 'sitePick', 'web', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
 const okHosts = new Set([`localhost:${CONTROL}`, `127.0.0.1:${CONTROL}`]);
 const control = http.createServer(async (req, res) => {
   // Refuse other websites open in your browser from pressing these buttons.
   if (!okHosts.has(req.headers.host)) return send(res, 403, { error: 'Open this on the Mac itself.' });
-  const u = new URL(req.url, 'http://localhost'), p = u.pathname, id = u.searchParams.get('ch'), ch = byId(id) || channels[0];
+  const u = new URL(req.url, 'http://localhost'), p = u.pathname, id = u.searchParams.get('ch'), ch = byId(id) || own()[0];
   try {
     if (req.method === 'GET') {
       if (p === '/') return file(res, pub('control.html'), 'text/html; charset=utf-8');
       if (Object.hasOwn(ART, p)) return art(res, p);
       if (p.startsWith('/font/')) return font(res, p.slice(6));
       if (p === '/api/state') return send(res, 200, state(id));
-      if (p === '/api/preview') { const b = ch.mixer.preview(u.searchParams.get('of')); return b ? send(res, 200, b, 'application/octet-stream') : send(res, 204, '', 'text/plain'); }
+      if (p === '/api/preview') { const b = id === 'preview' && !extra() ? null : ch.mixer.preview(u.searchParams.get('of')); return b ? send(res, 200, b, 'application/octet-stream') : send(res, 204, '', 'text/plain'); }
       return send(res, 404, { error: 'Not found' });
     }
     if (req.method !== 'POST' || req.headers['x-rabbit-ears'] !== '1') return send(res, 403, { error: 'Not allowed' });
     if (p === '/api/action') {
       const b = JSON.parse(await readBody(req, 20000)); if (!Object.hasOwn(actions, b.type)) throw new Refuse('Unknown button.');
-      if (b.ch && !byId(b.ch)) throw new Refuse('That channel was removed.');
-      const c = byId(b.ch) || channels[0], go = await actions[b.type](c, b); save(); return send(res, 200, state(['addChannel', 'removeChannel'].includes(b.type) ? go : c.id));
+      const pre = b.ch === 'preview'; if (pre && !FROM_PREVIEW.has(b.type)) throw new Refuse('Pick a channel first.'); if (b.ch && !pre && !byId(b.ch)) throw new Refuse('That channel was removed.');
+      const c = !pre && byId(b.ch) || own()[0], go = await actions[b.type](c, b); save(); return send(res, 200, state(['addChannel', 'removeChannel'].includes(b.type) ? go : pre ? 'preview' : c.id));
     }
     if (p === '/api/image') {
       const b = await readBody(req, 30e6), t = ch.image + '.new'; fs.writeFileSync(t, b);

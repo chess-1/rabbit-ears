@@ -1,6 +1,6 @@
 # Rabbit Ears server
 
-Plays up to four live channels of your videos or pictures, fades to a UniFi camera and back, and streams to any web browser on your network, with a guide.
+Plays up to eight channels of your videos or pictures, fades to a UniFi camera and back, and streams to any web browser on your network, with a guide.
 
 ## Start it
 
@@ -11,7 +11,9 @@ The Mac app needs none of this: open the DMG and drag Rabbit Ears to Application
 It needs Node 20+ and ffmpeg (`brew install node ffmpeg`). The control room opens at http://localhost:8081. Keep the Terminal window open while you broadcast. Control-C quits.
 
 - **Videos:** drop them in the control room, or put them in `Movies/Rabbit Ears`. Each added channel has a folder of its own inside that one. MP4, MOV, AVI, WMV, MKV, WebM, FLV, MPG and most other formats work. Copy-protected files (such as iTunes purchases) do not.
-- **Guide names:** the pencil beside a video. Without one, the guide shows the file name.
+- **Guide names:** the pencil beside a video gives it a name and a description. Without a name, the guide shows the file name.
+- **Guide order:** drag the tabs, or use Channel settings > Place in the guide.
+- **Channel Previews:** the first tab. Turn it on for a channel of random clips from the others. Locked channels are left out unless you tick them.
 - **Pictures:** Channel settings > Pictures, then choose folders. JPG, PNG, WebP, GIF, BMP, TIFF, and HEIC on a Mac. The guide shows one title for the whole channel.
 - **Cameras:** Server settings > Add a camera, with the RTSPS link from UniFi Protect. Then select it in a channel, wait for its picture, and press Fade to camera.
 - **Local website:** Server settings > Local website, then browse to the folder that has your `index.html`. It gets its own address, like `http://192.168.1.42:8090`, and you can change the number. Edits to the files show on the next refresh. Everyone on your network can read what is in that folder (hidden files are left out), so keep only the website in it. It serves plain web files; PHP and databases do not run.
