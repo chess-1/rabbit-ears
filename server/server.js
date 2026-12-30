@@ -276,6 +276,7 @@ control.on('error', fail);
 let closing = false;
 function quit(code = 0) { if (closing) return; closing = true; channels.forEach((c) => c.close()); if (bonjour) bonjour.kill(); site.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(code); }
 process.on('SIGINT', () => quit()); process.on('SIGTERM', () => quit()); process.on('SIGHUP', () => quit());
+if (process.env.RABBIT_EARS_APP) process.stdin.on('end', () => quit()).on('error', () => quit()).resume();   // the Mac app has gone
 openPort(S.address ? readAddress(S.address).p : WATCH).then(() => control.listen(CONTROL, '127.0.0.1', () => {
   announce(); if (S.site.on) openSite(S.site.port).catch((e) => { siteError = e.message; });
   if (mac) spawn('caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' }).on('error', () => {});

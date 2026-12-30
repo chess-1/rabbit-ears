@@ -4,6 +4,8 @@ Plays up to four live channels of your videos or pictures, fades to a UniFi came
 
 ## Start it
 
+The Mac app needs none of this: open the DMG and drag Rabbit Ears to Applications. To run it from Terminal instead:
+
     bash ~/Downloads/rabbit-ears/start.sh
 
 It needs Node 20+ and ffmpeg (`brew install node ffmpeg`). The control room opens at http://localhost:8081. Keep the Terminal window open while you broadcast. Control-C quits.
