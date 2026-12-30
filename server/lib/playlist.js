@@ -24,6 +24,7 @@ class Playlist {
     this.scan(); this.timer = setInterval(() => this.scan(), 2000);
   }
   title(name) { return this.cfg.titles[name] || path.parse(name).name; }
+  about(name) { return this.cfg.about[name] || ''; }
   async scan() {
     if (this.scanning) return; this.scanning = true;
     try {
@@ -126,4 +127,4 @@ class Playlist {
   unhide(name) { this.cfg.hidden = this.cfg.hidden.filter((n) => n !== name); this.items = this.items.filter((i) => i.name !== name); this.save(); }
 }
 Playlist.prototype.close = function () { clearInterval(this.timer); this.reset(); };
-module.exports = { Playlist, TYPES, slot };
+module.exports = { Playlist, TYPES, slot, still };

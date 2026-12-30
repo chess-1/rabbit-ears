@@ -32,6 +32,7 @@ class Canvas {
   }
   fade(top, bottom, y0, y1) { const s = CK.Shader.MakeLinearGradient([0, y0], [0, y1], [CK.parseColorString(top), CK.parseColorString(bottom)], null, CK.TileMode.Clamp); this.paint.setColor(CK.BLACK); this.paint.setShader(s); this.c.drawRect(CK.XYWHRect(0, 0, this.width, this.height), this.paint); this.paint.setShader(null); s.delete(); }
   pixels(rgba) { this.c.writePixels(rgba, this.width, this.height, 0, 0, CK.AlphaType.Unpremul, CK.ColorType.RGBA_8888, CK.ColorSpace.SRGB); }
+  stamp(rgba, x, y, w, h) { this.c.writePixels(rgba, w, h, Math.round(x), Math.round(y), CK.AlphaType.Unpremul, CK.ColorType.RGBA_8888, CK.ColorSpace.SRGB); }
   // fills the whole canvas with the picture, cutting off what does not fit
   cover(bytes) {
     const im = picture(bytes), W = this.width, H = this.height, w = im.width(), h = im.height(), s = Math.max(W / w, H / h), small = im.makeCopyWithDefaultMipmaps();

@@ -89,6 +89,37 @@ class Graphics {
     c.text('Starts at ' + new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), L, base + 4.4 * u, text(2.8 * u), '#e6e9ec');
     const s = toYuv(c); return Buffer.concat([s.y, s.u, s.v]);
   }
+  // The preview channel: which channel, which video, and when all of it is on. Laid over the clip, see through at the top.
+  clip({ channel, title, when }) {
+    const { W, H, u } = this, h = Math.round(H * 0.25) * 2, c = new Canvas(W, h), base = h - 5 * u; c.fade('rgba(8,10,13,0)', 'rgba(8,10,13,0.86)', 0, h * 0.8);
+    const hf = head(2.7 * u), tf = text(5.2 * u), wf = text(2.5 * u), right = when ? widthOf(when, wf) : 0, room = W - 10 * u - (right ? right + 4 * u : 0), tag = Math.min(widthOf(channel, hf), W * 0.6), top = base - 9.6 * u;
+    c.rect('#0d5c63', 5 * u, top, tag + 2.2 * u, 3.8 * u); c.text(channel, 6.1 * u, top + 2 * u, hf, '#fff', { middle: true, max: tag });
+    let t = title; if (widthOf(t, tf) > room * 1.15) { while (t.length > 4 && widthOf(t + '…', tf) > room * 1.1) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
+    c.text(t, 5 * u, base, tf, '#fff', { max: room }); if (when) c.text(when, W - 5 * u - right, base, wf, '#ffc857');
+    const d = c.read(), cw = W / 2, y = new Uint8Array(W * h), ky = new Uint16Array(W * h), uv = [new Uint8Array(cw * h / 2), new Uint8Array(cw * h / 2)], kc = new Uint16Array(cw * h / 2); c.free();
+    for (let j = 0, i = 0; j < h; j++) for (let x = 0; x < W; x++, i++) {
+      const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], a = d[i * 4 + 3] / 255; ky[i] = 256 - a * 256; y[i] = (16 + 0.1826 * r + 0.6142 * g + 0.0620 * b) * a + 0.5;
+      if (!(j & 1) && !(x & 1)) { const k = (j >> 1) * cw + (x >> 1); kc[k] = 256 - a * 256; uv[0][k] = (128 - 0.1006 * r - 0.3386 * g + 0.4392 * b) * a + 0.5; uv[1][k] = (128 + 0.4392 * r - 0.3989 * g - 0.0403 * b) * a + 0.5; }
+    }
+    return { h, y, ky, uv, kc };
+  }
+  lay(frame, o, done) {
+    const { W, H } = this, S = W * H, from = W * (H - o.h); for (let i = 0, n = o.y.length; i < n; i++) frame[from + i] = o.y[i] + (frame[from + i] * o.ky[i] >> 8);
+    for (let p = 0; p < 2; p++) { const s = o.uv[p], b = S + p * S / 4 + S / 4 - s.length; for (let i = 0, n = s.length; i < n; i++) frame[b + i] = s[i] + (frame[b + i] * o.kc[i] >> 8); }
+    // how far through the clip
+    const bar = even(0.45 * this.u), w = even(W * Math.min(1, done)); for (let j = H - bar; j < H; j++) frame.fill(182, j * W, j * W + w);
+    for (let p = 0; p < 2; p++) for (let j = (H - bar) / 2; j < H / 2; j++) { const b = S + p * S / 4 + j * W / 2; frame.fill(p ? 170 : 124, b, b + w / 2); }
+  }
+  lineup(rows, pw, ph) {
+    const { W, H, u } = this, c = new Canvas(W, H), L = 5 * u, R = W - 5 * u, top = 13.2 * u, step = 8.2 * u; c.rect('#0d5c63', 0, 0, W, H); c.text('Coming up', L, 9.6 * u, text(5.4 * u), '#fff'); const rf = head(3.2 * u); c.text('Rabbit Ears', R - widthOf('Rabbit Ears', rf), 9 * u, rf, '#cfe6e8');
+    rows.forEach((r, i) => {
+      const y = top + i * step, x = L + pw + 2 * u, big = text(3 * u), small = text(1.8 * u), side = Math.max(widthOf(r.a, big), widthOf(r.b, small)); c.rect('#3f8389', L, y, R - L, Math.max(1, 0.1 * u));
+      if (r.pic) c.stamp(r.pic, L, y + (step - ph) / 2, pw, ph); else c.rect('#0a474d', L, y + (step - ph) / 2, pw, ph);
+      const room = R - x - side - 3 * u; c.text(r.name, x, y + 3 * u, small, '#cfe6e8', { max: room }); c.text(r.title, x, y + 6.4 * u, big, '#fff', { max: room });
+      c.text(r.a, R - widthOf(r.a, big), y + 4 * u, big, '#ffd98a'); c.text(r.b, R - widthOf(r.b, small), y + 6.6 * u, small, '#cfe6e8');
+    });
+    const s = toYuv(c); return Buffer.concat([s.y, s.u, s.v]);
+  }
   async offAir({ look, text: words, image }) {
     const { W, H, u } = this, c = new Canvas(W, H); words = (words || '').trim(); c.rect('#0b0d10', 0, 0, W, H);
     let bars = true;

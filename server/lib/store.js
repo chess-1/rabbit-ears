@@ -10,19 +10,20 @@ const file = path.join(dataDir, 'settings.json'), oldFile = path.join(dataDir, '
 
 const channel = (over = {}) => ({
   id: 'ch' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), name: 'Home Channel', folder: '',
-  plays: 'videos', order: [], hidden: [], titles: {},
+  plays: 'videos', order: [], hidden: [], titles: {}, about: {},
   pictures: { folders: [], inside: true, seconds: 10, shuffle: true, title: '' },
   camera: null, cameraSound: true, onDrop: 'videos', fadeSeconds: 2,
-  space: { on: false, minutes: 15 }, lock: { on: false, salt: '', hash: '', version: '' },
+  space: { on: true, minutes: 30 }, lock: { on: false, salt: '', hash: '', version: '' },
   messageOn: false, messages: [], speed: 'Normal',
   tickerOn: true, sports: ['nfl', 'nhl', 'lacrosse', 'mls'].map((id, i) => ({ id, on: i < 2, live: true, next: true, final: true })), lacrosse: { nll: true, pll: true, college: false },
   offLook: 'bars', offText: 'Back soon', ...over
 });
+const previewOf = (o = {}) => { const d = { on: false, seconds: 60, next: true, lineup: true, title: '', pick: {} }; return { ...channel(), ...o, id: 'preview', plays: 'preview', name: o.name || 'Preview', camera: null, tickerOn: false, messageOn: false, offLook: 'bars', offText: 'Clips start soon', clips: { ...d, ...o.clips } }; };
 const server = () => ({ name: os.hostname().replace(/\.(local|lan|home)$/i, '').replace(/-/g, ' ') || 'Rabbit Ears', height: 720, address: '', site: { on: false, folder: '', port: 8090 }, web: true, findable: true, startOnAir: true, cameras: [], updateRepo: 'chess-1/rabbit-ears', updateToken: '', autoCheck: true });
 
 // Settings from version 0.3 and earlier had one channel. The old file is left alone so going back still works.
 function fromOld(o) {
-  const c = channel(), s = server(), take = (to, keys) => { for (const k of keys) if (o[k] !== undefined) to[k] = o[k]; };
+  const c = channel({ space: { on: false, minutes: 30 } }), s = server(), take = (to, keys) => { for (const k of keys) if (o[k] !== undefined) to[k] = o[k]; };
   take(c, ['name', 'order', 'hidden', 'camera', 'cameraSound', 'onDrop', 'fadeSeconds', 'messageOn', 'speed', 'tickerOn', 'sports', 'lacrosse', 'offLook', 'offText']);
   take(s, ['height', 'cameras', 'startOnAir', 'updateRepo', 'updateToken', 'autoCheck']);
   if (o.message) c.messages = [{ id: 'm1', text: o.message, on: true }];
@@ -35,10 +36,11 @@ function read(f) {
 }
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 }); fs.mkdirSync(videoDir, { recursive: true });
 let cfg = null;
-if (fs.existsSync(file)) { const o = read(file); if (o && Array.isArray(o.channels) && o.channels.length) { const d = channel(); cfg = { resume: null, ...o, server: { ...server(), ...o.server, site: { ...server().site, ...(o.server || {}).site } }, channels: o.channels.map((c) => ({ ...d, ...c, pictures: { ...d.pictures, ...c.pictures }, space: { ...d.space, ...c.space }, lock: { ...d.lock, ...c.lock } })) }; } }
+if (fs.existsSync(file)) { const o = read(file); if (o && Array.isArray(o.channels) && o.channels.length) { const d = channel({ space: { on: false, minutes: 30 } }); cfg = { resume: null, ...o, server: { ...server(), ...o.server, site: { ...server().site, ...(o.server || {}).site } }, channels: o.channels.map((c) => ({ ...d, ...c, pictures: { ...d.pictures, ...c.pictures }, space: c.space && c.space.on ? { ...d.space, ...c.space } : d.space, lock: { ...d.lock, ...c.lock } })) }; } }
 else if (fs.existsSync(oldFile)) { const o = read(oldFile); if (o) cfg = fromOld(o); }
 cfg ||= { server: server(), channels: [channel()], resume: null };
 if (['chhess/home-channel', 'chhess/rabbit-ears'].includes(cfg.server.updateRepo)) { cfg.server.updateRepo = 'chess-1/rabbit-ears'; cfg.server.updateToken = ''; }
+cfg.preview = previewOf(cfg.preview);
 cfg.server.secret ||= require('crypto').randomBytes(32).toString('hex');
 function save() { const tmp = file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2), { mode: 0o600 }); fs.renameSync(tmp, file); }
 module.exports = { cfg, save, dataDir, videoDir, mac, newChannel: channel };

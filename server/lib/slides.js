@@ -42,7 +42,7 @@ async function render(file, w, h) {
 }
 
 class Slides {
-  constructor({ cfg, w, h, fps }) { Object.assign(this, { cfg, w, h, fps, files: [], notes: {}, bad: new Set(), last: null, cur: null, n: 0, queue: [] }); this.scan(); this.timer = setInterval(() => this.scan(), 60000); }
+  constructor({ cfg, w, h, fps, files }) { Object.assign(this, { cfg, w, h, fps, files: files ? [...files] : [], notes: {}, bad: new Set(), last: null, cur: null, n: 0, queue: [] }); if (files) return; this.scan(); this.timer = setInterval(() => this.scan(), 60000); }
   get o() { return this.cfg.pictures; }
   get playable() { return this.files; }
   get playing() { return !!this.now; }
