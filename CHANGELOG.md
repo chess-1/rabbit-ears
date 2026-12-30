@@ -1,5 +1,13 @@
 # Changes
 
+## 0.9.0
+- Channel Previews: a first channel of random clips from the others, with each video's name and when it plays next. Turn it on in its tab
+- Drag the tabs to set the order of the guide
+- The pencil beside a video now has a description too, shown in the guide
+- Up to 8 channels, up from 4
+- Channel up goes up the guide and Channel down goes down it. Guide is always at the bottom left
+- New channels start a video every 30 minutes. Channels you already have stay as they were
+
 ## 0.8.6
 - Shows fill the browser window instead of taking over the screen. Full screen is still there as a button
 - Channel up and Channel down while watching, on screen or with the arrow keys
