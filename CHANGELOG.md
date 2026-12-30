@@ -1,5 +1,10 @@
 # Changes
 
+## 0.8.5
+- Fixes "The server stopped" on Macs: text and pictures are now drawn without a library that macOS can block
+- Emoji work in messages and titles on every computer
+- If the server ever stops, the app says why in plain words
+
 ## 0.8.4
 - Viewers can no longer pause a channel or move along its timeline
 
