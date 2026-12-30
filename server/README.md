@@ -41,7 +41,7 @@ If macOS asks to allow local network access, incoming connections or a folder, a
 
 ## How many channels
 
-Ten, plus Channel Previews. Each one plays its videos all the time, whether or not anyone is watching, so a Mac that is busy with other things may skip pictures. The log (`Library/Logs/Rabbit Ears.log`) notes the load two minutes after starting and every 15 minutes, with how many pictures were skipped.
+Ten, plus Channel Previews. A channel makes pictures only while someone watches it, or while its camera is on air, so what counts is how many different channels are being watched at the same time. The rest keep their place in the schedule and start within a few seconds. The log (`Library/Logs/Rabbit Ears.log`) notes the load two minutes after starting and every 15 minutes, with how many channels were working and how many pictures were skipped.
 
 ## Updates
 
