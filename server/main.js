@@ -5,7 +5,7 @@ const { cfg, save, dataDir, videoDir, mac, newChannel } = require('./lib/store')
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics } = require('./lib/graphics'), { isPicture } = require('./lib/canvas');
 const { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, tooWide } = require('./lib/site'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
-const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 8;
+const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
 try { encoders = execFileSync(FFMPEG, ['-hide_banner', '-encoders'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); }
 catch (e) { console.error(e.code === 'ENOENT' ? 'Error: ffmpeg is needed and was not found. On a Mac, run:  brew install ffmpeg' : 'Error: macOS did not let ffmpeg run. Open System Settings > Privacy & Security, click Open Anyway next to ffmpeg, then open Rabbit Ears again.'); process.exit(1); }
@@ -13,7 +13,7 @@ catch (e) { console.error(e.code === 'ENOENT' ? 'Error: ffmpeg is needed and was
 if (process.argv.includes('--self-test')) { new Graphics(1280, 720).offAir({ look: 'bars', text: 'Test', image: '' }).then((b) => process.exit(b.length === 1280 * 720 * 1.5 ? 0 : 1)); return; }
 
 const S = cfg.server, H = S.height === 1080 ? 1080 : 720, W = H * 16 / 9, fps = 30, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rabbit-ears-'));
-const channels = [], scores = new Scores(() => cfg.channels, () => channels.forEach((c) => c.drawScores()));
+const channels = [], scores = new Scores(() => cfg.preview.clips.on ? [cfg.preview, ...cfg.channels] : cfg.channels, () => channels.forEach((c) => c.drawScores()));
 const own = () => channels.filter((c) => !c.preview), extra = () => channels.find((c) => c.preview);   // the Preview channel, when on, is first
 const open = (c, more = {}) => { const ch = new Channel({ ...more, cfg: c, server: S, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder: encoders.includes('h264_videotoolbox') ? 'h264_videotoolbox' : 'libx264' }); if (more.sources) channels.unshift(ch); else channels.push(ch); return ch; };
 cfg.channels.forEach((c) => open(c));
@@ -130,9 +130,10 @@ setTimeout(() => { if (S.autoCheck) updater.check(); }, 30000); setInterval(() =
 // ---- the control room: only answers on this Mac
 const state = (id) => {
   if (id === 'preview') {
-    const { on, seconds, next, lineup } = cfg.preview.clips, ch = extra(), m = ch && ch.mixer;
+    const c = cfg.preview, { on, seconds, next, lineup, list } = c.clips, ch = extra(), m = ch && ch.mixer;
     return { ...state(own()[0].id), ch: 'preview', name: 'Channel Previews', plays: 'preview', status: m ? m.status : 'off', program: 'main', mix: 0, fading: false, fadeTo: null, notice: '', upNext: null, videos: [], playing: null, camera: null, cameraState: null, lock: { on: false, hasPin: false }, onAirSeconds: m ? Math.floor(m.onAirFrames / fps) : 0, viewers: ch ? ch.watching() : 0, late: m ? m.late : 0,
-      clips: { on, seconds, next, lineup, guide: cfg.preview.name, title: cfg.preview.clips.title, now: ch ? ch.clips.about : null, from: own().map((c) => ({ id: c.id, name: c.cfg.name, on: inPreview(c), locked: c.cfg.lock.on, status: c.mixer.status })) } };
+      messageOn: c.messageOn, messages: c.messages, speed: c.speed, tickerOn: c.tickerOn, sports: c.sports.map((s) => ({ ...s, label: LABEL[s.id] })), lacrosse: c.lacrosse, scores: scores.summary(c),
+      clips: { on, seconds, next, lineup, list, guide: cfg.preview.name, title: cfg.preview.clips.title, now: ch ? ch.clips.about : null, from: own().map((c) => ({ id: c.id, name: c.cfg.name, on: inPreview(c), locked: c.cfg.lock.on, status: c.mixer.status })) } };
   }
   const ch = own().find((c) => c.id === id) || own()[0], c = ch.cfg, m = ch.mixer, cam = ch.camera, p = ch.playlist, cur = p.item, plan = m.status === 'live' && ch.showing === 'videos' ? p.schedule(Date.now(), Date.now() + 48 * 3600e3) : [], later = new Map(), a = addresses(), here = address();
   plan.forEach((x, i) => { if (x.kind === 'video' && (i || p.wait) && !later.has(x.name)) later.set(x.name, x.start); });
@@ -195,7 +196,7 @@ const actions = {
   // channels: the order of the tabs is the order of the guide
   moveChannel(c, { to }) { const l = cfg.channels, i = l.indexOf(c.cfg); to = Math.max(0, Math.min(l.length - 1, Math.round(+to) || 0)); l.splice(to, 0, ...l.splice(i, 1)); channels.sort((a, b) => l.indexOf(a.cfg) - l.indexOf(b.cfg)); },   // Preview is not in the list, so it stays first
   preview(c, { key, value, id }) {
-    const o = cfg.preview.clips; if (key === 'seconds') o.seconds = pick(value, [30, 60, 120, 180]); else if (key === 'guide') cfg.preview.name = str(value, 60).trim() || 'Preview'; else if (key === 'title') o.title = str(value, 100).trim();
+    const o = cfg.preview.clips; if (key === 'seconds') o.seconds = pick(value, [30, 60, 120, 180]); else if (key === 'list') o.list = pick(value, [10, 20, 30, 60]); else if (key === 'guide') cfg.preview.name = str(value, 60).trim() || 'Preview'; else if (key === 'title') o.title = str(value, 100).trim();
     else if (key === 'from') { if (own().some((x) => x.id === id)) o.pick[id] = !!value; }
     else { o[pick(key, ['on', 'next', 'lineup'])] = !!value; if (key === 'on') runPreview(o.on); else if (key === 'next' && extra() && extra().clips.now && extra().clips.now.ch) extra().clips.label(); }
   },
@@ -241,7 +242,15 @@ const actions = {
   updateForgetToken() { S.updateToken = ''; }
 };
 // what can be pressed while the Preview tab is open: its own settings and the server's
-const FROM_PREVIEW = new Set(['preview', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'sitePort', 'siteFolder', 'sitePick', 'web', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
+const TEXT = ['messageOn', 'speed', 'messageAdd', 'messageUse', 'messageRemove', 'tickerOn', 'sport', 'sportMove', 'lacrosse'];                            // the preview channel has its own message and ticker
+const FROM_PREVIEW = new Set([...TEXT, 'preview', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'sitePort', 'siteFolder', 'sitePick', 'web', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
+ // How hard the Mac is working, in the log now and then
+function load() {
+  const on = channels.filter((c) => c.mixer.status !== 'off'), late = channels.reduce((a, c) => a + c.mixer.late, 0), cpu = process.cpuUsage(load.was), secs = (Date.now() - load.at) / 1000, own_ = (cpu.user + cpu.system) / 1e4 / secs; load.was = process.cpuUsage(); load.at = Date.now();
+  execFile('ps', ['-axo', 'ppid=,pcpu=,rss='], (e, o) => { let c = 0, m = process.memoryUsage().rss / 1048576, n = 0; for (const l of String(o || '').split('\n')) { const [p, x, r] = l.trim().split(/\s+/).map(Number); if (p === process.pid) { c += x; m += r / 1024; n++; } }
+    console.log(`${new Date().toLocaleString('en-US')}  load: ${on.length} on air, server ${own_.toFixed(0)}%, ${n} video programs ${c.toFixed(0)}% (100% is one core of ${os.cpus().length}), memory ${(m / 1024).toFixed(1)} GB, skipped pictures ${late}`); });
+}
+load.at = Date.now(); load.was = process.cpuUsage(); setTimeout(load, 120000).unref(); setInterval(load, 900000).unref();
 const okHosts = new Set([`localhost:${CONTROL}`, `127.0.0.1:${CONTROL}`]);
 const control = http.createServer(async (req, res) => {
   // Refuse other websites open in your browser from pressing these buttons.
@@ -260,7 +269,7 @@ const control = http.createServer(async (req, res) => {
     if (p === '/api/action') {
       const b = JSON.parse(await readBody(req, 20000)); if (!Object.hasOwn(actions, b.type)) throw new Refuse('Unknown button.');
       const pre = b.ch === 'preview'; if (pre && !FROM_PREVIEW.has(b.type)) throw new Refuse('Pick a channel first.'); if (b.ch && !pre && !byId(b.ch)) throw new Refuse('That channel was removed.');
-      const c = !pre && byId(b.ch) || own()[0], go = await actions[b.type](c, b); save(); return send(res, 200, state(['addChannel', 'removeChannel'].includes(b.type) ? go : pre ? 'preview' : c.id));
+      const c = pre && TEXT.includes(b.type) ? extra() || { cfg: cfg.preview, drawMessages() {}, drawScores() {} } : !pre && byId(b.ch) || own()[0], go = await actions[b.type](c, b); save(); return send(res, 200, state(['addChannel', 'removeChannel'].includes(b.type) ? go : pre ? 'preview' : c.id));
     }
     if (p === '/api/image') {
       const b = await readBody(req, 30e6), t = ch.image + '.new'; fs.writeFileSync(t, b);

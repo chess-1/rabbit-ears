@@ -1,6 +1,6 @@
 # Rabbit Ears server
 
-Plays up to eight channels of your videos or pictures, fades to a UniFi camera and back, and streams to any web browser on your network, with a guide.
+Plays up to ten channels of your videos or pictures, fades to a UniFi camera and back, and streams to any web browser on your network, with a guide.
 
 ## Start it
 
@@ -36,6 +36,10 @@ If macOS asks to allow local network access, incoming connections or a folder, a
 - The picture is 720p. For 1080p, quit, set `"height": 1080` in that file and start again.
 - iPhone HDR videos may look a little flat, because the stream is standard range.
 - Scores use ESPN's unofficial public feeds. If they stop, the ticker hides and the channel carries on.
+
+## How many channels
+
+Ten, plus Channel Previews. Each one plays its videos all the time, whether or not anyone is watching, so a Mac that is busy with other things may skip pictures. The log (`Library/Logs/Rabbit Ears.log`) notes the load two minutes after starting and every 15 minutes, with how many pictures were skipped.
 
 ## Updates
 
