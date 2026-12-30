@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Rabbit Ears</string>
+<key>CFBundleDisplayName</key><string>Rabbit Ears</string>
+<key>CFBundleIdentifier</key><string>io.github.chess-1.rabbit-ears</string>
+<key>CFBundleExecutable</key><string>Rabbit Ears</string>
+<key>CFBundleIconFile</key><string>icon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>VERSION</string>
+<key>CFBundleVersion</key><string>VERSION</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.video</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+<key>NSLocalNetworkUsageDescription</key><string>Rabbit Ears streams your channels to devices on your network and connects to your cameras.</string>
+<key>NSBonjourServices</key><array><string>_rabbitears._tcp</string></array>
+<key>NSDesktopFolderUsageDescription</key><string>To play the videos, pictures and website you choose.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>To play the videos, pictures and website you choose.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>To play the videos, pictures and website you choose.</string>
+<key>NSRemovableVolumesUsageDescription</key><string>To play the videos and pictures you choose.</string>
+<key>NSNetworkVolumesUsageDescription</key><string>To play the videos and pictures you choose.</string>
+</dict></plist>
