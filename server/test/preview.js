@@ -1,7 +1,7 @@
 'use strict';
 // The Preview channel, the order of the tabs, and descriptions.
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const { Clips, spot } = require('../lib/clips'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), W = 18070, C = 18071, d = fs.mkdtempSync(path.join(os.tmpdir(), 're-preview-'));
+const { Clips, spot, plays } = require('../lib/clips'), { Decoder, probe } = require('../lib/decoder'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), W = 18070, C = 18071, d = fs.mkdtempSync(path.join(os.tmpdir(), 're-preview-'));
 let bad = 0; const check = (n, ok, more = '') => { console.log((ok ? 'PASS  ' : 'FAIL  ') + n + (ok ? '' : '  -> ' + more)); if (!ok) bad++; };
 const state = async (ch = '') => (await fetch(`http://localhost:${C}/api/state?ch=${ch}`)).json(), guide = async () => (await (await fetch(`http://localhost:${W}/api/guide`)).json()).channels;
 const act = async (type, more = {}) => { const r = await fetch(`http://localhost:${C}/api/action`, { method: 'POST', headers: { 'X-Rabbit-Ears': '1' }, body: JSON.stringify({ type, ...more }) }); return { code: r.status, ...(await r.json()) }; };
@@ -18,7 +18,9 @@ const rgb = async () => { const r = await fetch(`http://localhost:${C}/api/previ
   check('never the same channel twice in a row', clips.every((x, i) => !i || x.ch !== clips[i - 1].ch)); const a = clips.filter((x) => x.ch.id === 'a').map((x) => x.name); check('every video has its turn before one repeats', [...Array(Math.floor(a.length / 5))].every((_, i) => new Set(a.slice(i * 5, i * 5 + 5)).size === 5));
   check('the list comes after every round', got.every((x, i) => (i % 4 === 3) === !!x.card)); check('the order changes', new Set([...Array(40)].map((_, i) => clips.slice(i * 3, i * 3 + 3).map((x) => x.ch.id).join(''))).size > 3);
 
+  const at = (days, h) => { const x = new Date(); x.setDate(x.getDate() + days); x.setHours(h, 0, 0, 0); return x.getTime(); }, tm = plays(at(1, 23)); check('a video that is a long way off says which day', tm === 'Plays tomorrow at 11:00 PM' && /^Plays \w+day at 3:00 PM$/.test(plays(at(3, 15))) && /^Plays on \w{3} \d+ at 3:00 PM$/.test(plays(at(12, 15))) && /^Plays next at /.test(plays(Date.now() + 60000)), tm);
   fs.mkdirSync(d + '/v', { recursive: true }); clip(d + '/v/1 red.mp4', 'red', 5); clip(d + '/v/2 red.mp4', 'red', 5); clip(d + '/v/3 blue.mp4', 'blue', 5);
+  { const f = d + '/big.mp4'; execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=red:s=1920x1080:r=30', '-f', 'lavfi', '-i', 'sine=440', '-t', '2', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', f]); const p = await probe(f), k = new Decoder({ input: ['-i', f], w: 1280, h: 720, fps: 30, audio: p.audio, big: p.big }); let n = 0, q = 0; const t = Date.now(); while (!k.done && Date.now() - t < 15000) { while (k.ready(6400)) { k.frame(); n++; q += k.sound(6400).some((b) => b) ? 1 : 0; } await wait(10); } k.stop(); check('a large video plays, with the video chip or without it', p.big && n > 55 && q > 50, `${n} ${q}`); }
   const start = () => spawn('node', [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, NO_OPEN: '1', WATCH_PORT: W, CONTROL_PORT: C, RABBIT_EARS_DATA: d + '/data', RABBIT_EARS_VIDEOS: d + '/v', SCORES_BASE: 'http://127.0.0.1:1', UPDATE_API: 'http://127.0.0.1:1' }, stdio: ['ignore', 'ignore', 'inherit'] }); let srv = start();
   try {
     let s = await until('', (x) => x.status === 'live' && x.playing, 12000); const one = s.ch; await act('name', { ch: one, text: 'Home' });
@@ -32,11 +34,13 @@ const rgb = async () => { const r = await fetch(`http://localhost:${C}/api/previ
     await act('lockPin', { ch: two, pin: '1234' }); s = await state('preview'); check('a locked channel is left out at once', !s.clips.from.find((x) => x.id === two).on); await wait(1500); let leak = false; for (let i = 0; i < 24; i++) { const n = (await state('preview')).clips.now; if (n && n.channel === 'Kids') leak = true; await wait(500); } check('nothing from it is shown', !leak);
     s = await act('preview', { ch: 'preview', key: 'from', id: two, value: true }); check('unless you tick it', s.clips.from.find((x) => x.id === two).on);
     check('channel buttons do nothing on the preview tab', (await act('stop', { ch: 'preview' })).code === 400 && (await act('removeChannel', { ch: 'preview' })).code === 400);
+    s = await act('messageAdd', { ch: 'preview', text: 'Dinner at 6', only: true }); check('preview has its own message', s.messageOn && s.messages.length === 1 && !(await state(one)).messageOn); s = await act('tickerOn', { ch: 'preview', value: true }); check('and its own ticker', s.tickerOn && s.sports.length === 4 && s.scores);
+    s = await act('preview', { ch: 'preview', key: 'list', value: 30 }); check('the list can stay up longer', s.clips.list === 30);
     // order of the tabs
     s = await act('moveChannel', { ch: two, to: 0 }); check('moving a tab moves it in the guide', s.tabs.map((x) => x.id).join() === ['preview', two, one].join() && (await guide()).map((x) => x.id).join() === ['preview', two, one].join(), s.tabs.map((x) => x.name).join());
     // names and descriptions
     s = await act('title', { ch: one, name: '1 red.mp4', text: 'Lake day', about: 'Everyone on the boat.\nSummer 2026' }); check('a description is kept with the video', s.videos[0].about === 'Everyone on the boat. Summer 2026' && s.videos[0].title === 'Lake day'); g = await guide(); check('and shows in the guide', g[2].items.some((x) => x.title === 'Lake day' && /boat/.test(x.about)) && !JSON.stringify(g[1]).includes('blue'));
-    srv.kill('SIGTERM'); await wait(1500); srv = start(); s = await until('preview', (x) => x.clips.now, 15000); check('all of it is remembered after a restart', !!s && s.clips.on && s.tabs[1].id === two && (await state(one)).videos[0].about.length > 5);
+    srv.kill('SIGTERM'); await wait(1500); srv = start(); s = await until('preview', (x) => x.clips.now, 15000); check('all of it is remembered after a restart', !!s && s.clips.on && s.messageOn && s.tickerOn && s.clips.list === 30 && s.tabs[1].id === two && (await state(one)).videos[0].about.length > 5);
     s = await act('title', { ch: one, name: '1 red.mp4', text: '', about: '' }); check('and can be cleared', s.videos[0].title === '1 red' && !s.videos[0].about);
     s = await act('preview', { ch: 'preview', key: 'on', value: false }); check('turned off, it leaves the guide', !(await guide()).some((x) => x.id === 'preview') && s.tabs[0].status === 'off');
   } catch (e) { check('ran to the end', false, e.stack); } finally { srv.kill('SIGTERM'); await wait(800); srv.kill('SIGKILL'); fs.rmSync(d, { recursive: true, force: true }); }
