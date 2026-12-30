@@ -1,5 +1,12 @@
 # Changes
 
+## 0.11.0
+- Home: click a channel to watch it live at the top, with sound. Click again, or press Escape, to stop
+- Home: Hide names and pictures shows only what is playing or waiting, and for how long
+- Removing a channel now removes its videos too. It asks first, and on a Mac they go to the Trash
+- Reset, in Server settings, wipes every video, channel and setting and starts over. It asks you to type RESET
+- Fixes a squashed warning on Home
+
 ## 0.10.0
 - Home: a first tab with every channel, what's on now and next, and anything that needs a look. Start or stop them all from there
 - Between videos: cut, dissolve, fade through black, slide or wipe, in Channel settings. For the preview, it's in its tab
