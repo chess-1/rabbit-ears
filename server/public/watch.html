@@ -75,7 +75,7 @@ for (const k of ['loadedmetadata', 'playing']) v.addEventListener(k, () => { if 
 // ---- playing
 function tune(id) {
   if (cur === id && (hls || v.src)) return; cur = id; try { localStorage.last = id; } catch {} last = 0; lastAt = Date.now();
-  if (hls) { hls.destroy(); hls = null; } on = id; v.muted = !loud(); v.onvolumechange(); const src = `/ch/${id}/live.m3u8`;
+  if (hls) { hls.destroy(); hls = null; } on = id; v.muted = !loud(); v.onvolumechange(); v.poster = `/ch/${id}/thumb.jpg?${Math.floor(Date.now() / 10000)}`; const src = `/ch/${id}/live.m3u8`;
   if (window.Hls && Hls.isSupported()) { hls = new Hls({ liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 8, backBufferLength: 10 }); hls.loadSource(src); hls.attachMedia(v); hls.on(Hls.Events.MANIFEST_PARSED, sound); }
   else { v.src = src + '?' + Date.now(); sound(); }
 }
@@ -122,7 +122,9 @@ function keep(box, kids) { const f = document.activeElement, k = box.contains(f)
 let sel = null, drawing = false, was = '';
 const key = (c, i) => `${c.id}|${i.kind}|${i.start ? i.title + Math.round(i.end / 60e3) : ''}`, shown = () => { const c = sel && G.channels.find((x) => x.id === sel.ch), i = c && c.open && c.items.find((x) => key(c, x) === sel.k || x.start && sel.end && x.kind === sel.kind && Math.abs(x.end - sel.end) < 4000); if (i) sel = pickOf(c, i); return i ? { c, i } : null; };
 const pickOf = (c, i) => ({ ch: c.id, k: key(c, i), kind: i.kind, end: i.end }), length = (ms) => { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h} hr ${m} min` : m ? `${m} min${s % 60 ? ` ${s % 60} sec` : ''}` : `${s} sec`; };
-function choose(s) { sel = s; draw(); }
+function choose(s) { sel = s; draw(); if (s) soon(s.ch); }
+// a show picked in the guide gets its channel going while its details are read
+let soonT; const soon = (id) => { clearTimeout(soonT); soonT = setTimeout(() => { if (id !== cur) fetch('/api/ready/' + id).catch(() => {}); }, 300); };
 const long = (ms) => { const m = Math.round(ms / 60e3), h = Math.floor(m / 60); return m < 1 ? 'under a minute' : [h ? h + (h > 1 ? ' hours' : ' hour') : '', m % 60 ? m % 60 + (m % 60 > 1 ? ' minutes' : ' minute') : ''].filter(Boolean).join(' '); };
 function pick(b, c, i) {
   const k = b.dataset.k = key(c, i); if (sel && sel.k === k) b.classList.add('sel');
