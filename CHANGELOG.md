@@ -1,5 +1,12 @@
 # Changes
 
+## 0.12.0
+- Much lighter on the Mac: a channel makes pictures only while someone is watching it. The others keep their place in the schedule and are back a few seconds after someone tunes in
+- 60 picture a second phone videos take less work, and pictures move between programs the quickest way this Mac allows
+- Home shows names only, no pictures. Click a channel if you want to see it live
+- Sound on or off now carries over to every channel, Channel Previews too, and is remembered on that device
+- The Coming up list keeps rolling the same way instead of going down and back up
+
 ## 0.11.0
 - Home: click a channel to watch it live at the top, with sound. Click again, or press Escape, to stop
 - Home: Hide names and pictures shows only what is playing or waiting, and for how long
