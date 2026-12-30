@@ -1,6 +1,6 @@
 # Changes
 
-## 0.9.1
+## 0.9.2
 - Up to 10 channels. Large videos, like 4K from a phone, now use the Mac's video chip
 - Channel Previews has its own live message and sports ticker, and a setting for how long the Coming up list stays up
 - The Coming up list shows every channel, and rolls by itself when they don't all fit
