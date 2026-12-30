@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; process.env.AWAKE = '1';   // keeps every channel working, so pictures can be checked at any moment
 // Music, transitions between videos, the Home overview and turning the screens off.
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { Mixer } = require('../lib/mixer'), { due } = require('../lib/night'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), W = 18050, C = 18051, d = fs.mkdtempSync(path.join(os.tmpdir(), 're-extras-'));

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; process.env.AWAKE = '1';   // keeps every channel working, so pictures can be checked at any moment
 // Locked channels, and videos that wait for the next quarter hour. The server's clock is moved so a quarter hour comes round in seconds.
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const { slot } = require('../lib/playlist'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), W = 18060, C = 18061, d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hc-lk-'))), Q = 900000;

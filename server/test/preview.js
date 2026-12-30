@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; process.env.AWAKE = '1';   // keeps every channel working, so pictures can be checked at any moment
 // The Preview channel, the order of the tabs, and descriptions.
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const { Clips, spot, plays } = require('../lib/clips'), { Decoder, probe } = require('../lib/decoder'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), W = 18070, C = 18071, d = fs.mkdtempSync(path.join(os.tmpdir(), 're-preview-'));

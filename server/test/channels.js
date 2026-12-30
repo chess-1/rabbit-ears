@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; process.env.AWAKE = '1';   // keeps every channel working, so pictures can be checked at any moment
 // Channels, pictures, the guide, shared cameras, and moving settings over from version 0.3.
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), net = require('net');
 const fakeCamera = require('./fake-camera'), { turn } = require('../lib/slides'), { read } = require('../lib/scores');
