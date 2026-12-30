@@ -1,5 +1,8 @@
 # Changes
 
+## 0.12.3
+- Channels nobody was watching start two to three times faster, with no extra work for the Mac. A picture from the channel shows until it plays
+
 ## 0.12.2
 - Sound: Channel Previews keeps its own on or off when you leave it and come back
 
