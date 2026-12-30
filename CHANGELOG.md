@@ -1,5 +1,8 @@
 # Changes
 
+## 0.8.1
+- On a Mac, the control room is now inside the app instead of a browser
+
 ## 0.8.0
 - Rabbit Ears is now a Mac app you can install from a DMG, with nothing else to set up
 
