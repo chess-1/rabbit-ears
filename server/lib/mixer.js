@@ -47,13 +47,14 @@ class Mixer {
     this.t++;
     const live = this.status === 'live', camOn = live && (this.mix > 0 || !!this.fade && this.fade.end === 1);
     const cam = this.camera ? this.camera.next(camOn) : { frame: null, sound: null };
-    let frame = this.off, sound = this.silence;
+    let frame = this.off, sound = this.silence, tag = this.status === 'paused' ? 'PAUSED' : '';
     if (live) {
       if (this.fade) { const f = this.fade; f.n++; this.mix = f.from + (f.end - f.from) * f.n / f.total; if (f.n >= f.total) { this.mix = f.end; this.fade = null; } }
       this.watchCamera();
       const m = this.mix, needV = m < 1, vid = needV ? this.main.next() : null;
       const vf = vid && vid.frame || this.off, camLost = !this.camera || Date.now() - (this.camera.dec ? this.camera.dec.lastFrameAt : 0) > 4000;
       const cf = !camLost && cam.frame || this.off;
+      if (m >= 0.5 && cf !== this.off) tag = 'LIVE';                    // only a camera is live, videos and pictures are not
       const cs = this.cfg.cameraSound && !camLost && cam.sound || this.silence, vs = vid && vid.sound || this.silence;
       if (m <= 0) { frame = vf; sound = vs; } else if (m >= 1) { frame = cf; sound = cs; }
       else { frame = this.blend(vf, cf, m); sound = this.blendSound(vs, cs, m); }
@@ -63,7 +64,7 @@ class Mixer {
     if (this.waiting > this.fps) { this.late++; return; }               // encoder is behind: skip picture and sound together
     const out = this.pool.pop() || Buffer.allocUnsafe(this.frameBytes);
     frame.copy(out);
-    if (this.status !== 'off') this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tag: this.status === 'paused' ? 'PAUSED' : 'LIVE' });
+    if (this.status !== 'off') this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tag });
     this.out = out;
     const p = this.enc; if (!p.stdin.writable || p.exitCode !== null) return;
     this.waiting++;
