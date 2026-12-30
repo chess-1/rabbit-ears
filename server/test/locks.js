@@ -19,7 +19,7 @@ async function spot() { const b = Buffer.from(await (await fetch(`http://localho
   const quit = async () => { srv.kill('SIGTERM'); await wait(900); };
   try {
     // --- spacing
-    let s = await go(20000); const id = s.ch; await act('tickerOn', { value: false }); s = await act('space', { key: 'on', value: true }); check('spacing turns on at 15 minutes', s.space.on && s.space.minutes === 15);
+    let s = await go(20000); const id = s.ch; await act('tickerOn', { value: false }); await act('space', { key: 'minutes', value: 15 }); s = await act('space', { key: 'on', value: true }); check('spacing turns on at 15 minutes', s.space.on && s.space.minutes === 15);
     let g = (await guide()).channels[0]; check('guide starts line up on the quarter hour', g.items.length > 10 && g.items.slice(1).every((x) => x.kind === 'next' ? x.end % Q === 0 : x.start % Q === 0) && g.items[1].kind === 'next' && g.items[2].kind === 'video' && g.items[2].end - g.items[2].start < 9000 && g.items.every((x, i) => !i || x.start === g.items[i - 1].end), JSON.stringify(g.items.slice(0, 3)));
     await act('play', { name: '1 red.mp4' }); const t0 = Date.now(); s = await until((x) => x.upNext, 9000); check('an up next screen follows the video', !!s && s.upNext.title === '2 green' && s.upNext.at % Q === 0 && Date.now() - t0 > 5000, JSON.stringify(s && s.upNext));
     await wait(1200); const c = await spot(); check('it shows a picture from the next video', c[1] > 40 && c[0] < 40 && c[2] < 40, c.join()); g = (await guide()).channels[0]; check('guide says up next', g.items[0].kind === 'next' && g.items[0].title === 'Up next: 2 green' && g.items[1].start === s.upNext.at, JSON.stringify(g.items.slice(0, 2)));
