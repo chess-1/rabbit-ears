@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apple TV menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+@keyframes crawl{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.crawl{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #0f1113; color: #f1f3f5; font-family: Barlow, sans-serif; font-size: 30px; line-height: 1.35">
+<div style="position: absolute; left: 0; top: 0; width: 1920px; height: 1080px"><dc-import name="Picture" status="live" hint-size="1920px,1080px"></dc-import></div>
+<div style="position: absolute; left: 0; top: 0; z-index: 5; width: 720px; height: 1080px; box-sizing: border-box; padding: 90px 60px 80px 90px; background: #0f1113; display: flex; flex-direction: column; gap: 26px">
+<div style="padding-bottom: 18px"><h1 style="margin: 0; font-size: 56px; line-height: 1.1; font-weight: 600">Home Channel</h1><div style="color: #c6ccd3; padding-top: 10px">Christmas morning</div></div>
+<a href="Picture.dc.html" style="min-height: 100px; box-sizing: border-box; padding: 0 36px; border-radius: 14px; font: 600 34px Barlow, sans-serif; display: flex; align-items: center; text-decoration: none; border: 0; text-align: left; background: #ffffff; color: #14171b; outline: 6px solid #9cc7ff; outline-offset: 6px">Keep watching</a>
+<a href="TvGuide.dc.html" style="min-height: 100px; box-sizing: border-box; padding: 0 36px; border-radius: 14px; font: 600 34px Barlow, sans-serif; display: flex; align-items: center; text-decoration: none; border: 0; text-align: left; background: #2b3037; color: #f1f3f5">Guide</a>
+<button type="button" style="min-height: 100px; box-sizing: border-box; padding: 0 36px; border-radius: 14px; font: 600 34px Barlow, sans-serif; display: flex; align-items: center; text-decoration: none; border: 0; text-align: left; background: #2b3037; color: #f1f3f5">Turn sound off</button>
+<a href="TvWelcome.dc.html" style="min-height: 100px; box-sizing: border-box; padding: 0 36px; border-radius: 14px; font: 600 34px Barlow, sans-serif; display: flex; align-items: center; text-decoration: none; border: 0; text-align: left; background: #2b3037; color: #f1f3f5">Set up again</a>
+<div style="margin-top: auto; color: #c6ccd3">While watching, press the center of the remote for this menu, or swipe down for the guide.</div>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

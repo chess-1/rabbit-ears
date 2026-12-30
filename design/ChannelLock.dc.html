@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Channel settings with start times and a lock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#9cc7ff}a:hover{color:#cfe3ff}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #9cc7ff;outline-offset:2px}
+@keyframes crawl{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.crawl{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 1040px; background: #17191c"><dc-import name="Channel" start="videos" hint-size="100%,1040px"></dc-import></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1040}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

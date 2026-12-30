@@ -1,0 +1,368 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-30T16:55:00Z"
+ },
+ "title": "Home broadcast server and viewer apps",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 960,
+   "title": "Mac server: control room",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Overlays.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1280,
+   "h": 590,
+   "title": "Mac server: configure messages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Picture.dc.html": {
+   "x": 0,
+   "y": 4380,
+   "w": 1920,
+   "h": 1080,
+   "title": "Apple TV: opens straight to live"
+  },
+  "Tablet.dc.html": {
+   "x": 2000,
+   "y": 4380,
+   "w": 1194,
+   "h": 834,
+   "title": "iPad: tap to show controls",
+   "is_interactive": true
+  },
+  "Phone.dc.html": {
+   "x": 3274,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "iPhone: live",
+   "is_interactive": true
+  },
+  "PhoneOff.dc.html": {
+   "x": 3744,
+   "y": 4380,
+   "w": 390,
+   "h": 844,
+   "title": "iPhone: server stopped",
+   "is_interactive": true
+  },
+  "Ticker.dc.html": {
+   "x": 2880,
+   "y": 0,
+   "w": 1280,
+   "h": 900,
+   "title": "Mac server: sports ticker",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Setup.dc.html": {
+   "x": 4240,
+   "y": 0,
+   "w": 1180,
+   "h": 900,
+   "title": "Mac server: first-time setup",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PhoneWelcome.dc.html": {
+   "x": 0,
+   "y": 6100,
+   "w": 390,
+   "h": 844,
+   "title": "iPhone 1: first open",
+   "is_interactive": true
+  },
+  "PhoneFound.dc.html": {
+   "x": 470,
+   "y": 6100,
+   "w": 390,
+   "h": 844,
+   "title": "iPhone 2: channel found",
+   "is_interactive": true
+  },
+  "PhoneSettings.dc.html": {
+   "x": 940,
+   "y": 6100,
+   "w": 390,
+   "h": 844,
+   "title": "iPhone: settings",
+   "is_interactive": true
+  },
+  "TvWelcome.dc.html": {
+   "x": 1410,
+   "y": 6100,
+   "w": 1920,
+   "h": 1080,
+   "title": "Apple TV: first open",
+   "is_interactive": true
+  },
+  "Channel.dc.html": {
+   "x": 5500,
+   "y": 0,
+   "w": 1280,
+   "h": 960,
+   "title": "Mac server: channel settings",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Camera.dc.html": {
+   "x": 6860,
+   "y": 0,
+   "w": 1440,
+   "h": 960,
+   "title": "Mac server: camera ready, videos still on air",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Web.dc.html": {
+   "x": 4214,
+   "y": 4380,
+   "w": 1280,
+   "h": 830,
+   "title": "Web browser: full picture",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TvControls.dc.html": {
+   "x": 3410,
+   "y": 6100,
+   "w": 1920,
+   "h": 1080,
+   "title": "Apple TV: menu from the remote",
+   "is_interactive": true
+  },
+  "Fading.dc.html": {
+   "x": 8380,
+   "y": 0,
+   "w": 1440,
+   "h": 960,
+   "title": "Mac server: halfway through the fade",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PhoneChannels.dc.html": {
+   "x": 5410,
+   "y": 6100,
+   "w": 390,
+   "h": 844,
+   "title": "iPhone: opens to the guide",
+   "is_interactive": true
+  },
+  "WebGuide.dc.html": {
+   "x": 5574,
+   "y": 4380,
+   "w": 1280,
+   "h": 850,
+   "title": "Web browser: opens to the guide",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TabletGuide.dc.html": {
+   "x": 6934,
+   "y": 4380,
+   "w": 1194,
+   "h": 834,
+   "title": "iPad: opens to the guide",
+   "is_interactive": true
+  },
+  "TvGuide.dc.html": {
+   "x": 5880,
+   "y": 6100,
+   "w": 1920,
+   "h": 1080,
+   "title": "Apple TV: opens to the guide",
+   "is_interactive": true
+  },
+  "Server.dc.html": {
+   "x": 9900,
+   "y": 0,
+   "w": 1280,
+   "h": 1100,
+   "title": "Mac server: server settings, with local website",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Pictures1.dc.html": {
+   "x": 0,
+   "y": 1480,
+   "w": 1280,
+   "h": 960,
+   "title": "Photos 1: choose Pictures, then add folders",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Pictures2.dc.html": {
+   "x": 1360,
+   "y": 1480,
+   "w": 1280,
+   "h": 960,
+   "title": "Photos 2: set the timing and the guide title",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Pictures3.dc.html": {
+   "x": 2720,
+   "y": 1480,
+   "w": 1440,
+   "h": 960,
+   "title": "Photos 3: on air in the control room",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Pictures4.dc.html": {
+   "x": 4240,
+   "y": 1480,
+   "w": 1280,
+   "h": 720,
+   "title": "Photos 4: what viewers see"
+  },
+  "Brand.dc.html": {
+   "x": 0,
+   "y": -1360,
+   "w": 1440,
+   "h": 900,
+   "title": "Rabbit Ears: logo and app icon"
+  },
+  "ChannelLock.dc.html": {
+   "x": 0,
+   "y": 2820,
+   "w": 1280,
+   "h": 1040,
+   "title": "Channel settings: line up start times, and lock",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "UpNext.dc.html": {
+   "x": 1360,
+   "y": 2820,
+   "w": 1920,
+   "h": 1080,
+   "title": "Up next screen between videos"
+  },
+  "WebAligned.dc.html": {
+   "x": 3360,
+   "y": 2820,
+   "w": 1280,
+   "h": 850,
+   "title": "Guide with start times lined up, one locked, one unlocked",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "WebPin.dc.html": {
+   "x": 4720,
+   "y": 2820,
+   "w": 1280,
+   "h": 850,
+   "title": "Web and iPad: enter the PIN"
+  },
+  "PhonePin.dc.html": {
+   "x": 6080,
+   "y": 2820,
+   "w": 390,
+   "h": 844,
+   "title": "iPhone: enter the PIN",
+   "is_interactive": true
+  },
+  "TvPin.dc.html": {
+   "x": 6550,
+   "y": 2820,
+   "w": 1920,
+   "h": 1080,
+   "title": "Apple TV: enter the PIN",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Overlays.dc.html",
+  "Picture.dc.html",
+  "Tablet.dc.html",
+  "Phone.dc.html",
+  "PhoneOff.dc.html",
+  "Ticker.dc.html",
+  "Setup.dc.html",
+  "PhoneWelcome.dc.html",
+  "PhoneFound.dc.html",
+  "PhoneSettings.dc.html",
+  "TvWelcome.dc.html",
+  "Channel.dc.html",
+  "Camera.dc.html",
+  "Web.dc.html",
+  "TvControls.dc.html",
+  "Fading.dc.html",
+  "PhoneChannels.dc.html",
+  "WebGuide.dc.html",
+  "TabletGuide.dc.html",
+  "TvGuide.dc.html",
+  "Server.dc.html",
+  "Pictures1.dc.html",
+  "Pictures2.dc.html",
+  "Pictures3.dc.html",
+  "Pictures4.dc.html",
+  "Brand.dc.html",
+  "ChannelLock.dc.html",
+  "UpNext.dc.html",
+  "WebAligned.dc.html",
+  "WebPin.dc.html",
+  "PhonePin.dc.html",
+  "TvPin.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -260,
+   "text": "The server, on your Mac",
+   "kind": "title1",
+   "maxW": 5400
+  },
+  "t2": {
+   "x": 0,
+   "y": 4120,
+   "text": "The viewer apps: open to the guide",
+   "kind": "title1",
+   "maxW": 6000
+  },
+  "t3": {
+   "x": 0,
+   "y": 5840,
+   "text": "First open, settings and getting back to setup",
+   "kind": "title1",
+   "maxW": 5300
+  },
+  "t4": {
+   "x": 0,
+   "y": 1220,
+   "text": "Setting up a photo channel",
+   "kind": "title1",
+   "maxW": 4100
+  },
+  "t5": {
+   "x": 0,
+   "y": -1620,
+   "text": "Rabbit Ears",
+   "kind": "title1",
+   "maxW": 4000
+  },
+  "t6": {
+   "x": 0,
+   "y": 2560,
+   "text": "Locked channels and lined-up start times",
+   "kind": "title1",
+   "maxW": 6000
+  }
+ },
+ "designSystems": []
+}

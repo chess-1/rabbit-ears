@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Configure messages</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#17191c}
+a{color:#9cc7ff}a:hover{color:#cfe3ff}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #9cc7ff;outline-offset:2px}
+@keyframes crawl{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.crawl{animation:none!important}}
+</style>
+</helmet>
+<div style="min-height: 590px; box-sizing: border-box; background: #17191c; color: #f1f3f5; font-family: Barlow, sans-serif; font-size: 16px; line-height: 1.4">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 14px 24px; background: #212429; border-bottom: 1px solid #33383f">
+<a href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; font-weight: 600">Back to control room</a>
+<h1 style="margin: 0; font-size: 20px; font-weight: 600">Configure messages</h1>
+</header>
+<main style="display: flex; flex-wrap: wrap; gap: 32px; padding: 24px">
+
+<section aria-label="Preview" style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="border: 3px solid #4a515a; border-radius: 4px; overflow: hidden">
+<dc-import name="Picture" status="live" message="{{ message }}" message-on="{{ messageOn }}" ticker-on="{{ false }}" speed="{{ speed }}" hint-size="100%,330px"></dc-import>
+</div>
+<div style="color: #c6ccd3">Preview. Changes go live when you press Apply.</div>
+<div style="display: flex; gap: 12px"><button type="button" style="min-height: 48px; padding: 0 28px; border: 0; border-radius: 6px; background: #f1f3f5; color: #14171b; font: 600 16px Barlow, sans-serif; cursor: pointer">Apply</button><button type="button" style="min-height: 48px; padding: 0 20px; border: 0; border-radius: 6px; background: #343a42; color: #f1f3f5; font: 600 16px Barlow, sans-serif; cursor: pointer">Discard changes</button></div>
+</section>
+
+<div style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+<section style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h2 style="margin: 0; font-size: 22px; font-weight: 600">Messages on this channel</h2>
+<button type="button" role="switch" aria-checked="{{ messageOn }}" aria-label="Show live message" onClick="{{ toggleMessage }}" style="width: 60px; height: 44px; border: 0; background: transparent; padding: 7px 4px; cursor: pointer"><span style="display: flex; justify-content: {{ msgJust }}; width: 52px; height: 30px; box-sizing: border-box; padding: 3px; border-radius: 15px; background: {{ msgTrack }}"><span style="width: 24px; height: 24px; border-radius: 50%; background: #ffffff"></span></span></button></div>
+<div style="color: #c6ccd3">Pick one or more. They scroll one after another.</div>
+<div style="display: flex; flex-direction: column; border-top: 1px solid #33383f">
+<sc-for list="{{ messages }}" as="m" hint-placeholder-count="3">
+<button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 8px 12px; border: 0; border-bottom: 1px solid #33383f; background: {{ m.bg }}; color: {{ m.fg }}; font: 500 16px Barlow, sans-serif; text-align: left; cursor: pointer"><span>{{ m.text }}</span><span style="flex: none; font-weight: 600">{{ m.tag }}</span></button>
+</sc-for>
+</div>
+<div style="display: flex; gap: 10px"><input type="text" aria-label="New message" placeholder="Write a new message" value="{{ draft }}" onChange="{{ edit }}" style="flex: 1; min-width: 0; height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #6b7580; border-radius: 6px; background: #0f1113; color: #f1f3f5; font: 500 16px Barlow, sans-serif"><button type="button" onClick="{{ add }}" style="min-height: 48px; padding: 0 20px; border: 0; border-radius: 6px; background: #343a42; color: #f1f3f5; font: 600 16px Barlow, sans-serif; cursor: pointer">Add</button></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px"><span>Scroll speed</span>
+<span role="group" aria-label="Scroll speed" style="display: flex; gap: 6px"><sc-for list="{{ speeds }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: {{ o.bg }}; color: {{ o.fg }}; font: 600 15px Barlow, sans-serif; cursor: pointer">{{ o.label }}</button></sc-for></span></div>
+</section>
+
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":590}}'>
+class Component extends DCLogic {
+  state = { messageOn: true, draft: '', on: [0, 1], speed: 'Normal',
+    list: ['Dinner is at 6. Movie starts right after.', 'Happy New Year from all of us!', 'Next up: beach week highlights.'] };
+  opts(key, labels) {
+    return labels.map((label) => { const on = this.state[key] === label;
+      return { label, on, bg: on ? '#f1f3f5' : '#343a42', fg: on ? '#14171b' : '#f1f3f5', pick: () => this.setState({ [key]: label }) }; });
+  }
+  renderVals() {
+    const s = this.state;
+    return {
+      message: s.on.map((i) => s.list[i]).join('          '), messageOn: s.messageOn, speed: s.speed, draft: s.draft,
+      edit: (e) => this.setState({ draft: e.target.value }),
+      add: () => this.setState((x) => x.draft.trim() ? { list: x.list.concat(x.draft.trim()), on: x.on.concat(x.list.length), draft: '' } : {}),
+      messages: s.list.map((text, i) => { const on = s.on.includes(i); return { text, on, tag: on ? 'Selected' : 'Select', bg: on ? '#f1f3f5' : 'transparent', fg: on ? '#14171b' : '#f1f3f5', pick: () => this.setState({ on: on ? s.on.filter((k) => k !== i) : s.on.concat(i).sort() }) }; }),
+      speeds: this.opts('speed', ['Slow', 'Normal', 'Fast']),
+      toggleMessage: () => this.setState({ messageOn: !s.messageOn }),
+      msgJust: s.messageOn ? 'flex-end' : 'flex-start', msgTrack: s.messageOn ? '#2f7fe0' : '#5b646f'
+    };
+  }
+}
+</script>
+</body>
+</html>

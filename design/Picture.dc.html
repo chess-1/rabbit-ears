@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live picture on Apple TV</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+@keyframes crawl{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.crawl{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 100%; aspect-ratio: 16 / 9; container-type: inline-size; background: #0b0d10; font-family: Barlow, sans-serif; color: #ffffff">
+<div style="position: relative; width: 100cqw; height: 56.25cqw; overflow: hidden">
+
+<sc-if value="{{ showVideo }}" hint-placeholder-val="{{ true }}">
+<svg role="img" aria-label="Placeholder video frame: a sailboat on a lake in the evening" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block">
+<rect width="1600" height="900" fill="#e9a15b"></rect>
+<rect y="0" width="1600" height="150" fill="#3f5f86"></rect>
+<rect y="150" width="1600" height="110" fill="#7a7f95"></rect>
+<rect y="260" width="1600" height="100" fill="#c08f7c"></rect>
+<circle cx="1130" cy="420" r="84" fill="#ffe0a3"></circle>
+<path d="M0 430 L210 340 L390 400 L620 300 L860 410 L1060 370 L1300 440 L1600 350 L1600 520 L0 520 Z" fill="#4a4f68"></path>
+<path d="M0 480 L180 430 L420 485 L700 445 L980 490 L1250 460 L1600 495 L1600 540 L0 540 Z" fill="#2c334a"></path>
+<rect y="520" width="1600" height="380" fill="#27506b"></rect>
+<g fill="#e9a15b"><rect x="1040" y="540" width="180" height="8"></rect><rect x="1075" y="566" width="120" height="8"></rect><rect x="1020" y="594" width="210" height="9"></rect><rect x="1090" y="626" width="100" height="9"></rect><rect x="1050" y="664" width="170" height="10"></rect></g>
+<g fill="#3a6a87"><rect x="80" y="570" width="260" height="7"></rect><rect x="300" y="640" width="360" height="8"></rect><rect x="1320" y="610" width="220" height="7"></rect><rect x="120" y="730" width="300" height="9"></rect></g>
+<path d="M560 250 L560 590 L390 590 Z" fill="#f6ead6"></path>
+<path d="M578 290 L578 590 L700 590 Z" fill="#d9573c"></path>
+<path d="M370 612 L730 612 L680 668 L425 668 Z" fill="#1b2233"></path>
+<rect x="564" y="236" width="8" height="380" fill="#1b2233"></rect>
+</svg>
+</sc-if>
+
+<sc-if value="{{ showBalloon }}" hint-placeholder-val="{{ false }}">
+<svg role="img" aria-label="Placeholder video frame: a hot air balloon over hills" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block">
+<rect width="1600" height="900" fill="#8fc6e8"></rect><g fill="#ffffff"><ellipse cx="330" cy="200" rx="150" ry="42"></ellipse><ellipse cx="420" cy="170" rx="90" ry="48"></ellipse><ellipse cx="1290" cy="290" rx="170" ry="40"></ellipse><ellipse cx="1220" cy="258" rx="80" ry="44"></ellipse></g>
+<path d="M0 640 Q300 480 640 610 Q1000 450 1600 620 V900 H0 Z" fill="#5fa46a"></path><path d="M0 740 Q500 600 900 720 Q1250 640 1600 740 V900 H0 Z" fill="#3c7d4c"></path>
+<circle cx="800" cy="300" r="190" fill="#e8503a"></circle><path d="M800 110 Q690 300 760 480 H840 Q910 300 800 110 Z" fill="#ffd166"></path><path d="M640 402 L755 560 H845 L960 402 Q800 520 640 402 Z" fill="#c23d2b"></path><path d="M760 560 L772 610 M840 560 L828 610" stroke="#5a4636" stroke-width="6"></path><rect x="764" y="608" width="72" height="54" fill="#7a5236"></rect>
+</svg>
+</sc-if>
+
+<sc-if value="{{ showPhoto }}" hint-placeholder-val="{{ false }}">
+<svg role="img" aria-label="Placeholder picture: a beach umbrella, shown upright with soft edges" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block">
+<rect width="1600" height="900" fill="#5b7f8c"></rect><rect y="430" width="1600" height="470" fill="#8f7d5c"></rect>
+<rect x="470" width="660" height="900" fill="#9ed3e6"></rect><rect x="470" y="380" width="660" height="150" fill="#2f8fa8"></rect><rect x="470" y="520" width="660" height="380" fill="#ecd29c"></rect><path d="M470 520 Q640 548 800 522 Q960 500 1130 526 V540 H470 Z" fill="#ffffff"></path>
+<path d="M812 330 L770 760" stroke="#f6f1e6" stroke-width="12"></path><path d="M610 420 Q700 230 830 240 Q980 262 1010 470 Q960 430 910 455 Q860 415 810 442 Q760 400 710 428 Q660 395 610 420 Z" fill="#e8503a"></path><path d="M830 240 Q760 300 710 428 Q760 400 810 442 Q850 330 830 240 Z" fill="#ffffff"></path>
+<path d="M860 730 L1010 700 L1050 740 L900 775 Z" fill="#2d5f8f"></path><ellipse cx="690" cy="790" rx="58" ry="14" fill="#cdb27b"></ellipse><circle cx="690" cy="752" r="44" fill="#ffd166"></circle>
+</svg>
+</sc-if>
+
+<sc-if value="{{ showCamera }}" hint-placeholder-val="{{ false }}">
+<svg role="img" aria-label="Placeholder camera view: a driveway with a parked car" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: {{ camMix }}">
+<rect width="1600" height="900" fill="#66805a"></rect><rect width="1600" height="210" fill="#a9bccb"></rect>
+<path d="M0 210 Q200 130 420 200 Q640 110 860 200 Q1100 130 1600 210 V260 H0 Z" fill="#4c6448"></path>
+<path d="M700 260 H960 L1420 900 H360 Z" fill="#8f9499"></path>
+<path d="M1010 120 L1300 20 L1600 110 V470 H1010 Z" fill="#d8d3c8"></path><path d="M980 130 L1300 0 H1600 V80 L1300 34 L980 160 Z" fill="#474c55"></path>
+<rect x="1080" y="230" width="330" height="240" fill="#f2efe8"></rect><path d="M1080 290 H1410 M1080 350 H1410 M1080 410 H1410" stroke="#b9b5ab" stroke-width="6"></path>
+<rect x="1470" y="240" width="90" height="110" fill="#5d7287"></rect>
+<ellipse cx="800" cy="640" rx="210" ry="30" fill="#6f7479"></ellipse><path d="M610 620 V520 Q615 480 660 470 L700 390 Q710 370 740 370 H870 Q895 370 905 390 L945 470 Q990 480 995 520 V620 Z" fill="#2d5f8f"></path><path d="M690 465 L724 402 H882 L914 465 Z" fill="#c4d6e4"></path><rect x="630" y="605" width="70" height="45" fill="#1a1d21"></rect><rect x="905" y="605" width="70" height="45" fill="#1a1d21"></rect><rect x="632" y="510" width="60" height="26" fill="#f6ead6"></rect><rect x="912" y="510" width="60" height="26" fill="#f6ead6"></rect>
+<rect x="196" y="330" width="34" height="230" fill="#5a4636"></rect><circle cx="212" cy="260" r="130" fill="#3f5a3c"></circle>
+</svg>
+</sc-if>
+
+<sc-if value="{{ showOffImage }}" hint-placeholder-val="{{ false }}">
+<svg role="img" aria-label="Sample custom image: a cabin in the snow at night" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block">
+<rect width="1600" height="900" fill="#1f3350"></rect><circle cx="1250" cy="190" r="70" fill="#f3e9c8"></circle>
+<g fill="#ffffff"><circle cx="180" cy="120" r="5"></circle><circle cx="420" cy="210" r="4"></circle><circle cx="640" cy="90" r="5"></circle><circle cx="900" cy="170" r="4"></circle><circle cx="1480" cy="110" r="5"></circle><circle cx="1020" cy="70" r="4"></circle></g>
+<path d="M0 560 L260 330 L480 520 L760 280 L1100 540 L1330 390 L1600 560 V900 H0 Z" fill="#35507a"></path>
+<path d="M0 640 Q500 540 900 620 Q1300 690 1600 590 V900 H0 Z" fill="#e8eef5"></path>
+<rect x="620" y="480" width="320" height="180" fill="#6b4630"></rect><path d="M580 490 L780 360 L980 490 Z" fill="#ffffff"></path><rect x="670" y="530" width="80" height="70" fill="#ffc857"></rect><rect x="820" y="530" width="70" height="130" fill="#3c281c"></rect>
+<path d="M300 660 L380 420 L460 660 Z M1120 670 L1190 460 L1260 670 Z" fill="#24493f"></path>
+</svg>
+<sc-if value="{{ showOffText }}" hint-placeholder-val="{{ true }}"><div style="position: absolute; left: 0; right: 0; bottom: 0; background: #0b0d10; padding: 2cqw 3.4cqw; font-weight: 600; font-size: 3.6cqw; line-height: 1.25">{{ offText }}</div></sc-if>
+</sc-if>
+
+<sc-if value="{{ isOff }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column">
+<div style="flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr))">
+<div style="background: #b9bcbf"></div><div style="background: #b9b43c"></div><div style="background: #3fb0b5"></div><div style="background: #43a84b"></div><div style="background: #a94ba6"></div><div style="background: #b23b34"></div><div style="background: #3546a6"></div>
+</div>
+<div style="background: #0b0d10; padding: 2.6cqw 3.4cqw; display: flex; flex-direction: column; gap: 0.4cqw">
+<div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 5.6cqw; line-height: 1">Off air</div>
+<div style="font-size: 3.4cqw; line-height: 1.3; color: #c6ccd3">{{ offText }}</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showBug }}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; top: 3.2cqw; right: 3.4cqw; display: flex; align-items: center; gap: 0.8cqw; background: #0b0d10; padding: 0.5cqw 1.2cqw; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 2.7cqw; line-height: 1.2">
+<span aria-hidden="true" style="width: 1.4cqw; height: 1.4cqw; border-radius: 50%; background: {{ bugColor }}"></span>{{ bugText }}
+</div>
+</sc-if>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column">
+<sc-if value="{{ showMessage }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; height: 5.6cqw; background: #f4f5f6; color: #14171b; overflow: hidden">
+<div style="flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center">
+<div class="crawl" style="display: flex; white-space: nowrap; font-weight: 600; font-size: 3cqw; animation: crawl {{ crawlTime }} linear infinite">
+<sc-for list="{{ copies }}" as="c" hint-placeholder-count="4"><span style="padding: 0 4cqw 0 3.4cqw">{{ message }}</span></sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ showTicker }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; height: 5.8cqw; background: #14202e; overflow: hidden">
+<div style="flex: none; display: flex; align-items: center; padding: 0 1.8cqw 0 3.4cqw; background: #1f5fae; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 3.3cqw; position: relative; z-index: 1">Scores</div>
+<div style="flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center">
+<div class="crawl" style="display: flex; white-space: nowrap; font-size: 2.8cqw; font-weight: 600; font-variant-numeric: tabular-nums; animation: crawl {{ tickerTime }} linear infinite">
+<sc-for list="{{ items }}" as="g" hint-placeholder-count="8"><span style="display: flex; gap: 0.9cqw; padding: 0 2.2cqw; border-right: 0.12cqw solid #46566a"><sc-if value="{{ g.league }}" hint-placeholder-val="{{ false }}"><span style="background: #f4f5f6; color: #14202e; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; padding: 0 0.9cqw; margin-right: 0.6cqw">{{ g.league }}</span></sc-if><span>{{ g.away }}</span><span>{{ g.home }}</span><span style="color: #ffc857; font-weight: 500">{{ g.t }}</span></span></sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"status":{"editor":"enum","options":["live","paused","off"],"default":"live"},"source":{"editor":"enum","options":["videos","camera"],"default":"videos"},"scene":{"editor":"enum","options":["sail","balloon","photo"],"default":"sail"},"mix":{"editor":null},"offLook":{"editor":"enum","options":["bars","image"],"default":"bars"},"offText":{"editor":null},"message":{"editor":null},"messageOn":{"editor":"boolean","default":true},"tickerOn":{"editor":"boolean","default":true},"bug":{"editor":"boolean","default":true},"speed":{"editor":null},"leagues":{"editor":null},"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props;
+    const status = p.status ?? 'live';
+    const on = status !== 'off';
+    const mix = p.mix ?? (p.source === 'camera' ? 1 : 0);
+    const leagues = p.leagues ?? [
+      { name: 'NFL', games: [
+        { a: 'BUF', as: 24, h: 'MIA', hs: 17, t: 'Q3 8:12' },
+        { a: 'DAL', as: 27, h: 'PHI', hs: 31, t: 'Final' },
+        { a: 'SF', h: 'SEA', t: '4:25 PM' }] },
+      { name: 'NHL', games: [
+        { a: 'BOS', as: 2, h: 'NYR', hs: 3, t: '2nd 11:40' },
+        { a: 'COL', h: 'VGK', t: '10:00 PM' }] },
+      { name: 'Lacrosse', games: [
+        { a: 'TOR', as: 9, h: 'BUF', hs: 11, t: 'Q4 5:03' }] }
+    ];
+    const once = [];
+    leagues.forEach((l) => l.games.forEach((x, i) => once.push({
+      league: i === 0 ? l.name : '', t: x.t,
+      away: x.as === undefined ? x.a : x.a + ' ' + x.as,
+      home: x.hs === undefined ? 'at ' + x.h : x.h + ' ' + x.hs })));
+    let items = [];
+    if (once.length) { const half = Math.ceil(9 / once.length); for (let i = 0; i < half * 2; i++) items = items.concat(once); }
+    const msg = p.message ?? 'Dinner is at 6. Movie starts right after.';
+    return {
+      showVideo: on && mix < 1 && !['balloon', 'photo'].includes(p.scene), showPhoto: on && mix < 1 && p.scene === 'photo', showBalloon: on && mix < 1 && p.scene === 'balloon', showCamera: on && mix > 0, camMix: mix,
+      isOff: !on && p.offLook !== 'image', showOffImage: !on && p.offLook === 'image',
+      offText: p.offText ?? 'Back when the server starts', showOffText: (p.offText ?? 'x').trim() !== '',
+      showBug: on && (p.bug ?? true),
+      bugText: status === 'paused' ? 'PAUSED' : 'LIVE',
+      bugColor: status === 'paused' ? '#ffc857' : '#ff4b3e',
+      showMessage: on && (p.messageOn ?? true) && msg.trim() !== '',
+      showTicker: on && (p.tickerOn ?? true) && items.length > 0,
+      message: msg,
+      crawlTime: ({ Slow: '60s', Normal: '38s', Fast: '22s' })[p.speed ?? 'Normal'] || '38s',
+      copies: [1, 2, 3, 4, 5, 6, 7, 8],
+      items, tickerTime: items.length * 2.4 + 's'
+    };
+  }
+}
+</script>
+</body>
+</html>

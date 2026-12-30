@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Up next screen between videos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#9cc7ff}a:hover{color:#cfe3ff}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #9cc7ff;outline-offset:2px}
+@keyframes crawl{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.crawl{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #0f1113; color: #ffffff; font-family: Barlow, sans-serif">
+<dc-import name="Picture" status="live" scene="balloon" message-on="{{ false }}" ticker-on="{{ false }}" hint-size="1920px,1080px"></dc-import>
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,10,13,0) 25%, rgba(8,10,13,0.88) 88%)"></div>
+<div style="position: absolute; left: 96px; bottom: 150px; right: 300px"><div style="color: #ffc857; font: 700 68px 'Barlow Condensed', sans-serif">Up next</div><h1 style="margin: 6px 0 14px; font-size: 122px; line-height: 1.08; font-weight: 600">Balloon ride</h1><div style="font-size: 54px; font-weight: 600; color: #e6e9ec">Starts at 8:15 PM</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

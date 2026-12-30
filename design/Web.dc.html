@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watching in a web browser</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+body{background:#0f1113}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #9cc7ff;outline-offset:2px}
+@keyframes crawl{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.crawl{animation:none!important}}
+</style>
+</helmet>
+<div style="min-height: 830px; box-sizing: border-box; background: #0f1113; color: #f1f3f5; font-family: Barlow, sans-serif; font-size: 18px; line-height: 1.4">
+<div style="display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: #dfe2e6; color: #2a2f36"><span aria-hidden="true" style="display: flex; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #9aa1a9"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #9aa1a9"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #9aa1a9"></span></span><div style="flex: 1; max-width: 640px; margin: 0 auto; padding: 7px 16px; border-radius: 6px; background: #ffffff; font-size: 15px; text-align: center">192.168.1.42:8080/{{ path }}</div></div>
+<main style="max-width: 1100px; margin: 0 auto; padding: 18px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+<dc-import name="Picture" status="live" source="{{ source }}" scene="{{ scene }}" message="{{ message }}" message-on="{{ messageOn }}" ticker-on="{{ tickerOn }}" hint-size="100%,619px"></dc-import>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><div style="flex: 1 1 320px"><h1 style="margin: 0; font-size: 24px; font-weight: 600">{{ name }}</h1><div style="color: #c6ccd3">{{ now }}</div></div>
+<a href="WebGuide.dc.html" style="min-height: 52px; padding: 0 24px; display: inline-flex; align-items: center; border-radius: 6px; background: #343a42; color: #f1f3f5; font-weight: 600; font-size: 17px; text-decoration: none">Guide</a>
+<button type="button" onClick="{{ toggle }}" aria-pressed="{{ sound }}" style="min-height: 52px; padding: 0 24px; border: 0; border-radius: 6px; background: #f1f3f5; color: #14171b; font: 600 17px Barlow, sans-serif; cursor: pointer">{{ label }}</button>
+<button type="button" style="min-height: 52px; padding: 0 24px; border: 0; border-radius: 6px; background: #343a42; color: #f1f3f5; font: 600 17px Barlow, sans-serif; cursor: pointer">Full screen</button></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":830}}'>
+class Component extends DCLogic {
+  state = { sound: false, cur: 0 };
+  renderVals() {
+    const list = [
+      { name: 'Home Channel', path: 'home-channel', note: 'Christmas morning', now: 'Christmas morning. Next: Beach week highlights at 7:54 PM', source: 'videos', scene: 'sail', message: 'Dinner is at 6. Movie starts right after.', messageOn: true, tickerOn: true },
+      { name: 'Kids', path: 'kids', note: 'Balloon ride', now: 'Balloon ride. Next: Zoo day at 8:00 PM', source: 'videos', scene: 'balloon', message: '', messageOn: false, tickerOn: false },
+      { name: 'Front porch', path: 'front-porch', note: 'Live camera', now: 'Porch camera, live', source: 'camera', scene: 'sail', message: 'Packages go by the side door.', messageOn: true, tickerOn: false },
+      { name: 'Family photos', path: 'family-photos', note: 'Pictures', now: 'Our 2026 in pictures', source: 'videos', scene: 'photo', message: '', messageOn: false, tickerOn: false }];
+    const s = this.state;
+    return { ...list[s.cur], sound: s.sound, label: s.sound ? 'Turn sound off' : 'Turn sound on', toggle: () => this.setState({ sound: !s.sound }),
+      channels: list.map((c, i) => ({ ...c, on: i === s.cur, note: i === s.cur ? 'Watching' : c.note, bg: i === s.cur ? '#f1f3f5' : '#24282e', fg: i === s.cur ? '#14171b' : '#f1f3f5', pick: () => this.setState({ cur: i }) })) };
+  }
+}
+</script>
+</body>
+</html>

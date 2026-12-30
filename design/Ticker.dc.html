@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sports ticker settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#17191c}
+a{color:#9cc7ff}a:hover{color:#cfe3ff}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #9cc7ff;outline-offset:2px}
+.sports{border-collapse:separate;border-spacing:0;overflow:clip}
+@keyframes crawl{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.crawl{animation:none!important}}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; background: #17191c; color: #f1f3f5; font-family: Barlow, sans-serif; font-size: 16px; line-height: 1.4">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 14px 24px; background: #212429; border-bottom: 1px solid #33383f">
+<a href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; font-weight: 600">Back to control room</a>
+<h1 style="margin: 0; font-size: 20px; font-weight: 600">Sports ticker</h1>
+</header>
+<main style="display: flex; flex-wrap: wrap; gap: 32px; padding: 24px">
+
+<section aria-label="Preview and general settings" style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="border: 3px solid #4a515a; border-radius: 4px; overflow: hidden"><dc-import name="Picture" status="live" message-on="{{ false }}" ticker-on="{{ tickerOn }}" leagues="{{ leagues }}" hint-size="100%,260px"></dc-import></div>
+<div style="color: #c6ccd3">{{ previewNote }}</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid #3a4048"><span style="font-weight: 600">Show the ticker</span>
+<button type="button" role="switch" aria-checked="{{ tickerOn }}" aria-label="Show the ticker" onClick="{{ toggleTicker }}" style="width: 60px; height: 44px; border: 0; background: transparent; padding: 7px 4px; cursor: pointer"><span style="display: flex; justify-content: {{ tickJust }}; width: 52px; height: 30px; box-sizing: border-box; padding: 3px; border-radius: 15px; background: {{ tickTrack }}"><span style="width: 24px; height: 24px; border-radius: 50%; background: #ffffff"></span></span></button></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px"><span>Refresh live scores every</span>
+<span role="group" aria-label="Refresh live scores every" style="display: flex; gap: 6px"><sc-for list="{{ rates }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px; background: {{ o.bg }}; color: {{ o.fg }}; font: 600 15px Barlow, sans-serif; cursor: pointer">{{ o.label }}</button></sc-for></span></div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 12px 0"><span>Scores come from</span><span style="font-weight: 600">ESPN, connected</span><span style="flex-basis: 100%; color: #c6ccd3">Built in. No account or setup needed.</span></div>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input type="checkbox" checked style="flex: none; width: 22px; height: 22px; margin: 0; accent-color: #2f7fe0">Skip a sport when it has no games to show</label>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input type="checkbox" checked style="flex: none; width: 22px; height: 22px; margin: 0; accent-color: #2f7fe0">Show live games before everything else</label>
+</section>
+
+<div style="flex: 2 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<div style="overflow-x: auto">
+<table class="sports" style="width: 100%; min-width: 600px; font-size: 16px">
+<thead><tr>
+<th scope="col" style="width: 38%; text-align: left; padding: 6px 12px 10px; font-weight: 600; border-bottom: 1px solid #5b646f">Sport</th>
+<th scope="col" style="width: 13%; text-align: center; padding: 6px 4px 10px; font-weight: 600; border-bottom: 1px solid #5b646f">Live</th>
+<th scope="col" style="width: 16%; text-align: center; padding: 6px 4px 10px; font-weight: 600; border-bottom: 1px solid #5b646f">Upcoming</th>
+<th scope="col" style="width: 13%; text-align: center; padding: 6px 4px 10px; font-weight: 600; border-bottom: 1px solid #5b646f">Final</th>
+<th scope="col" style="width: 20%; text-align: center; padding: 6px 4px 10px; font-weight: 600; border-bottom: 1px solid #5b646f">Order</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ sports }}" as="s" hint-placeholder-count="4">
+<tr>
+<th scope="row" style="text-align: left; font-weight: 400; padding: 10px 8px; border-bottom: 1px solid #33383f; background: {{ s.bg }}"><div style="display: flex; align-items: center; gap: 10px">
+<button type="button" role="switch" aria-checked="{{ s.on }}" aria-label="{{ s.switchLabel }}" onClick="{{ s.toggle }}" style="flex: none; width: 60px; height: 44px; border: 0; background: transparent; padding: 7px 4px; cursor: pointer"><span style="display: flex; justify-content: {{ s.just }}; width: 52px; height: 30px; box-sizing: border-box; padding: 3px; border-radius: 15px; background: {{ s.track }}"><span style="width: 24px; height: 24px; border-radius: 50%; background: #ffffff"></span></span></button>
+<button type="button" onClick="{{ s.select }}" aria-pressed="{{ s.picked }}" style="flex: 1; min-height: 48px; padding: 0; border: 0; background: transparent; color: #f1f3f5; text-align: left; font: 400 14px Barlow, sans-serif; cursor: pointer"><span style="display: block; font-size: 18px; font-weight: 600">{{ s.name }}</span><span style="display: block; color: #aab2bb">{{ s.summary }}</span></button></div></th>
+<td style="text-align: center; padding: 0; border-bottom: 1px solid #33383f; background: {{ s.bg }}"><label style="display: flex; min-height: 48px; align-items: center; justify-content: center"><input type="checkbox" aria-label="{{ s.liveLabel }}" checked="{{ s.live }}" disabled="{{ s.off }}" onChange="{{ s.setLive }}" style="width: 24px; height: 24px; margin: 0; accent-color: #2f7fe0"></label></td>
+<td style="text-align: center; padding: 0; border-bottom: 1px solid #33383f; background: {{ s.bg }}"><label style="display: flex; min-height: 48px; align-items: center; justify-content: center"><input type="checkbox" aria-label="{{ s.nextLabel }}" checked="{{ s.next }}" disabled="{{ s.off }}" onChange="{{ s.setNext }}" style="width: 24px; height: 24px; margin: 0; accent-color: #2f7fe0"></label></td>
+<td style="text-align: center; padding: 0; border-bottom: 1px solid #33383f; background: {{ s.bg }}"><label style="display: flex; min-height: 48px; align-items: center; justify-content: center"><input type="checkbox" aria-label="{{ s.finalLabel }}" checked="{{ s.final }}" disabled="{{ s.off }}" onChange="{{ s.setFinal }}" style="width: 24px; height: 24px; margin: 0; accent-color: #2f7fe0"></label></td>
+<td style="text-align: center; padding: 0; border-bottom: 1px solid #33383f; background: {{ s.bg }}"><div style="display: flex; justify-content: center"><button type="button" onClick="{{ s.up }}" aria-label="{{ s.upLabel }}" style="width: 44px; height: 44px; border: 0; background: transparent; color: #f1f3f5; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 14 V3 M3 8 L8 3 L13 8"></path></svg></button><button type="button" onClick="{{ s.down }}" aria-label="{{ s.downLabel }}" style="width: 44px; height: 44px; border: 0; background: transparent; color: #f1f3f5; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2 V13 M3 8 L8 13 L13 8"></path></svg></button></div></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+
+<section aria-label="Options for the selected sport" style="padding: 20px; background: #24282e; border-radius: 6px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">{{ pickedName }} options</h2>
+<sc-if value="{{ isLax }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px"><span>Leagues</span>
+<span style="display: flex; flex-wrap: wrap; gap: 4px 20px"><label style="display: flex; align-items: center; gap: 8px; min-height: 44px"><input type="checkbox" checked style="width: 22px; height: 22px; margin: 0; accent-color: #2f7fe0">NLL (indoor)</label><label style="display: flex; align-items: center; gap: 8px; min-height: 44px"><input type="checkbox" checked style="width: 22px; height: 22px; margin: 0; accent-color: #2f7fe0">PLL (outdoor)</label><label style="display: flex; align-items: center; gap: 8px; min-height: 44px"><input type="checkbox" style="width: 22px; height: 22px; margin: 0; accent-color: #2f7fe0">College</label></span></div>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px"><span>Upcoming games from</span>
+<span role="group" aria-label="Upcoming games from" style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ whenOpts }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: {{ o.bg }}; color: {{ o.fg }}; font: 600 15px Barlow, sans-serif; cursor: pointer">{{ o.label }}</button></sc-for></span></div>
+</section>
+<div style="display: flex; gap: 12px"><button type="button" style="min-height: 48px; padding: 0 28px; border: 0; border-radius: 6px; background: #f1f3f5; color: #14171b; font: 600 16px Barlow, sans-serif; cursor: pointer">Apply</button><button type="button" style="min-height: 48px; padding: 0 20px; border: 0; border-radius: 6px; background: #343a42; color: #f1f3f5; font: 600 16px Barlow, sans-serif; cursor: pointer">Discard changes</button></div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  state = { tickerOn: true, rate: '30 sec', picked: 'Lacrosse', sports: [
+    { name: 'NFL', on: true, live: true, next: true, final: true, when: 'This week',
+      games: [{ k: 'live', a: 'BUF', as: 24, h: 'MIA', hs: 17, t: 'Q3 8:12' }, { k: 'final', a: 'DAL', as: 27, h: 'PHI', hs: 31, t: 'Final' }, { k: 'next', a: 'SF', h: 'SEA', t: '4:25 PM' }] },
+    { name: 'NHL', on: true, live: true, next: true, final: false, when: 'Today',
+      games: [{ k: 'live', a: 'BOS', as: 2, h: 'NYR', hs: 3, t: '2nd 11:40' }, { k: 'final', a: 'DET', as: 1, h: 'CHI', hs: 4, t: 'Final' }, { k: 'next', a: 'COL', h: 'VGK', t: '10:00 PM' }] },
+    { name: 'Lacrosse', on: true, live: true, next: true, final: false, when: 'This week',
+      games: [{ k: 'live', a: 'TOR', as: 9, h: 'BUF', hs: 11, t: 'Q4 5:03' }, { k: 'final', a: 'HFX', as: 12, h: 'ROC', hs: 10, t: 'Final' }, { k: 'next', a: 'GA', h: 'PHI', t: 'Sat 7:00 PM' }] },
+    { name: 'MLS', on: false, live: true, next: true, final: false, when: 'This week',
+      games: [{ k: 'live', a: 'ATL', as: 1, h: 'CLB', hs: 1, t: "63'" }, { k: 'final', a: 'LAG', as: 0, h: 'POR', hs: 2, t: 'Final' }, { k: 'next', a: 'SEA', h: 'LAFC', t: 'Sun 3:00 PM' }] }
+  ] };
+  put(name, patch) { this.setState((s) => ({ sports: s.sports.map((x) => x.name === name ? { ...x, ...patch } : x) })); }
+  move(i, d) { this.setState((s) => { const j = i + d; if (j < 0 || j >= s.sports.length) return {}; const v = s.sports.slice(); [v[i], v[j]] = [v[j], v[i]]; return { sports: v }; }); }
+  opts(cur, labels, pick) { return labels.map((label) => { const on = cur === label; return { label, on, bg: on ? '#f1f3f5' : '#3a4048', fg: on ? '#14171b' : '#f1f3f5', pick: () => pick(label) }; }); }
+  renderVals() {
+    const s = this.state, p = s.sports.find((x) => x.name === s.picked);
+    const leagues = s.sports.filter((x) => x.on).map((x) => ({ name: x.name, games: x.games.filter((g) => x[g.k]) })).filter((x) => x.games.length);
+    return {
+      tickerOn: s.tickerOn, toggleTicker: () => this.setState({ tickerOn: !s.tickerOn }),
+      tickJust: s.tickerOn ? 'flex-end' : 'flex-start', tickTrack: s.tickerOn ? '#2f7fe0' : '#5b646f',
+      leagues, previewNote: !s.tickerOn ? 'The ticker is off.' : leagues.length ? 'Preview with sample scores. Changes go live when you press Apply.' : 'Nothing is ticked, so the ticker stays hidden.',
+      rates: this.opts(s.rate, ['15 sec', '30 sec', '1 min'], (rate) => this.setState({ rate })),
+      sports: s.sports.map((x, i) => ({ ...x, off: !x.on, picked: x.name === s.picked, bg: x.name === s.picked ? '#24282e' : 'transparent',
+        summary: 'Upcoming: ' + x.when.toLowerCase(),
+        just: x.on ? 'flex-end' : 'flex-start', track: x.on ? '#2f7fe0' : '#5b646f',
+        switchLabel: 'Show ' + x.name, liveLabel: x.name + ' live games', nextLabel: x.name + ' upcoming games', finalLabel: x.name + ' final scores',
+        upLabel: 'Move ' + x.name + ' up', downLabel: 'Move ' + x.name + ' down',
+        toggle: () => this.put(x.name, { on: !x.on }), select: () => this.setState({ picked: x.name }),
+        setLive: () => this.put(x.name, { live: !x.live }), setNext: () => this.put(x.name, { next: !x.next }), setFinal: () => this.put(x.name, { final: !x.final }),
+        up: () => this.move(i, -1), down: () => this.move(i, 1) })),
+      pickedName: p.name, isLax: p.name === 'Lacrosse',
+      whenOpts: this.opts(p.when, ['Today', 'Next 3 days', 'This week'], (when) => this.put(p.name, { when }))
+    };
+  }
+}
+</script>
+</body>
+</html>

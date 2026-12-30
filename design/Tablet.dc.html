@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPad viewer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+@keyframes crawl{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.crawl{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 1194px; height: 834px; background: #000000; color: #f1f3f5; font-family: Barlow, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 81px; flex: none; box-sizing: border-box; padding: 0 32px; display: flex; align-items: center"><h1 style="margin: 0; font-size: 22px; font-weight: 600">Home Channel</h1><a href="TabletGuide.dc.html" style="margin-left: auto; min-height: 48px; padding: 0 12px; display: flex; align-items: center; color: #9cc7ff; font-weight: 600; font-size: 20px; text-decoration: none">Guide</a><button type="button" style=" min-height: 48px; padding: 0 12px; border: 0; background: transparent; color: #9cc7ff; font: 600 20px Barlow, sans-serif">Settings</button></div>
+<div style="width: 1194px; height: 672px; flex: none"><dc-import name="Picture" status="live" hint-size="1194px,672px"></dc-import></div>
+<div style="height: 81px; flex: none; box-sizing: border-box; padding: 0 20px 0 32px; display: flex; align-items: center; gap: 8px">
+<div style="flex: 1; min-width: 0; font-size: 18px"><strong style="font-weight: 600">Christmas morning</strong><span style="color: #aab2bb; padding-left: 16px">Next: Beach week highlights</span></div>
+<button type="button" aria-label="Mute" style="width: 52px; height: 52px; border: 0; background: transparent; color: #f1f3f5"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 11 V17 H9 L15 22 V6 L9 11 Z"></path><path d="M19 10 Q22 14 19 18 M22 7 Q27 14 22 21"></path></svg></button>
+<button type="button" aria-label="Picture in picture" style="width: 52px; height: 52px; border: 0; background: transparent; color: #f1f3f5"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="5" width="22" height="17" rx="2"></rect><rect x="14" y="13" width="8" height="6" fill="currentColor"></rect></svg></button>
+<button type="button" aria-label="Play on another screen" style="width: 52px; height: 52px; border: 0; background: transparent; color: #f1f3f5"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 20 H4 V5 H24 V20 H20"></path><path d="M14 16 L20 24 H8 Z" fill="currentColor"></path></svg></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1194,"height":834}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
