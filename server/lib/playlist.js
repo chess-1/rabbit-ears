@@ -18,6 +18,7 @@ function still(file, seconds, w, h) {
   });
 }
 
+const BACK = 75;   // pictures made at once when a channel starts again: two and a half seconds
 class Playlist {
   constructor({ dir, cfg, save, w, h, fps, graphics }) {
     Object.assign(this, { dir, cfg, save, w, h, fps, graphics, wait: null, card: null, items: [], cur: null, dec: null, pre: null, played: 0, sizes: new Map(), last: null });
@@ -86,7 +87,7 @@ class Playlist {
     }
   }
   // Someone is watching again. Starts a moment back, so there is something to send right away. Says how many pictures back.
-  unrest() { this.asleep = false; if (!this.cur || this.wait) return 45; const back = Math.min(45, this.played); this.played -= back; this.dec = this.openItem(this.item, this.played / this.fps).dec; this.began = true; return back; }
+  unrest() { this.asleep = false; if (!this.cur || this.wait) return BACK; const back = Math.min(BACK, this.played); this.played -= back; this.dec = this.openItem(this.item, this.played / this.fps).dec; this.began = true; return back; }
   waiting() {
     const w = this.wait, nx = this.nextUp(), now = Date.now(); if (!nx) { this.reset(); return true; }
     if (nx.name !== w.name) { w.name = nx.name; if (this.pre) this.pre.dec.stop(); this.pre = null; }
@@ -144,4 +145,4 @@ class Playlist {
   unhide(name) { this.cfg.hidden = this.cfg.hidden.filter((n) => n !== name); this.items = this.items.filter((i) => i.name !== name); this.save(); }
 }
 Playlist.prototype.close = function () { clearInterval(this.timer); this.reset(); };
-module.exports = { Playlist, TYPES, slot, still };
+module.exports = { BACK, Playlist, TYPES, slot, still };

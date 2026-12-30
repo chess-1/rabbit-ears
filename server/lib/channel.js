@@ -1,7 +1,7 @@
 'use strict';
 // One channel: its own videos or pictures, camera, text and stream.
 const fs = require('fs'), path = require('path');
-const { spawn } = require('child_process'), { FFMPEG } = require('./decoder'), { Playlist } = require('./playlist'), { Slides } = require('./slides'), { Camera } = require('./camera'), { Graphics, thumb } = require('./graphics'), { Mixer } = require('./mixer'), { Clips } = require('./clips');
+const { spawn } = require('child_process'), { FFMPEG } = require('./decoder'), { Playlist, BACK } = require('./playlist'), { Slides } = require('./slides'), { Camera } = require('./camera'), { Graphics, thumb } = require('./graphics'), { Mixer } = require('./mixer'), { Clips } = require('./clips');
 
 // One small picture out of a video, for the guide while its channel rests. Two at a time.
 let busy = 0; const line = [];
@@ -10,7 +10,7 @@ async function grab(file, at) {
   try { return await new Promise((ok) => { const o = [], p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', Math.max(0, at).toFixed(2), '-i', file, '-map', '0:v:0', '-vf', 'scale=320:180:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad=320:180:-1:-1:black,setsar=1,format=yuv420p', '-frames:v', '1', '-f', 'rawvideo', 'pipe:1'], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }); p.stdout.on('data', (b) => o.push(b)); p.on('error', () => ok(null)); p.on('close', () => { const b = Buffer.concat(o); ok(b.length === 86400 ? b : null); }); }); }
   finally { busy--; const n = line.shift(); if (n) n(); }
 }
-const LINGER = 20000, AWAKE = process.env.AWAKE === '1';                 // how long a channel keeps going after the last viewer
+const LINGER = +process.env.LINGER || 20000, AWAKE = process.env.AWAKE === '1';                 // how long a channel keeps going after the last viewer
 
 class Channel {
   constructor({ cfg, server, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder, sources, onWake }) {
@@ -23,7 +23,7 @@ class Channel {
     this.drawMessages(); this.drawScores(); this.ready = this.drawOff(); if (this.playlist) this.playlist.asleep = true; this.useCamera(cfg.camera); this.timer = setInterval(() => this.mind(), 500); if (AWAKE) this.touch();
   }
   // Making pictures is the heavy work, so it is done only while someone watches, here or in the control room, or while a camera is on.
-  touch() { this.touched = Date.now(); if (!this.asleep || this.closed) return; this.mind(); this.asleep = false; let back = 45; if (this.playlist) { back = this.playlist.unrest(); if (this.mixer.status !== 'live' || this.main !== this.playlist) back = 45; } this.useCamera(this.cfg.camera); this.mixer.wake(back); if (this.onWake) this.onWake(); }
+  touch() { this.touched = Date.now(); if (!this.asleep || this.closed) return; this.mind(); this.asleep = false; let back = BACK; if (this.playlist) { back = this.playlist.unrest(); if (this.mixer.status !== 'live' || this.main !== this.playlist) back = BACK; } this.useCamera(this.cfg.camera); this.mixer.wake(back); if (this.onWake) this.onWake(); }
   mind() {
     const t = performance.now(), n = Math.floor((t - this.since) * this.fps / 1000), live = this.mixer.status === 'live', list = this.main === this.playlist;
     if (this.asleep) { this.since += n * 1000 / this.fps; if (live) { this.mixer.onAirFrames += n; if (list) { this.playlist.coast(n); if (!this.playlist.canRest) this.touch(); } } return; }

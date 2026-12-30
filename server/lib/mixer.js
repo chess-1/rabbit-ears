@@ -19,8 +19,8 @@ class Mixer {
       ? ['-c:v', 'h264_videotoolbox', '-realtime', '1', '-allow_sw', '1', '-profile:v', 'high', '-b:v', big ? '8M' : '5M']
       : ['-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-b:v', big ? '8M' : '4M', '-maxrate', big ? '9M' : '5M', '-bufsize', '8M'];
     const args = ['-hide_banner', '-loglevel', 'error', '-nostdin',
-      '-thread_queue_size', '64', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${W}x${H}`, '-r', String(fps), '-i', 'pipe:0',
-      '-thread_queue_size', '64', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', 'pipe:3',
+      '-probesize', '32', '-analyzeduration', '0', '-thread_queue_size', '64', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${W}x${H}`, '-r', String(fps), '-i', 'pipe:0',
+      '-probesize', '32', '-analyzeduration', '0', '-thread_queue_size', '64', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', 'pipe:3',
       ...v, '-g', String(fps), '-keyint_min', String(fps), '-sc_threshold', '0', '-bf', '0', '-pix_fmt', 'yuv420p',
       '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '160k',
       '-f', 'hls', '-hls_time', '1', '-hls_list_size', '12', '-hls_delete_threshold', '6', '-hls_start_number_source', 'epoch',
@@ -38,8 +38,8 @@ class Mixer {
   loop() {
     if (this.closed) return;
     const due = Math.floor((performance.now() - this.t0) * this.fps / 1000);
-    if (due - this.n > this.fps * 2) this.n = due - 1;                 // the Mac slept: skip ahead, don't race
-    if (this.burst) { if (due - this.n < 2) this.burst = 0; else if (performance.now() > this.burst) { this.n = due - 1; this.burst = 0; } else if (this.main.hungry || this.waiting > 12) return void setTimeout(() => this.loop(), 4); }
+    if (due - this.n > this.fps * 4) this.n = due - 1;                 // the Mac slept: skip ahead, don't race
+    if (this.burst) { if (due - this.n < 2) this.burst = 0; else if (performance.now() > this.burst) { this.n = due - 1; this.burst = 0; } else if (this.main.hungry || this.waiting > 20) return void setTimeout(() => this.loop(), 4); }
     for (let k = 0; k < 3 && this.n < due; k++) { this.n++; this.tick(); }
     setTimeout(() => this.loop(), Math.max(1, this.t0 + (this.n + 1) * 1000 / this.fps - performance.now()));
   }
