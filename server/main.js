@@ -92,9 +92,9 @@ function readAddress(v) {
 
 // A channel that was resting needs a moment before there is something to play
 async function stream(c, res) {
-  c.touch(); const f = path.join(c.dir, 'live.m3u8'), end = Date.now() + 9000; let gone = false; res.on('close', () => { gone = true; });
-  while (Date.now() < end && !gone && !c.closed) { let n = 0; try { n = fs.readFileSync(f, 'utf8').split('#EXTINF').length - 1; } catch {} if (n > 1) break; await new Promise((r) => setTimeout(r, 60)); }
-  if (!gone) file(res, f, 'application/vnd.apple.mpegurl', 'no-store');
+  const cold = c.asleep, t = Date.now(); c.touch(); const f = path.join(c.dir, 'live.m3u8'), end = t + 9000; let gone = false, n = 0; res.on('close', () => { gone = true; });
+  while (Date.now() < end && !gone && !c.closed) { try { n = fs.readFileSync(f, 'utf8').split('#EXTINF').length - 1; } catch { n = 0; } if (n > 1) break; await new Promise((r) => setTimeout(r, 40)); }
+  if (cold) console.log(`${new Date().toLocaleString('en-US')}  a resting channel was ready in ${((Date.now() - t) / 1000).toFixed(1)} s`); if (!gone) file(res, f, 'application/vnd.apple.mpegurl', 'no-store');
 }
 // ---- what viewers can reach: the page, the guide and the streams, nothing else
 function viewer(req, res) {
@@ -109,6 +109,7 @@ function viewer(req, res) {
     if (m[2] === 'live.m3u8') { c.viewers.set(req.socket.remoteAddress + (req.headers['user-agent'] || ''), Date.now()); return stream(c, res); }
     return file(res, path.join(c.dir, m[2]), 'video/mp2t', 'private, max-age=60');
   }
+  if ((m = /^\/api\/ready\/([a-z0-9]+)$/.exec(p))) { const c = byId(m[1]); if (c && c.mixer.status === 'live' && mayWatch(S, c.cfg, req)) c.touch(); return send(res, 200, { ok: true }); }
   if (!S.web) return send(res, 403, 'Watching in a browser is turned off.', 'text/plain; charset=utf-8');
   if (p === '/') return file(res, pub('watch.html'), 'text/html; charset=utf-8');
   if (p === '/hls.js') return file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400');
