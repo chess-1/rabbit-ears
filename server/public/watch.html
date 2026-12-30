@@ -35,13 +35,15 @@ dialog{width:min(420px,calc(100vw - 32px));padding:28px;border:1px solid #4a515a
 #small{display:none}#small button{display:block;width:100%;padding:14px 0 16px;border:0;border-bottom:1px solid #33383f;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}#small .top{display:flex;gap:14px}#small img{width:138px;aspect-ratio:16/9;border-radius:4px;background:#000;object-fit:cover;flex:none}#small b{font-size:19px;line-height:1.25}.bar{height:4px;border-radius:2px;background:#3a4048;margin-top:8px}.bar i{display:block;height:4px;border-radius:2px;background:#ff4b3e}
 @media (max-width:760px){main{padding:16px 16px 28px}.btn{flex:1;padding:0 12px}#watch{padding-left:16px;padding-right:16px}#watch .grow{flex-basis:100%}[data-view=guide] #stage{grid-template-columns:1fr;gap:14px}#grid,#later,#sooner{display:none}#small{display:block}#aNow{font-size:26px}}
 #aAbout{margin:12px 0 0;max-width:62ch;max-height:7.5em;overflow:auto;white-space:pre-line}.cell.pre{background:#0d5c63}
+/* more channels than fit: the shows scroll, the picture and the hours stay */
+@media (min-width:761px) and (min-height:620px){[data-view=guide]{overflow:hidden}[data-view=guide] main{height:100vh;height:100dvh}#guide{min-height:0}#grid{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-color:#5b646f transparent}.hours{position:sticky!important;top:0;z-index:1;background:#0f1113;box-shadow:calc(-1*var(--who) - 6px) 0 #0f1113}}
 /* the show you picked */
 .cell.sel,.ch>button:focus-visible{outline:3px solid #9cc7ff;outline-offset:-3px}.cell.sel{background:#f1f3f5;color:#14171b}.cell.sel small{color:inherit}#aTimes{font-size:1.15em;margin-top:6px}
 #small .shows{display:flex;flex-direction:column}#small .shows button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0;border:0;color:#c6ccd3}#small .shows button.sel{color:#fff;font-weight:600}#small .shows span:first-child{flex:none;width:76px}#small .chan{border-bottom:1px solid #33383f;padding-bottom:10px}#small .chan .top{border:0;padding:14px 0 8px}
 @media (max-width:760px){[data-view=guide].picked #about{position:fixed;left:0;right:0;bottom:0;z-index:2;padding:20px 16px max(20px,env(safe-area-inset-bottom));background:#24282e;border-top:1px solid #4a515a;border-radius:14px 14px 0 0}.picked main{padding-bottom:280px}}
-#toGuide{order:0}#watch .grow{order:1;padding-left:12px}#surf{order:2}#sound{order:3}#full{order:4}#relock{order:5}
+#watch .grow{order:0}#toGuide{order:1}#surf{order:2}#sound{order:3}#full{order:4}#relock{order:5}
 #surf .btn{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}#surf svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4}
-@media (max-width:760px){#watch .grow{order:-2;padding-left:0}#surf{order:-1;flex:1 1 100%}}
+@media (max-width:760px){#watch .grow{order:-2}#surf{order:-1;flex:1 1 100%}}
 </style>
 </head>
 <body data-view="guide">
@@ -107,7 +109,7 @@ v.onclick = () => { if (document.body.dataset.view === 'guide') return open(cur)
 
 const then = (c) => c.items.slice(1).find((x) => x.kind !== 'next');
 const words = (c) => { const a = c.items[0], b = then(c); return c.status !== 'live' ? 'Nothing is on right now. It comes back by itself.' : (a.kind === 'next' ? `${a.title} at ${clock(a.end)}` : a.kind === 'video' ? a.title + (b ? `. Next: ${b.title} at ${clock(b.start)}` : '') : a.now || a.title) + ''; };
-function keep(box, kids) { const f = document.activeElement, k = box.contains(f) && f.dataset.k; if (k) drawing = true; box.replaceChildren(...kids); if (k) { const all = [...box.querySelectorAll('button')], b = all.find((x) => x.dataset.k === k) || all.find((x) => x.dataset.k.split('|')[0] === k.split('|')[0]); if (b) b.focus({ preventScroll: true }); } drawing = false; }
+function keep(box, kids) { const f = document.activeElement, k = box.contains(f) && f.dataset.k; if (k) drawing = true; const y = box.scrollTop; box.replaceChildren(...kids); box.scrollTop = y; if (k) { const all = [...box.querySelectorAll('button')], b = all.find((x) => x.dataset.k === k) || all.find((x) => x.dataset.k.split('|')[0] === k.split('|')[0]); if (b) b.focus({ preventScroll: true }); } drawing = false; }
 
 // ---- picking a show: the first press shows its name, length, start and end, the next one goes to that channel. Arrow keys or a remote show it as they pass.
 let sel = null, drawing = false, was = '';

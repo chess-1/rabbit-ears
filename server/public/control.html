@@ -72,7 +72,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:6px 4px;border-bottom:1p
 td input{display:block;margin:0 auto!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* the preview tab: only what viewers see and its settings */
-#pre{flex:2 1 480px;display:none;gap:24px}.is-preview #pre{display:flex}.is-preview :is(#mid,#right,#openSet,#fade,#secs,#prog,#help,.two,.keys){display:none!important}#pre>div{max-width:640px}
+#pre{flex:2 1 480px;display:none;gap:24px}.is-preview #pre{display:flex}.is-preview :is(#mid,#openSet,#fade,#secs,#prog,#help,.two,.keys){display:none!important}#pre>div{max-width:640px}
 .tabs .move{touch-action:none;user-select:none;-webkit-user-select:none}.tabs .drag{position:relative;z-index:2;background:#343a42!important;box-shadow:0 8px 20px #000a,inset 0 0 0 2px #9cc7ff;border-radius:6px;cursor:grabbing}.tabs .grip{width:8px;height:14px;fill:#8b949e;stroke:none;margin-right:-2px}
 .edit{flex-direction:column;gap:10px;margin:0;padding:4px 0 8px 38px;flex:1 1 100%}#list li.editing{flex-wrap:wrap;background:var(--panel)}.edit textarea.field{height:96px;font-family:inherit;padding:10px 12px;resize:vertical;color:var(--ink)}.edit label{display:flex;flex-direction:column;gap:4px}.edit .field{color:var(--ink)}.about{display:block;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60ch}#list li.on .about{color:#3f4650}
 </style>
@@ -108,7 +108,7 @@ td input{display:block;margin:0 auto!important}
 <div class="block"><h3>In the guide</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px"><label>Channel name<input class="field" id="preN" maxlength="60" placeholder="Preview" autocomplete="off" style="margin-top:4px"></label><label>What it says is on<input class="field" id="preT" maxlength="100" placeholder="Clips from every channel" autocomplete="off" style="margin-top:4px"></label></div></div>
 <div class="block"><h3>Clip length</h3><span class="seg" id="preLen"></span></div>
 <div class="block" style="gap:4px"><h3>Clips from</h3><div id="preFrom"></div></div>
-<div class="block" style="gap:4px"><div class="row"><b style="font-weight:600;font-size:16px">Show when it plays next</b><input type="checkbox" role="switch" class="sw" id="preNext" aria-label="Show when it plays next"></div><div class="row"><b style="font-weight:600;font-size:16px">Coming up list after each round</b><input type="checkbox" role="switch" class="sw" id="preUp" aria-label="Coming up list after each round"></div></div>
+<div class="block" style="gap:4px"><div class="row"><b style="font-weight:600;font-size:16px">Show when it plays next</b><input type="checkbox" role="switch" class="sw" id="preNext" aria-label="Show when it plays next"></div><div class="row"><b style="font-weight:600;font-size:16px">Coming up list after each round</b><input type="checkbox" role="switch" class="sw" id="preUp" aria-label="Coming up list after each round"></div><div class="row" id="preListR"><span>Leave the list up for</span><span class="seg" id="preList"></span></div><div class="dim" id="preListN">With more channels than fit, it rolls by itself.</div></div>
 </section>
 <section id="right" aria-label="On-screen text">
 <div class="block"><div class="row"><h2>Live message</h2><input type="checkbox" role="switch" class="sw" id="msgOn" aria-label="Show live message"></div><div class="dim" id="msgS"></div><input class="field" id="msg" maxlength="300" autocomplete="off" aria-label="Quick message" placeholder="Type a message"><button class="btn main" id="msgGo" style="min-height:48px">Put on screen</button><button class="link" id="openMsg">Configure messages</button></div>
@@ -185,6 +185,7 @@ function show(s) {
     seg($('preLen'), [[30, '30 sec'], [60, '1 min'], [120, '2 min'], [180, '3 min']], C.seconds, (v) => act('preview', { key: 'seconds', value: v }));
     if (changed('preFrom', C.from)) rebuild($('preFrom'), C.from.map((x) => { const i = el('input', { type: 'checkbox', checked: x.on, onchange: (e) => act('preview', { key: 'from', id: x.id, value: e.target.checked }) }); i.setAttribute('aria-label', 'Clips from ' + x.name); return el('label', { className: 'tick' }, i, el('span', { className: 'grow', textContent: x.name }), el('span', { className: 'dim', textContent: [x.locked ? 'Locked' : '', x.status === 'live' ? '' : x.status === 'paused' ? 'Paused' : 'Off air'].filter(Boolean).join(', ') })); }));
   }
+  if (C) { $('preListR').hidden = $('preListN').hidden = !C.lineup; seg($('preList'), [[10, '10 sec'], [20, '20 sec'], [30, '30 sec'], [60, '1 min']], C.list, (v) => act('preview', { key: 'list', value: v })); }
   const real = s.tabs.filter((t) => !t.preview), place = real.findIndex((t) => t.id === s.ch); $('placeB').hidden = real.length < 2; set($('placeS'), `${place + 1} of ${real.length}`); $('placeUp').disabled = place < 1; $('placeDn').disabled = place > real.length - 2;
   // running order, with start times while the videos are on air
   const N = s.upNext, starts = {}; for (const v of s.videos) if (v.at) starts[v.name] = at((v.at - Date.now()) / 1000);
@@ -203,7 +204,7 @@ function show(s) {
   $('msgOn').checked = s.messageOn; const say_ = s.messages.filter((m) => m.on); set($('msgS'), !say_.length ? 'No message picked.' : (s.messageOn ? 'Showing: ' : 'Off: ') + (say_.length === 1 ? say_[0].text : say_.length + ' messages, one after another')); seg($('speed'), ['Slow', 'Normal', 'Fast'].map((x) => [x, x]), s.speed, (v) => act('speed', { value: v }));
   if (changed('msgs', s.messages)) rebuild($('msgs'), s.messages.map((m) => { const i = el('input', { type: 'checkbox', checked: m.on, onchange: (e) => act('messageUse', { id: m.id, value: e.target.checked }) }); return el('li', { style: 'padding-left:0;padding-right:0' }, el('label', { className: 'tick grow' }, i, el('span', { textContent: m.text })), icon('Remove message: ' + m.text, 'M3 3l10 10M13 3L3 13', () => act('messageRemove', { id: m.id }))); }));
   // tabs
-  if (!dragging && changed('tabs', [s.tabs, s.ch])) rebuild($('tabList'), s.tabs.map((t) => { const b = el('button', { className: t.status, onclick: () => { if (!justMoved) go(t.id); } }, ...(t.preview || real.length < 2 ? [] : [grip()]), el('i'), t.name, ...(t.locked ? [svg('M4.5 7V5a3.500 3.500 0 0 1 7 0v2M3 7h10v7H3z')] : []), el('span', { className: 'dim', style: 'font-weight:400', textContent: t.status === 'live' ? 'On air' : t.status === 'paused' ? 'Paused' : 'Off' })); if (!t.preview && real.length > 1) movable(b, t); b.setAttribute('aria-pressed', t.id === s.ch); b.setAttribute('aria-label', t.name + ', ' + b.lastChild.textContent + (t.locked ? ', locked' : '')); return b; }));
+  if (!dragging && changed('tabs', [s.tabs, s.ch])) rebuild($('tabList'), s.tabs.map((t) => { const b = el('button', { className: t.status, onclick: () => { if (!justMoved) go(t.id); } }, ...(t.preview || real.length < 2 ? [] : [grip()]), el('i'), t.name, ...(t.locked ? [svg('M4.5 7V5a3.500 3.500 0 0 1 7 0v2M3 7h10v7H3z')] : []), el('span', { className: 'dim', style: 'font-weight:400', textContent: t.status === 'live' ? '' : t.status === 'paused' ? 'Paused' : 'Off' })); if (!t.preview && real.length > 1) movable(b, t); b.setAttribute('aria-pressed', t.id === s.ch); b.setAttribute('aria-label', t.name + ', ' + (b.lastChild.textContent || 'On air') + (t.locked ? ', locked' : '')); return b; }));
   $('addCh').hidden = s.full;
   // pictures
   const P = s.pictures; $('pics').hidden = camTab || s.plays !== 'pictures'; $('videos').style.display = camTab || s.plays !== 'videos' ? 'none' : 'contents'; set($('tabV'), s.plays === 'videos' ? 'Videos' : 'Pictures');
@@ -236,12 +237,13 @@ let justMoved = false; const grip = () => { const g = svg('M2 2h2v2H2zM6 2h2v2H6
 function movable(b, t) {
   b.classList.add('move'); b.title = 'Drag to change the order of the guide';
   b.onpointerdown = (e) => {
-    if (e.button) return; let x0 = e.clientX, moved = false; const all = () => [...$('tabList').querySelectorAll('.move')];
+    if (e.button) return; let moved = false; const r0 = b.getBoundingClientRect(), gx = e.clientX - r0.left, gy = e.clientY - r0.top; const all = () => [...$('tabList').querySelectorAll('.move')];
     const onMove = (m) => {
-      if (!moved) { if (Math.abs(m.clientX - x0) < 6) return; moved = dragging = true; b.classList.add('drag'); try { b.setPointerCapture(e.pointerId); } catch {} }
-      const l = all(), i = l.indexOf(b), mid = (q) => { const r = q.getBoundingClientRect(); return r.left + r.width / 2; }, left = b.offsetLeft;
-      if (i > 0 && m.clientX < mid(l[i - 1])) l[i - 1].before(b); else if (i < l.length - 1 && m.clientX > mid(l[i + 1])) l[i + 1].after(b);
-      x0 += b.offsetLeft - left; b.style.transform = `translateX(${m.clientX - x0}px)`;
+      if (!moved) { if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 6) return; moved = dragging = true; b.classList.add('drag'); try { b.setPointerCapture(e.pointerId); } catch {} }
+      const l = all(), i = l.indexOf(b), over = l.findIndex((q) => { if (q === b) return false; const r = q.getBoundingClientRect(); return m.clientY >= r.top && m.clientY <= r.bottom && m.clientX >= r.left && m.clientX <= r.right; });
+      // past the middle of another tab, in any row: take its place
+      if (over >= 0) { const r = l[over].getBoundingClientRect(), half = m.clientX > r.left + r.width / 2; if (over < i && !half) l[over].before(b); else if (over > i && half) l[over].after(b); }
+      b.style.transform = ''; const r = b.getBoundingClientRect(); b.style.transform = `translate(${m.clientX - gx - r.left}px,${Math.max(-10, m.clientY - gy - r.top)}px)`;
     };
     const end = async (u) => {
       removeEventListener('pointermove', onMove); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); if (!moved) return;
