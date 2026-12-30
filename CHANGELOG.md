@@ -1,5 +1,8 @@
 # Changes
 
+## 0.8.4
+- Viewers can no longer pause a channel or move along its timeline
+
 ## 0.8.3
 - Pausing shows viewers the "nothing is playing" picture, and carries on where it was
 - Pick a show in the guide for its name, length, start and end. Pick it again to watch that channel. Arrow keys work too
