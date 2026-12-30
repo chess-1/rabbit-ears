@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon.png"><meta name="apple-mobile-web-app-title" content="Rabbit Ears">
+<title>Rabbit Ears</title>
+<style>
+@font-face{font-family:Barlow;font-weight:400;src:url(/font/400)}
+@font-face{font-family:Barlow;font-weight:600;src:url(/font/600)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#0f1113;color:#f1f3f5;font:400 17px/1.4 Barlow,"Helvetica Neue",Arial,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-size:26px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}b{font-weight:600}.dim{color:#c6ccd3}
+#logo{height:40px;align-self:flex-start}[data-view=watch] #logo{display:none}
+video{display:block;width:100%;aspect-ratio:16/9;background:#000}
+.btn{min-height:52px;padding:0 24px;border:0;border-radius:6px;background:#343a42;color:#f1f3f5;font:600 17px Barlow,sans-serif;cursor:pointer}.btn.main{background:#f1f3f5;color:#14171b}.btn:hover{filter:brightness(1.12)}.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #9cc7ff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.grow{flex:1 1 260px;min-width:0}
+/* picture page */
+[data-view=watch] main{max-width:min(1100px,calc((100vh - 170px)*16/9 + 48px));min-width:min(100%,560px)}
+/* guide */
+[data-view=guide] #stage{display:grid;grid-template-columns:minmax(260px,440px) 1fr;gap:28px;align-items:center}[data-view=guide] #stage[hidden]{display:none}[data-view=guide] video{border-radius:6px}
+.line{display:flex;align-items:center;gap:7px;min-width:0}.line svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}.line span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#grid{display:grid;gap:6px;font-variant-numeric:tabular-nums}.hours{position:relative;height:24px;margin-left:216px;color:#c6ccd3;font-size:15px}.hours span{position:absolute}
+.ch{display:grid;grid-template-columns:210px 1fr;gap:6px;height:80px}.ch>button,.cell{border:0;border-radius:6px;background:#24282e;color:inherit;font:inherit;text-align:left;cursor:pointer}.ch>button{display:flex;align-items:center;gap:12px;padding:0 10px;font-weight:600;min-width:0;overflow-wrap:anywhere}.ch img{width:88px;aspect-ratio:16/9;border-radius:4px;background:#000;object-fit:cover;flex:none}
+.lane{position:relative;overflow:hidden;border-radius:6px}.cell{position:absolute;top:0;bottom:0;padding:0 12px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;border-right:0}.cell.now{background:#3d4650}.cell small{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cell b.line{white-space:nowrap}.cell i{position:absolute;left:0;bottom:0;height:4px;background:#ff4b3e}.cell.off{color:#aab2bb;background:#1a1d21}.thin{padding:0}.thin>*:not(i){visibility:hidden}
+.who{display:flex;align-items:center;gap:7px;min-width:0}.who svg,.shut svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.800}.who svg{color:#8fd3a6}.shut{display:grid;place-items:center;flex:none;width:88px;aspect-ratio:16/9;border-radius:4px;background:#0f1113;color:#ffc857}.shut svg{width:24px;height:24px}#small .shut{width:138px}
+.cell.gap{background:#4a3a12;color:#ffe3a1}.cell.gap.now{background:#6b5214}
+.cell.hid{background:repeating-linear-gradient(135deg,#24282e 0 14px,#1e2227 14px 28px);color:#c6ccd3}.cell.hid svg,#small .lk svg{color:#ffc857}
+dialog{width:min(420px,calc(100vw - 32px));padding:28px;border:1px solid #4a515a;border-radius:10px;background:#1d2024;color:inherit}dialog::backdrop{background:#000b}#pinF{display:flex;flex-direction:column;gap:16px}#pinF .btn{flex:1}#pin{width:100%;height:76px;border:2px solid #6b7580;border-radius:8px;background:#0f1113;color:#fff;font:600 40px Barlow,sans-serif;text-align:center;letter-spacing:.6em;padding-left:.6em;-webkit-text-security:disc}#pinS{min-height:24px;color:#ffc857;font-weight:600}
+#small{display:none}#small button{display:block;width:100%;padding:14px 0 16px;border:0;border-bottom:1px solid #33383f;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}#small .top{display:flex;gap:14px}#small img{width:138px;aspect-ratio:16/9;border-radius:4px;background:#000;object-fit:cover;flex:none}#small b{font-size:19px;line-height:1.25}.bar{height:4px;border-radius:2px;background:#3a4048;margin-top:8px}.bar i{display:block;height:4px;border-radius:2px;background:#ff4b3e}.up{display:flex;gap:12px;color:#c6ccd3}.up span:first-child{flex:none;width:76px}
+@media (max-width:760px){main{padding:16px 16px 28px}[data-view=watch] video{width:calc(100% + 32px);margin:0 -16px}.btn{flex:1;padding:0 12px}[data-view=guide] #stage{grid-template-columns:1fr;gap:14px}#grid,#later,#sooner{display:none}#small{display:block}}
+</style>
+</head>
+<body data-view="guide">
+<main>
+<img src="/logo.svg" id="logo" alt="Rabbit Ears">
+<div id="stage" hidden><video id="v" muted autoplay playsinline></video><div id="about" hidden><div class="dim">Playing now on <span id="aName"></span></div><h1 id="aNow" style="font-size:32px"></h1><div class="dim" id="aNext"></div><button class="btn main" id="back" style="margin-top:18px">Watch full picture</button></div></div>
+<div id="watch" hidden style="display:contents"><div class="row"><div class="grow" aria-live="polite"><h1 id="name"></h1><div class="dim" id="now"></div></div><button class="btn" id="toGuide">Guide</button><button class="btn main" id="sound">Turn sound on</button><button class="btn" id="full">Full screen</button><button class="btn" id="relock" hidden>Lock on this device</button></div></div>
+<div id="guide" hidden><div class="row" style="justify-content:space-between;margin-bottom:14px"><h1>Guide</h1><div class="row"><button class="btn" id="sooner">Earlier</button><button class="btn" id="later">Later</button></div></div><div id="grid"></div><div id="small"></div><p class="dim" style="margin:18px 0 0">Pick any channel to start watching it. Everything is live, so you join whatever is on.</p></div>
+<dialog id="dPin" aria-labelledby="pinT"><form id="pinF"><h1 id="pinT"></h1><label for="pin" class="dim">Enter the 4-digit PIN. This device will remember it.</label><input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"><div id="pinS" role="status"></div><div class="row"><button type="button" class="btn" id="pinX">Cancel</button><button class="btn main">Unlock</button></div></form></dialog>
+<div id="lost" class="dim" role="status" hidden>Can't reach the server. Trying again.</div>
+</main>
+<script src="/hls.js"></script>
+<script>
+const $ = (i) => document.getElementById(i), v = $('v'), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
+const ICON = { camera: 'M1.500 6.500A1.500 1.500 0 0 1 3 5h8.500A1.500 1.500 0 0 1 13 6.500v7a1.500 1.500 0 0 1-1.500 1.500H3a1.500 1.500 0 0 1-1.500-1.500zM13 9l5.500-3v8L13 11', locked: 'M5.500 9V6.500a4.500 4.500 0 0 1 9 0V9M4 9h12v8H4z', unlocked: 'M5.500 9V6.500a4.500 4.500 0 0 1 8.700-1.600M4 9h12v8H4z', pictures: 'M2 5a1.500 1.500 0 0 1 1.500-1.500h13A1.500 1.500 0 0 1 18 5v10a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 2 15zM5.400 8a1.600 1.600 0 1 0 3.200 0 1.600 1.600 0 1 0-3.200 0M3 15l5-4 3 2.500 3-3.500 3.500 4' };
+const icon = (k) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 20 20'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICON[k]); s.append(p); return s; };
+const line = (it, tag = 'b') => { const b = el(tag, { className: 'line' }); if (ICON[it.kind]) b.append(icon(it.kind)); if (it.kind === 'locked') b.classList.add('lk'); b.append(el('span', { textContent: it.title })); return b; };
+const clock = (t, short) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(short ? /\s?[AP]M$/i : /$^/, '');
+const KIND = { camera: 'Live camera', pictures: 'Pictures', off: '', locked: 'Enter the PIN to see what is on' }, thumb = (c) => `/ch/${c.id}/thumb.jpg?${Math.floor(Date.now() / 10000)}`;
+let G = null, cur = null, hls, last = 0, lastAt = 0, shift = 0;
+
+// ---- playing
+function tune(id) {
+  if (cur === id && (hls || v.src)) return; cur = id; try { localStorage.last = id; } catch {} last = 0; lastAt = Date.now();
+  if (hls) { hls.destroy(); hls = null; } const src = `/ch/${id}/live.m3u8`;
+  if (window.Hls && Hls.isSupported()) { hls = new Hls({ liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 8, backBufferLength: 10 }); hls.loadSource(src); hls.attachMedia(v); hls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {})); }
+  else { v.src = src + '?' + Date.now(); v.play().catch(() => {}); }
+}
+// if the picture stops moving for a while (server restarted, laptop slept), reconnect by itself
+setInterval(() => { if (!cur) return; if (v.currentTime !== last) { last = v.currentTime; lastAt = Date.now(); } else if (Date.now() - lastAt > 10000 && !document.hidden) { const c = cur; cur = null; tune(c); } }, 1000);
+
+// ---- pages: #/ is the guide, #/c/<channel> is the full picture
+function route() {
+  const m = /^\/c\/([a-z0-9]+)$/.exec(location.hash.slice(1)), view = m ? 'watch' : 'guide'; if (m) tune(m[1]);
+  document.body.dataset.view = view; for (const p of ['watch', 'guide']) $(p).hidden = p !== view; $('about').hidden = view !== 'guide'; draw();
+}
+// the guide opens with the channel this device watched last, or the first one that is on
+function start() { const all = G.channels; let last; try { last = localStorage.last; } catch {} const l = all.filter((x) => x.open), c = l.find((x) => x.id === last && x.status !== 'off') || l.find((x) => x.status !== 'off') || l[0]; if (c) tune(c.id); }
+addEventListener('hashchange', route); const open = (id) => { const c = G && G.channels.find((x) => x.id === id); if (c && !c.open) return ask(c); if (location.hash === '#/c/' + id) route(); else location.hash = '#/c/' + id; };
+$('toGuide').onclick = () => { shift = 0; location.hash = '#/'; }; $('back').onclick = () => open(cur); $('later').onclick = () => { shift = Math.min(3, shift + 1); draw(); }; $('sooner').onclick = () => { shift = Math.max(0, shift - 1); draw(); };
+$('sound').onclick = () => { v.muted = !v.muted; v.play().catch(() => {}); }; v.onvolumechange = () => { $('sound').textContent = v.muted ? 'Turn sound on' : 'Turn sound off'; };
+$('full').onclick = () => { if (v.requestFullscreen) v.requestFullscreen(); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); };
+
+const then = (c) => c.items.slice(1).find((x) => x.kind !== 'next');
+const words = (c) => { const a = c.items[0], b = then(c); return c.status === 'off' ? 'Nothing is on right now. It comes back by itself.' : (a.kind === 'next' ? `${a.title} at ${clock(a.end)}` : a.kind === 'video' ? a.title + (b ? `. Next: ${b.title} at ${clock(b.start)}` : '') : a.title) + (c.status === 'paused' ? '. Paused' : ''); };
+function keep(box, kids) { const f = document.activeElement, n = box.contains(f) ? [...box.querySelectorAll('button')].indexOf(f) : -1; box.replaceChildren(...kids); if (n >= 0) { const b = box.querySelectorAll('button')[n]; if (b) b.focus(); } }
+const img = (c) => c.open ? el('img', { src: thumb(c), alt: '' }) : el('span', { className: 'shut' }, icon('locked'));
+const label = (c, cls = '') => { const s = el('span', { className: 'who ' + cls }, el('span', { textContent: c.name })); if (c.locked && c.open) { const k = icon('unlocked'); s.append(k); s.title = 'Locked channel, unlocked on this device'; } return s; };
+
+// ---- locked channels: enter the PIN once, and this device remembers
+let asking = null;
+function ask(c) { asking = c.id; $('pinT').textContent = `${c.name} is locked`; $('pin').value = ''; $('pinS').textContent = ''; if (!$('dPin').open) $('dPin').showModal(); $('pin').focus(); }
+async function tryPin() {
+  const id = asking, pin = $('pin').value; if (!/^\d{4}$/.test(pin)) { $('pinS').textContent = 'The PIN is 4 digits.'; return; } $('pinS').textContent = 'Checking';
+  const r = await fetch('/api/unlock', { method: 'POST', body: JSON.stringify({ channel: id, pin }) }).catch(() => null), j = r && await r.json().catch(() => ({}));
+  if (!r || !r.ok) { $('pinS').textContent = r ? j.error || 'Try again.' : 'The server is not answering.'; $('pin').value = ''; $('pin').focus(); return; }
+  await load(); asking = null; $('dPin').close(); tune(id); draw();
+}
+$('pin').oninput = () => { $('pin').value = $('pin').value.replace(/\D/g, ''); if ($('pin').value.length === 4) tryPin(); else if ($('pin').value) $('pinS').textContent = ''; };
+$('pinF').onsubmit = (e) => { e.preventDefault(); tryPin(); }; $('pinX').onclick = () => $('dPin').close(); $('dPin').onclose = () => { asking = null; };
+$('relock').onclick = async () => { await fetch('/api/lock', { method: 'POST', body: JSON.stringify({ channel: cur }) }).catch(() => {}); quiet(); location.hash = '#/'; await load(); draw(); };
+function quiet() { if (hls) { hls.destroy(); hls = null; } v.removeAttribute('src'); v.load(); cur = null; }
+function draw() {
+  if (!G) return; const view = document.body.dataset.view; let me = G.channels.find((c) => c.id === cur); if (me && !me.open) { quiet(); if (view === 'watch') { location.hash = '#/'; ask(me); } me = null; }
+  $('stage').hidden = !me; if (!me) { cur = null; if (view === 'watch') { location.hash = '#/'; return; } start(); if (cur) return draw(); }
+  document.title = me && view === 'watch' ? me.name + ' - Rabbit Ears' : 'Rabbit Ears';
+  if (view === 'watch' && me) { $('name').textContent = me.name; $('now').textContent = words(me); $('relock').hidden = !me.locked; }
+  if (view === 'guide') guide(me);
+}
+function guide(me) {
+  if (me) { const a = me.items[0], b = then(me); $('aName').textContent = me.name; $('aNow').textContent = a.title; $('aNext').textContent = a.kind === 'next' ? `Starts at ${clock(a.end)}` : a.start ? `${clock(a.start, true)} to ${clock(a.end)}${b ? ', then ' + b.title : ''}` : KIND[a.kind]; }
+  const now = G.now + (Date.now() - G.got), half = 1800e3, A = Math.floor(now / half) * half + shift * 3600e3, Z = A + 4 * half, pct = (t) => (t - A) / (Z - A) * 100, wide = Math.max(300, $('grid').clientWidth - 216);
+  $('sooner').disabled = !shift; $('later').disabled = shift >= 3;
+  keep($('grid'), [el('div', { className: 'hours' }, ...[0, 1, 2, 3].map((i) => el('span', { textContent: clock(A + i * half), style: `left:${i * 25}%` }))), ...G.channels.map((c) => el('div', { className: 'ch' }, el('button', { onclick: () => open(c.id) }, img(c), label(c)), el('div', { className: 'lane' }, ...c.items.filter((i) => !i.start || i.end > A && i.start < Z).map((i) => {
+    const s = i.start ? Math.max(0, pct(i.start)) : 0, e = i.end ? Math.min(100, pct(i.end)) : 100, live = i.kind !== 'off' && (!i.start || i.start <= now && i.end > now), px = (e - s) / 100 * wide;
+    const b = el('button', { className: `cell${i.kind === 'locked' ? ' hid' : i.kind === 'next' ? ' gap' + (live ? ' now' : '') : live ? ' now' : ''}${i.kind === 'off' ? ' off' : ''}${px < (i.kind === 'next' ? 110 : 46) ? ' thin' : ''}`, onclick: () => open(c.id), title: i.title, style: `left:calc(${s}% + ${s ? 3 : 0}px);width:calc(${e - s}% - ${s ? 3 : 0}px - ${e < 100 ? 3 : 0}px)` }, line(i.kind === 'next' ? { title: 'Up next' } : i), el('small', { textContent: i.start ? `${clock(i.start, true)} to ${clock(i.end, true)}` : KIND[i.kind] }));
+    b.setAttribute('aria-label', `${c.name}: ${i.title}${i.start ? ', ' + clock(i.start) + ' to ' + clock(i.end) : ''}`); if (live && i.start) b.append(el('i', { style: `width:${Math.max(0, Math.min(100, (now - Math.max(A, i.start)) / (Math.min(Z, i.end) - Math.max(A, i.start)) * 100))}%` })); return b; }))))]);
+  keep($('small'), G.channels.map((c) => { const [a, ...r] = c.items, t = el('span', { className: 'grow', style: 'flex-basis:0' }, label(c, 'dim'), line(a)); if (a.start) { t.append(el('div', { className: 'bar' }, el('i', { style: `width:${Math.min(100, (now - a.start) / (a.end - a.start) * 100)}%` }))); } else t.append(el('span', { className: 'dim', textContent: KIND[a.kind] }));
+    return el('button', { onclick: () => open(c.id) }, el('span', { className: 'top' }, img(c), t), ...r.filter((x) => x.kind !== 'next').slice(0, 5).map((x) => el('span', { className: 'up' }, el('span', { textContent: clock(x.start) }), el('span', { textContent: x.title })))); }));
+}
+async function load() { const r = await fetch('/api/guide'); if (!r.ok) throw 0; G = await r.json(); G.got = Date.now(); }
+async function poll() { try { await load(); $('lost').hidden = true; draw(); } catch { $('lost').hidden = false; } setTimeout(poll, 5000); }
+addEventListener('resize', () => { if (document.body.dataset.view === 'guide') draw(); });
+route(); poll();
+</script>
+</body>
+</html>
