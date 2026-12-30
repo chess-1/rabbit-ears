@@ -42,7 +42,7 @@ static const char *start_server(const char *resources, const char *home, const c
   fcntl(in[1], F_SETFD, FD_CLOEXEC);
   int out = open(log, O_WRONLY | O_CREAT | O_TRUNC, 0644); if (out < 0) out = open("/dev/null", O_WRONLY);
   snprintf(path, sizeof path, "%s/runtime/bin:/usr/bin:/bin:/usr/sbin:/sbin", resources);
-  setenv("PATH", path, 1); setenv("RABBIT_EARS_APP", "1", 1);
+  setenv("PATH", path, 1); setenv("RABBIT_EARS_APP", "1", 1); setenv("NO_OPEN", "1", 1);   // the control room is in the app, not the browser
   server = fork();
   if (server == 0) { setpgid(0, 0); chdir(home); dup2(in[0], 0); dup2(out, 1); dup2(out, 2); close(in[0]); if (out > 2) close(out); char *a[] = {"bash", script, NULL}; execv("/bin/bash", a); _exit(127); }
   close(in[0]); close(out); if (server < 0) { server = 0; close(in[1]); return "The Mac is out of resources. Restart it and try again."; }

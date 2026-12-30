@@ -22,9 +22,9 @@ mkdir "$res/server"; cp -R "$root/server/"{server.js,start.sh,package.json,packa
 
 echo "== App"
 stub() { mkdir -p "$(dirname "sdk/$1")"; printf -- "--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64-macos ]\ninstall-name: '%s'\ncurrent-version: 1\ncompatibility-version: 1\nexports:\n  - targets: [ arm64-macos ]\n    symbols: [ _none ]\n...\n" "$2" > "sdk/$1"; }
-for f in AppKit:C Foundation:C CoreFoundation:A; do n=${f%:*}; stub "$n.framework/$n.tbd" "/System/Library/Frameworks/$n.framework/Versions/${f#*:}/$n"; done; stub libobjc.tbd /usr/lib/libobjc.A.dylib
+for f in AppKit:C Foundation:C CoreFoundation:A WebKit:A; do n=${f%:*}; stub "$n.framework/$n.tbd" "/System/Library/Frameworks/$n.framework/Versions/${f#*:}/$n"; done; stub libobjc.tbd /usr/lib/libobjc.A.dylib
 exe="$app/Contents/MacOS/Rabbit Ears"
-python3 -m ziglang cc -target aarch64-macos.13.0 -DNO_COCOA -Oz -s -fno-objc-arc -Wall "$root/mac/RabbitEars.m" -Fsdk -Lsdk -framework AppKit -framework Foundation -framework CoreFoundation -lobjc -undefined dynamic_lookup -o "$exe"
+python3 -m ziglang cc -target aarch64-macos.13.0 -DNO_COCOA -Oz -s -fno-objc-arc -Wall "$root/mac/RabbitEars.m" -Fsdk -Lsdk -framework AppKit -framework Foundation -framework CoreFoundation -framework WebKit -lobjc -undefined dynamic_lookup -o "$exe"
 python3 -I - "$exe" "$root/mac/icon.png" "$res/icon.icns" <<'P'
 import struct, sys
 from PIL import Image

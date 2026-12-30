@@ -1,6 +1,7 @@
-// The Mac app: a small window around the server. Opening it starts the server, quitting it stops the server.
+// The Mac app: the control room in its own window. Opening it starts the server, quitting it stops the server.
 #if __has_include(<Cocoa/Cocoa.h>) && !defined(NO_COCOA)
 #import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
 #else
 #import "cocoa-lite.h"
 #endif
@@ -8,28 +9,27 @@
 
 static NSString *const Control = @"http://localhost:8081";
 
-@interface App : NSObject { NSWindow *window; NSTextField *title, *detail; NSButton *open, *copy; NSString *address, *home, *log; BOOL seen, quitting, started, busy; }
+@interface App : NSObject { NSWindow *window; WKWebView *room; NSImageView *icon; NSTextField *title, *detail; NSString *home, *log; BOOL quitting, started, busy, shown; }
 @end
 
 @implementation App
 - (NSTextField *)words:(NSRect)r size:(CGFloat)s bold:(BOOL)b {
-  NSTextField *t = [[NSTextField alloc] initWithFrame:r]; [t setBezeled:NO]; [t setDrawsBackground:NO]; [t setEditable:NO]; [t setSelectable:!b];
+  NSTextField *t = [[NSTextField alloc] initWithFrame:r]; [t setBezeled:NO]; [t setDrawsBackground:NO]; [t setEditable:NO]; [t setSelectable:!b]; [t setAlignment:NSTextAlignmentCenter]; [t setAutoresizingMask:45];
   [t setFont:b ? [NSFont boldSystemFontOfSize:s] : [NSFont systemFontOfSize:s]]; if (!b) [t setTextColor:[NSColor secondaryLabelColor]];
   [[window contentView] addSubview:t]; return t;
 }
-- (NSButton *)button:(NSString *)name at:(NSRect)r does:(SEL)what {
-  NSButton *b = [[NSButton alloc] initWithFrame:r]; [b setTitle:name]; [b setBezelStyle:1]; [b setTarget:self]; [b setAction:what]; [b setEnabled:NO];
-  [[window contentView] addSubview:b]; return b;
-}
-- (void)say:(NSString *)a then:(NSString *)b { [title setStringValue:a]; [detail setStringValue:b]; }
+// Until the control room is up, or if the server stops, the window says what is going on instead.
+- (void)say:(NSString *)a then:(NSString *)b { shown = NO; [room setHidden:YES]; [title setStringValue:a]; [detail setStringValue:b]; }
+- (void)room { if (shown) return; shown = YES; [room loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:Control]]]; [room setHidden:NO]; [window makeFirstResponder:room]; }
 
 - (void)build {
-  window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 460, 200) styleMask:7 backing:2 defer:NO];   // title, close, minimise
-  [window setTitle:@"Rabbit Ears"]; [window setReleasedWhenClosed:NO]; [window center];
-  NSImageView *icon = [[NSImageView alloc] initWithFrame:NSMakeRect(24, 92, 84, 84)]; [icon setImage:[NSApp applicationIconImage]]; [[window contentView] addSubview:icon];
-  title = [self words:NSMakeRect(124, 146, 316, 28) size:20 bold:YES]; detail = [self words:NSMakeRect(124, 74, 316, 68) size:13 bold:NO];
-  open = [self button:@"Open control room" at:NSMakeRect(18, 20, 170, 32) does:@selector(openControl:)]; [open setKeyEquivalent:@"\r"];
-  copy = [self button:@"Copy watch address" at:NSMakeRect(190, 20, 170, 32) does:@selector(copyAddress:)];
+  window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1280, 820) styleMask:15 backing:2 defer:NO];   // title, close, minimise, resize
+  [window setTitle:@"Rabbit Ears"]; [window setReleasedWhenClosed:NO]; [window setContentMinSize:NSMakeSize(760, 520)]; [window setAppearance:[NSAppearance appearanceNamed:@"NSAppearanceNameDarkAqua"]];
+  [window setBackgroundColor:[NSColor colorWithSRGBRed:0.09 green:0.098 blue:0.11 alpha:1]]; [window center]; [window setFrameAutosaveName:@"Control room"];
+  NSRect all = [[window contentView] bounds]; CGFloat x = all.size.width / 2, y = all.size.height / 2;
+  icon = [[NSImageView alloc] initWithFrame:NSMakeRect(x - 48, y + 30, 96, 96)]; [icon setImage:[NSApp applicationIconImage]]; [icon setAutoresizingMask:45]; [[window contentView] addSubview:icon];
+  title = [self words:NSMakeRect(x - 300, y - 20, 600, 30) size:20 bold:YES]; detail = [self words:NSMakeRect(x - 300, y - 130, 600, 100) size:13 bold:NO];
+  room = [[WKWebView alloc] initWithFrame:all]; [room setAutoresizingMask:18]; [room setUIDelegate:(id)self]; [room setNavigationDelegate:(id)self]; [[window contentView] addSubview:room];
   [self say:@"Starting" then:@"The first time can take a moment."];
 }
 - (void)menu {
@@ -37,8 +37,10 @@ static NSString *const Control = @"http://localhost:8081";
   [[bar addItemWithTitle:@"" action:NULL keyEquivalent:@""] setSubmenu:am]; [[bar addItemWithTitle:@"Edit" action:NULL keyEquivalent:@""] setSubmenu:em]; [[bar addItemWithTitle:@"Window" action:NULL keyEquivalent:@""] setSubmenu:wm];
   [am addItemWithTitle:@"About Rabbit Ears" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
   [am addItemWithTitle:@"Hide Rabbit Ears" action:@selector(hide:) keyEquivalent:@"h"]; [am addItemWithTitle:@"Quit Rabbit Ears" action:@selector(terminate:) keyEquivalent:@"q"];
-  [em addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
-  [wm addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"]; [[wm addItemWithTitle:@"Open control room" action:@selector(openControl:) keyEquivalent:@"o"] setTarget:self];
+  [em addItemWithTitle:@"Undo" action:@selector(undo:) keyEquivalent:@"z"]; [em addItemWithTitle:@"Redo" action:@selector(redo:) keyEquivalent:@"Z"];
+  [em addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"]; [em addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"]; [em addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"]; [em addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+  [wm addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"]; [wm addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"]; [wm addItemWithTitle:@"Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"];
+  [[wm addItemWithTitle:@"Control room" action:@selector(openControl:) keyEquivalent:@"0"] setTarget:self]; [[wm addItemWithTitle:@"Reload" action:@selector(reload:) keyEquivalent:@"r"] setTarget:self];
   [NSApp setMainMenu:bar];
 }
 
@@ -61,23 +63,29 @@ static NSString *const Control = @"http://localhost:8081";
 }
 - (void)show:(NSDictionary *)j {
   busy = NO; if (quitting) return;
-  NSString *a = [j valueForKeyPath:@"server.address"]; NSArray *tabs = [j objectForKey:@"tabs"];
-  if ([a isKindOfClass:[NSString class]] && [tabs isKindOfClass:[NSArray class]]) {
-    int on = 0; for (NSUInteger i = 0; i < [tabs count]; i++) if (![[[tabs objectAtIndex:i] objectForKey:@"status"] isEqual:@"off"]) on++;
-    seen = YES; started = YES; [address release]; address = [a retain]; [open setEnabled:YES]; [copy setEnabled:YES];
-    [self say:on == 0 ? @"Ready" : on == 1 ? @"1 channel on air" : [NSString stringWithFormat:@"%d channels on air", on] then:[@"Watch on any device on your Wi-Fi:\n" stringByAppendingString:a]];
+  if ([[j valueForKeyPath:@"server.address"] isKindOfClass:[NSString class]]) { started = YES; [self room];
   } else if (!started) {                                 // nothing is running yet, not even a copy started from Terminal
     started = YES; const char *bad = start_server([[[NSBundle mainBundle] resourcePath] fileSystemRepresentation], [home fileSystemRepresentation], [log fileSystemRepresentation]);
     if (bad) [self say:@"Rabbit Ears could not start" then:[NSString stringWithUTF8String:bad]];
   } else if (server && !alive()) {
     NSString *text = [NSString stringWithContentsOfFile:log encoding:4 error:NULL]; NSUInteger n = [text length];
-    [open setEnabled:NO]; [copy setEnabled:NO]; [self say:@"The server stopped" then:n ? [text substringFromIndex:n > 160 ? n - 160 : 0] : @"Quit Rabbit Ears and open it again."];
-  } else if (server && seen) [self say:@"Restarting" then:@"This takes a few seconds."];
+    [self say:@"The server stopped" then:n ? [text substringFromIndex:n > 160 ? n - 160 : 0] : @"Quit Rabbit Ears and open it again."];
+  }                                                      // restarting after an update: the control room says so itself
 }
 
-- (void)openControl:(id)s { [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:Control]]; }
-- (void)copyAddress:(id)s { if (!address) return; NSPasteboard *p = [NSPasteboard generalPasteboard]; [p clearContents]; [p setString:address forType:@"public.utf8-plain-text"]; [copy setTitle:@"Copied"]; [self performSelector:@selector(uncopy) withObject:nil afterDelay:1.5]; }
-- (void)uncopy { [copy setTitle:@"Copy watch address"]; }
+- (void)openControl:(id)s { [window makeKeyAndOrderFront:nil]; }
+- (void)reload:(id)s { if (shown) { shown = NO; [self room]; } }
+
+// ---- what the control room asks of its window
+- (WKWebView *)webView:(WKWebView *)w createWebViewWithConfiguration:(id)c forNavigationAction:(WKNavigationAction *)a windowFeatures:(id)f {   // the guide and local website open in the browser
+  NSURL *u = [[a request] URL]; if ([[u scheme] isEqual:@"http"] || [[u scheme] isEqual:@"https"]) [[NSWorkspace sharedWorkspace] openURL:u]; return nil;
+}
+- (void)webView:(WKWebView *)w runOpenPanelWithParameters:(WKOpenPanelParameters *)p initiatedByFrame:(id)f completionHandler:(void (^)(NSArray *))done {
+  NSOpenPanel *o = [NSOpenPanel openPanel]; [o setCanChooseFiles:YES]; [o setCanChooseDirectories:NO]; [o setAllowsMultipleSelection:[p allowsMultipleSelection]];
+  done([o runModal] == 1 ? [o URLs] : nil);
+}
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)w { [self reload:nil]; }
+- (void)webView:(WKWebView *)w didFailProvisionalNavigation:(id)n withError:(NSError *)e { shown = NO; }   // tried again on the next look
 // Closing the window leaves the channels on air. The Dock icon brings it back.
 - (BOOL)applicationShouldHandleReopen:(id)s hasVisibleWindows:(BOOL)f { [window makeKeyAndOrderFront:nil]; return YES; }
 - (void)applicationWillTerminate:(id)n { quitting = YES; [self say:@"Stopping" then:@""]; stop_server(); }

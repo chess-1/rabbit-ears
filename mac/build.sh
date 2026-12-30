@@ -26,7 +26,7 @@ mkdir "$res/server"; cp -R "$root/server/"{server.js,start.sh,package.json,packa
 
 echo "== App"
 target=arm64; [ "$arch" = x64 ] && target=x86_64
-clang -O2 -Wall -target "$target-apple-macos13" -framework Cocoa "$root/mac/RabbitEars.m" -o "$app/Contents/MacOS/Rabbit Ears"
+clang -O2 -Wall -target "$target-apple-macos13" -framework Cocoa -framework WebKit "$root/mac/RabbitEars.m" -o "$app/Contents/MacOS/Rabbit Ears"
 set="$work/icon.iconset"; mkdir "$set"; for s in 16 32 128 256 512; do sips -z $s $s "$root/mac/icon.png" --out "$set/icon_${s}x$s.png" >/dev/null; sips -z $((s*2)) $((s*2)) "$root/mac/icon.png" --out "$set/icon_${s}x$s@2x.png" >/dev/null; done
 iconutil -c icns "$set" -o "$res/icon.icns"
 sed "s/VERSION/$version/g" "$root/mac/Info.plist" > "$app/Contents/Info.plist"; plutil -lint "$app/Contents/Info.plist"
