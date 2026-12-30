@@ -1,5 +1,13 @@
 # Changes
 
+## 0.10.0
+- Home: a first tab with every channel, what's on now and next, and anything that needs a look. Start or stop them all from there
+- Between videos: cut, dissolve, fade through black, slide or wipe, in Channel settings. For the preview, it's in its tab
+- Channel Previews can play an internet radio station instead of the videos' sound. Pick a kind of music, a station, or paste a link
+- Sports ticker: every game is tagged NFL, NHL, MLS or Lacrosse, and there's a scroll speed slider
+- The Coming up list stays up for 1, 2, 3 or 5 minutes, and rolls down and back
+- Screens off: turn the Mac's screens off now, after a while, or every night, while the channels keep playing
+
 ## 0.9.2
 - Up to 10 channels. Large videos, like 4K from a phone, now use the Mac's video chip
 - Channel Previews has its own live message and sports ticker, and a setting for how long the Coming up list stays up
