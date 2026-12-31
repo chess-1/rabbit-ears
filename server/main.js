@@ -145,6 +145,7 @@ function viewer(req, res) {
     if (m[2] === 'playing') { c.viewers.set(req.socket.remoteAddress + (req.headers['user-agent'] || ''), Date.now()); const o = c.playing(); if (o.video) { o.video.url = `/ch/${c.id}/v/${keyOf(o.video.name)}${path.extname(o.video.name).toLowerCase()}`; delete o.video.name; } else if (c.mixer.off) { c.offClip(); o.off = `/ch/${c.id}/off.mp4?${c.offKey}`; } return send(res, 200, o); }
     const i = c.playlist.items.find((x) => keyOf(x.name) === m[3]); return i ? original(req, res, path.join(c.videoDir, i.name)) : send(res, 404, { error: 'Not found' });
   }
+  if (p === '/api/away') return send(res, 200, outside.away((/[?&]n=([0-9a-f]+)/.exec(req.url) || [])[1]));      // for the apps at home: how to get here from outside
   if (p === '/brand.png') return brandArt(res);
   if (!S.web) return send(res, 403, 'Watching in a browser is turned off.', 'text/plain; charset=utf-8');
   if (p === '/') return file(res, pub('watch.html'), 'text/html; charset=utf-8');
@@ -154,7 +155,7 @@ function viewer(req, res) {
   send(res, 404, { error: 'Not found' });
 }
 
-const outside = new Public({ cfg: S.public, accounts, tmp, dataDir, send, file, art, font, pub, brand: brandArt, isArt: (p) => Object.hasOwn(ART, p), hls: (res) => file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400'),
+const outside = new Public({ home: address, cfg: S.public, accounts, tmp, dataDir, send, file, art, font, pub, brand: brandArt, isArt: (p) => Object.hasOwn(ART, p), hls: (res) => file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400'),
   get: (id) => id === 'preview' ? outer : own().find((c) => c.id === id && isPublic(c)), may: (c, req) => c === outer || mayWatch(S, c.cfg, req), unlock: (req, res, forget, who) => unlock(req, res, forget, who, isPublic),
   guide: (req) => ({ server: S.name, brand: S.brand ? `/brand.png?${S.brand}` : undefined, run: RUN, now: Date.now(), channels: [...(outer ? [{ ...outer.guide(), id: 'preview', locked: false, open: true }] : []), ...own().filter(isPublic).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true } : { id: c.id, name: c.cfg.name, status: c.mixer.status, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] })] }) });
 const sure = (ok, text) => { if (!ok) throw Object.assign(new Refuse(text), { ask: true }); };
