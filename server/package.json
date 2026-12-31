@@ -1,10 +1,10 @@
 {
   "name": "rabbit-ears",
-  "version": "0.14.2",
+  "version": "0.15.0",
   "private": true,
   "description": "Plays your videos and UniFi camera as one live channel on your home network",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "test": "node test/run.js && node test/channels.js && node test/locks.js && node test/preview.js && node test/extras.js && node test/reset.js && node test/rest.js && node test/spatial.js && node test/update.js" },
+  "scripts": { "start": "node server.js", "test": "node test/run.js && node test/channels.js && node test/locks.js && node test/preview.js && node test/extras.js && node test/reset.js && node test/rest.js && node test/spatial.js && node test/shuffle.js && node test/update.js" },
   "engines": { "node": ">=20" },
   "dependencies": {
     "@fontsource/barlow": "^5.0.0",

@@ -217,7 +217,7 @@ const state = (id) => {
     ch: ch.id, space: c.space, lock: { on: c.lock.on, hasPin: !!c.lock.hash }, upNext: p.wait && { title: p.title(p.wait.name), at: p.wait.until, from: p.wait.from }, tabs: TABS(), between: c.between, full: own().length >= MOST, only: own().length < 2, mac,
     server: { name: S.name, web: S.web, findable: S.findable, startOnAir: S.startOnAir, autoCheck: S.autoCheck, tv: { on: S.tv.lock.on, hasPin: !!S.tv.lock.hash, each: S.tv.each }, address: here, addressAuto: !S.address, addressState: addressState(), network: a.length > 0, others: a.filter((x) => x !== here), cameras: cameras(), site: { on: S.site.on, folder: S.site.folder.replace(os.homedir() + '/', '~/'), port: S.site.port, host: new URL(here).hostname, url: siteUrl(), state: siteState(), error: siteError } }, update: updater.state(),
     name: c.name, plays: c.plays, status: m.status, program: m.program === 'videos' ? 'main' : m.program, mix: m.mix, fading: !!m.fade, fadeTo: m.fade ? (m.fade.end ? 'camera' : 'main') : null, fadeSeconds: c.fadeSeconds, notice: m.notice, onAirSeconds: Math.floor(m.onAirFrames / fps), viewers: ch.watching(), late: m.late,
-    folder: ch.videoDir, playing: p.cur, playingTitle: p.cur && p.title(p.cur), elapsed: p.played / fps, length: cur && p.cur ? cur.seconds : 0, videos: p.items.map(({ name, seconds, bad }) => ({ name, seconds, bad, title: p.title(name), named: !!c.titles[name], about: p.about(name), at: later.get(name) })),
+    folder: ch.videoDir, shuffle: c.shuffle.on, playing: p.cur, playingTitle: p.cur && p.title(p.cur), elapsed: p.played / fps, length: cur && p.cur ? cur.seconds : 0, videos: (c.shuffle.on && later.size ? [...p.items].sort((a, b) => { const k = (x) => x.name === p.cur && !p.wait ? 0 : later.get(x.name) || 9e15; return k(a) - k(b); }) : p.items).map(({ name, seconds, bad }) => ({ name, seconds, bad, title: p.title(name), named: !!c.titles[name], about: p.about(name), at: later.get(name) })),
     pictures: { ...c.pictures, folders: c.pictures.folders.map((f) => ({ path: f, note: ch.slides.notes[f] || 'Looking for pictures' })), count: ch.slides.files.length, current: ch.slides.cur && path.basename(ch.slides.cur) },
     camera: c.camera, cameraState: cam ? cam.state : null, cameraError: cam ? cam.error : '', cameraSound: c.cameraSound, onDrop: c.onDrop,
     messageOn: c.messageOn, messages: c.messages, speed: c.speed, tickerOn: c.tickerOn, tickerSpeed: c.tickerSpeed, sports: c.sports.map((s) => ({ ...s, label: LABEL[s.id] })), lacrosse: c.lacrosse, scores: scores.summary(c), offLook: c.offLook, offText: c.offText, hasOffImage: fs.existsSync(ch.image)
@@ -268,6 +268,7 @@ const actions = {
   folderAdd(c, { path: f }) { addFolder(c, f); return c.slides.scan(); }, folderRemove(c, { path: f }) { c.cfg.pictures.folders = c.cfg.pictures.folders.filter((x) => x !== f); return c.slides.scan(); },
   async folderPick(c) { for (const f of await askFolder('Choose one or more picture folders')) addFolder(c, f); return c.slides.scan(); },
   async space(c, { key, value }) { if (pick(key, ['on', 'minutes']) === 'on') c.cfg.space.on = !!value; else c.cfg.space.minutes = pick(value, [5, 10, 15, 30, 60]); c.playlist.respace(); },
+  shuffle(c, { value }) { c.playlist.shuffle(value); },
   lockOn(c, { value }) { if (value && !c.cfg.lock.hash) throw new Refuse('Pick a 4-digit PIN first.'); c.cfg.lock.on = !!value; if (value) delete cfg.preview.clips.pick[c.id]; },
   async lockPin(c, { pin }) { pin = String(pin || '').trim(); if (!okPin(pin)) throw new Refuse('The PIN needs to be 4 digits.'); await setPin(c.cfg.lock, pin); if (!c.cfg.lock.on) delete cfg.preview.clips.pick[c.id]; c.cfg.lock.on = true; },
   lockAgain(c) { newPass(c.cfg.lock); },
@@ -295,7 +296,7 @@ const actions = {
   addChannel(c) {
     if (own().length >= MOST) throw new Refuse(`${MOST} channels is the most for now.`);
     const names = new Set(cfg.channels.map((x) => x.name)); let n = own().length + 1; while (names.has('Channel ' + n) || fs.existsSync(path.join(videoDir, 'Channel ' + n))) n++;
-    const { id, name, folder, order, hidden, titles, about, space, pictures, resume, lock, ...same } = structuredClone(c.cfg), made = newChannel({ ...same, name: 'Channel ' + n, folder: 'Channel ' + n });
+    const { id, name, folder, order, hidden, titles, about, space, pictures, resume, lock, shuffle, ...same } = structuredClone(c.cfg), made = newChannel({ ...same, name: 'Channel ' + n, folder: 'Channel ' + n });
     made.pictures = { ...pictures, folders: [], title: '' }; if (fs.existsSync(c.image)) fs.copyFileSync(c.image, path.join(dataDir, 'off-air-' + made.id));
     cfg.channels.push(made); return open(made).id;
   },
