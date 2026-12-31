@@ -32,7 +32,8 @@ class Playlist {
       const names = fs.readdirSync(this.dir).filter((n) => !n.startsWith('.') && TYPES.has(path.extname(n).toLowerCase()));
       const have = new Set(names);
       if (this.items.some((i) => !have.has(i.name))) this.items = this.items.filter((i) => have.has(i.name));
-      for (const name of names.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
+      const todo = names.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); while (todo.length) {
+        const name = todo.splice(Math.max(0, todo.indexOf(this.want)), 1)[0];      // the one a channel is waiting for comes first
         if (this.cfg.hidden.includes(name) || this.items.some((i) => i.name === name)) continue;
         const { size, mtimeMs } = fs.statSync(path.join(this.dir, name)), key = size + ':' + mtimeMs;
         // wait until a file has stopped growing before using it
@@ -44,6 +45,7 @@ class Playlist {
       this.items.sort((a, b) => rank(a.name) - rank(b.name));
       const order = this.items.map((i) => i.name);
       if (order.length && order.join('\n') !== this.cfg.order.join('\n')) { this.cfg.order = order; this.save(); }
+      this.read = true;                                                                    // the whole folder has been looked at once
     } catch (e) { console.error('Could not read the video folder: ' + e.message); }
     this.scanning = false;
   }
@@ -85,9 +87,12 @@ class Playlist {
   // Got ready a little early, so it is there the moment the video ends.
   drawCard(name = this.wait.name, until = this.wait.until) {
     if (this.asleep) return;
-    const key = [name, until, this.title(name)].join('\n'), item = this.items.find((i) => i.name === name); if (!item || this.card && this.card.key === key) return;
-    const c = this.card = { key, frame: null };
-    still(path.join(this.dir, name), item.seconds, this.w, this.h).then((pic) => { if (this.card === c) c.frame = this.graphics.upNext({ pic, title: this.title(name), at: until }); }).catch((e) => console.error('The up next screen could not be drawn: ' + e.message));
+    const lift = this.graphics.bars(this.cfg), key = [name, until, this.title(name), this.cfg.name, lift, Math.ceil((until - Date.now()) / 60000)].join('\n'), item = this.items.find((i) => i.name === name), was = this.card; if (!item || was && was.key === key) return;
+    const draw = (c) => { c.frame = this.graphics.upNext({ base: c.base, title: this.title(name), channel: this.cfg.name, at: until, lift }); };
+    if (was && was.name === name && was.base) { was.key = key; try { draw(was); } catch (e) { console.error('The up next screen could not be drawn: ' + e.message); } return; }      // the same picture, a minute later
+    if (was && was.name === name && !was.failed) return;                                                                                                     // its picture is on the way
+    const c = this.card = { key, name, frame: null };
+    still(path.join(this.dir, name), item.seconds, this.w, this.h).then((pic) => { if (this.card !== c) return; c.base = this.graphics.upNextBase(pic); c.key = ''; if (this.wait) this.drawCard(); else draw(c); }).catch((e) => { c.failed = true; console.error('The up next screen could not be drawn: ' + e.message); });
   }
   // Nobody is watching: no pictures are made, but the clock runs on, so the guide stays true and a viewer joins at the right moment.
   get canRest() { return this.playable.every((i) => i.seconds > 0); }

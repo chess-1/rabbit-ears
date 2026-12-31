@@ -45,7 +45,10 @@ class Channel {
   setPlays(kind) { this.cfg.plays = kind; this.mixer.mix = 0; this.mixer.fade = null; const live = this.mixer.status !== 'off'; this.mixer.setMain(this.main); if (this.spatial) { this.useCamera(null); this.mind(); if (live && !this.playlist.cur) this.playlist.play(); } }
   // wait for something to play, then go on air
   async goOnAir(back) {
-    await this.ready; for (let i = 0; i < 40 && !this.main.playable.length; i++) await new Promise((r) => setTimeout(r, 250));
+    const list = this.main === this.playlist ? this.playlist : null, find = list && (back && back.name || this.cfg.order[0]); if (list) list.want = find;
+    // Reading a long list takes a while. Starting before the right video is found would put on the wrong one, and then wait for the next start time.
+    const found = () => !list || list.read || !(back && back.wait) && find && list.items.some((x) => x.name === find);
+    await this.ready; for (let i = 0; i < 240 && !(found() && this.main.playable.length) && !(i > 40 && list && list.read); i++) await new Promise((r) => setTimeout(r, 250));
     if (this.closed || !this.main.playable.length || this.mixer.status !== 'off') return;
     this.mixer.start(); if (back && back.name && this.main === this.playlist) { if (back.wait) this.playlist.playAfter(back.name); else this.playlist.play(back.name, back.at); }
   }

@@ -79,17 +79,31 @@ class Graphics {
     if (message && this.msg) { y -= this.barM; blit(frame, W, H, this.msg, 0, y, W, step(this.W / 1280 * ({ Slow: 2, Normal: 4, Fast: 7 }[speed] || 4), this.msg)); }
     if (tag) { const s = this.tag(tag); blit(frame, W, H, s, even(W - s.w - 3.4 * this.u), even(3.2 * this.u), s.w, 0); }
   }
-  // Between videos: a picture from the next one, its name and when it starts.
-  upNext({ pic, title, at }) {
-    const { W, H, u } = this, c = new Canvas(W, H), L = 5 * u, wide = 78 * u, f = text(6.4 * u); c.rect('#14202e', 0, 0, W, H);
-    if (pic) c.pixels(pic); c.fade('rgba(8,10,13,0.15)', 'rgba(8,10,13,0.88)', H * 0.1, H * 0.85);
-    // up to two lines, then cut short
-    const lines = ['']; for (const w of title.split(/\s+/)) { const l = lines.at(-1), t = l ? l + ' ' + w : w; if (!l || widthOf(t, f) <= wide) lines[lines.length - 1] = t; else lines.push(w); }
-    if (lines.length > 2) { lines.length = 2; lines[1] += '…'; } const base = H - 17.5 * u;
-    lines.forEach((l, i) => c.text(l, L, base - (lines.length - 1 - i) * 7 * u, f, '#fff', { max: W - 2 * L }));
-    c.text('Up next', L, base - (lines.length - 1) * 7 * u - 7 * u, head(3.6 * u), '#ffc857');
-    c.text('Starts at ' + new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), L, base + 4.4 * u, text(2.8 * u), '#e6e9ec');
-    const s = toYuv(c); return Buffer.concat([s.y, s.u, s.v]);
+  // Between videos: a picture from the next one, and over it a card of clear glass with its name and when it starts.
+  // base is the picture, kept by the caller, since the card is drawn again every minute and when the ticker comes or goes.
+  upNextBase(pic) {
+    const { W, H, u } = this, c = new Canvas(W, H); c.rect('#14202e', 0, 0, W, H); if (pic) c.pixels(pic); c.fade('rgba(8,12,20,0.42)', 'rgba(8,12,20,0)', 0, H * 0.22); c.logo(W - 4.1 * u, 2.65 * u, 3.9 * u); const s = toYuv(c); return Buffer.concat([s.y, s.u, s.v]);
+  }
+  upNext({ base, title, channel, at, lift = 0, now = Date.now() }) {
+    const { W, H, u } = this, X = this.g.x, w = W - 2 * X, h = even(13.4 * u), y = even(H - lift - h - (lift ? 1.2 * u : 2.1 * u)), out = Buffer.from(base), c = new Canvas(w, h), r = 2.7 * u, shade = 'rgba(0,0,0,0.42)'; c.clear();
+    this.clearGlass(out, X, y, w, h, r); c.round(0, 0, w, h, r, ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.05)'], 'rgba(255,255,255,0.42)', Math.max(1, 0.09 * u));
+    const say = (t, x, line, f, color, o) => { c.text(t, x + 0.08 * u, line + 0.1 * u, f, shade, o); c.text(t, x, line, f, color, o); };
+    const mins = Math.max(0, Math.ceil((at - now) / 60000)), left = mins < 1 ? 'in a moment' : mins === 1 ? 'in 1 minute' : mins < 60 ? `in ${mins} minutes` : `in ${Math.floor(mins / 60)} hr${mins % 60 ? ` ${mins % 60} min` : ''}`, time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const sf = text(1.95 * u), tf = text(4.4 * u), R = w - 2.9 * u, side = Math.max(widthOf(time, tf), widthOf('Starts at', sf), widthOf(left, sf)); for (const [t, line, f, color] of [['Starts at', 3.7 * u, sf, '#fff'], [time, 8.3 * u, tf, '#fff'], [left, 11.4 * u, sf, '#ffd98a']]) say(t, R - widthOf(t, f), line, f, color);
+    const L = 2.3 * u, room = R - side - L - 3 * u, k = this.chip(c, 'Up next', L, 3.55 * u, 3.35, 1.8), nf = text(4.6 * u); if (channel) say(channel, L + k + 1.1 * u, 3.55 * u, text(2 * u), '#fff', { middle: true, max: room - k - 1.1 * u });
+    let t = title; if (widthOf(t, nf) > room * 1.12) { while (t.length > 4 && widthOf(t + '…', nf) > room * 1.08) t = t.slice(0, -1); t = t.trimEnd() + '…'; } say(t, L, 10.2 * u, nf, '#fff', { max: room });
+    this.put(out, { ...this.glass(c), w }, X, y, w, 0); return out;
+  }
+  // Glass you can see through: the picture stays, only slightly soft, and is darkened no more than white words need
+  clearGlass(frame, X, Y, w, h, r) {
+    const { W, H } = this, S = W * H; let keep = 0.94;
+    [[0, W, X, Y, w, h, r, Math.max(1, Math.round(0.16 * this.u))], [S, W / 2, X / 2, Y / 2, w / 2, h / 2, r / 2, 1], [S * 1.25, W / 2, X / 2, Y / 2, w / 2, h / 2, r / 2, 1]].forEach(([base, sw, x, y, ww, hh, rr, d], plane) => {
+      const a = new Float32Array(ww * hh), b = new Float32Array(ww * hh), n = 2 * d + 1;
+      for (let j = 0; j < hh; j++) { const q = base + (y + j) * sw + x; let t = 0; for (let i = -d; i <= d; i++) t += frame[q + Math.max(0, i)]; for (let i = 0; i < ww; i++) { b[j * ww + i] = t / n; t += frame[q + Math.min(ww - 1, i + d + 1)] - frame[q + Math.max(0, i - d)]; } }
+      for (let i = 0; i < ww; i++) { let t = 0; for (let j = -d; j <= d; j++) t += b[Math.max(0, j) * ww + i]; for (let j = 0; j < hh; j++) { a[j * ww + i] = t / n; t += b[Math.min(hh - 1, j + d + 1) * ww + i] - b[Math.max(0, j - d) * ww + i]; } }
+      if (!plane) { const seen = []; for (let k = 0; k < a.length; k += 97) seen.push(a[k]); seen.sort((p, q) => p - q); keep = Math.min(keep, (140 - 24) / Math.max(1, seen[Math.floor(seen.length * 0.9)] - 24)); }
+      for (let j = 0; j < hh; j++) { const v = Math.max(0, rr - j - 0.5, j + 0.5 - (hh - rr)), e = v ? rr - Math.sqrt(Math.max(0, rr * rr - v * v)) : 0, q = base + (y + j) * sw + x; for (let i = Math.floor(e), end = ww - i; i < end; i++) { const c = Math.min(1, i + 1 - e, ww - e - i), z = plane ? 128 + (a[j * ww + i] - 128) * Math.min(1, keep * 1.12) : 24 + (a[j * ww + i] - 24) * keep; frame[q + i] = frame[q + i] * (1 - c) + z * c + 0.5; } }
+    });
   }
   // The preview channel: which channel, which video, and when all of it is on. Laid over the clip, fading into it.
   // Large is two lines at the bottom. Top and bottom are one thin line, as wide as the picture: side is the black beside it.
