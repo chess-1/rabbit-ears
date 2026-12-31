@@ -1,6 +1,6 @@
 'use strict';
 // Runs one ffmpeg that turns a file or camera into raw pictures and sound we can mix.
-const { spawn } = require('child_process'), pipes = require('./pipes');
+const { spawn } = require('child_process');
 const FFMPEG = process.env.FFMPEG || 'ffmpeg', CHIP = process.env.VIDEO_CHIP ? process.env.VIDEO_CHIP === '1' : process.platform === 'darwin';
 
 class Decoder {
@@ -18,14 +18,13 @@ class Decoder {
       '-map', '0:v:0', '-vf', vf, '-f', 'rawvideo', 'pipe:1'];
     // aresample pads gaps so sound stays lined up with the picture
     if (audio) args.push('-map', '0:a:0', '-af', 'aresample=48000:async=1:first_pts=0', '-ac', '2', '-f', 's16le', 'pipe:3');
-    const way = pipes.open(true);
-    this.p = spawn(FFMPEG, args, { stdio: ['ignore', way ? way.theirs : 'pipe', 'pipe', 'pipe'] }); if (way) way.started();
-    const p = this.p, v = this.v = way ? way.sock : p.stdout; v.on('data', (b) => { if (this.v === v) this.onVideo(b); });
+    this.p = spawn(FFMPEG, args, { stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
+    const p = this.p, v = this.v = p.stdout; v.on('data', (b) => { if (this.v === v) this.onVideo(b); });
     this.p.stdio[3].on('data', (b) => { this.audio.push(b); this.audioLen += b.length; this.flow(); });
     this.p.stdio[3].on('end', () => { if (this.p === p) this.soundOver = true; });
     this.p.stderr.on('data', (b) => { this.err = (this.err + b).slice(-4000); });
     this.p.on('error', (e) => { this.err = e.message; this.ended = true; });
-    let open_ = way ? 2 : 1; const over = () => { if (--open_ || this.p !== p) return; if (chip && !this.got && !this.ended) { this.audio = []; this.audioLen = 0; this.soundOver = false; this.part = null; return this.open(false); } this.ended = true; }; p.on('close', over); if (way) v.on('close', over);
+    p.on('close', () => { if (this.p !== p) return; if (chip && !this.got && !this.ended) { this.audio = []; this.audioLen = 0; this.soundOver = false; this.part = null; return this.open(false); } this.ended = true; });
     for (const s of [v, this.p.stdio[3], this.p.stderr]) s.on('error', () => {});
     };
     this.open(CHIP && big);

@@ -2,7 +2,7 @@
 // The heart of the channel. Thirty times a second it takes a picture and sound from the videos and/or the
 // camera, fades between them, draws the text on top, and passes the result to one encoder that makes the stream.
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
-const { FFMPEG } = require('./decoder'), pipes = require('./pipes');
+const { FFMPEG } = require('./decoder');
 
 class Mixer {
   constructor({ W, H, fps, main, graphics, cfg, dir, encoder }) {
@@ -25,7 +25,7 @@ class Mixer {
       '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '160k',
       '-f', 'hls', '-hls_time', '1', '-hls_list_size', '12', '-hls_delete_threshold', '6', '-hls_start_number_source', 'epoch',
       '-hls_flags', 'delete_segments+independent_segments+omit_endlist+temp_file', '-hls_segment_filename', path.join(dir, 's%d.ts'), path.join(dir, 'live.m3u8')];
-    const way = pipes.open(false), p = this.enc = spawn(FFMPEG, args, { stdio: [way ? way.theirs : 'pipe', 'ignore', 'pipe', 'pipe'] }); if (way) way.started(); const v_ = this.into = way ? way.sock : p.stdin;
+    const p = this.enc = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe', 'pipe'] }), v_ = this.into = p.stdin;
     let err = ''; p.stderr.on('data', (b) => { err = (err + b).slice(-1000); });
     v_.on('error', () => {}); p.stdio[3].on('error', () => {}); p.on('error', (e) => { err = e.message; });
     this.waiting = 0; this.pool = [];
