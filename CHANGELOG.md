@@ -1,5 +1,8 @@
 # Changes
 
+## 0.14.1
+- Channel Previews: the picture moves up to make room for the ticker and message, so they no longer cover it
+
 ## 0.14.0
 - A PIN for Apple TV, since everyone shares it. Turn on Require a PIN on Apple TV in Server settings, and choose whether each Apple TV asks once or every time the app opens. Phones, the headset and the web page are not asked
 - Channel Previews can show clips from a spatial channel. Tick it in Channel Previews. The clips are flat, and carry an Only on Apple Vision Pro tag
