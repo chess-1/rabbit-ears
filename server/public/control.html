@@ -389,17 +389,26 @@ function draw(cv, w, h, b) {
   for (let y = 0; y < h; y += 2) for (let x = 0, q = S + (y >> 1) * hw, a = y * w; x < w; x += 2, q++, a += 2) { const U = b[q] - 128, V = b[q + Q] - 128, r = 384.5 + 1.793 * V, g = 384.5 - .213 * U - .533 * V, l = 384.5 + 2.112 * U; for (let k = 0; k < 4; k++) { const e = a + (k & 1) + (k >> 1) * w, Y = YL[b[e]]; p[e] = 0xff000000 | CL[Y + l | 0] << 16 | CL[Y + g | 0] << 8 | CL[Y + r | 0]; } }
   c.putImageData(im, 0, 0);
 }
-function drawn() { for (const [cv, [w, h, b]] of fresh) draw(cv, w, h, b); fresh.clear(); }
+let due = 0; const boxes = () => CH === 'home' ? [$('hView')] : [$('pgm'), $('boxV'), $('boxC')];
+function drawn() { if (!due) return; clearTimeout(due); due = 0; const l = [...fresh]; fresh.clear(); for (const [cv, [w, h, b]] of l) try { draw(cv, w, h, b); } catch (e) { console.error(e); } }
+function paint(box, w, h, b) { const cv = box && box.querySelector('canvas'); if (!cv) return; fresh.set(cv, [w, h, b]); if (!due) { due = setTimeout(drawn, 120); requestAnimationFrame(drawn); } }     // the timer is for a window that gives no turns to draw
+// If the steady line brings nothing, ask for the pictures one at a time instead. The server says something every second, so silence means the line is broken
+let heard = 0, quiet = 0, asking = false;
+async function ask() {
+  if (asking || !lineOf) return; asking = true; const want = lineOf, [ch, of] = want.split('|');
+  try { await Promise.all(of.split(',').map(async (o, i) => { const r = await fetch(`/api/preview?ch=${ch}&of=${o}`, { signal: AbortSignal.timeout(4000) }), b = r.status === 200 ? new Uint8Array(await r.arrayBuffer()) : null; if (lineOf === want && quiet) paint(boxes()[i], b ? 320 : 0, b ? 180 : 0, b); })); } catch {} asking = false;
+}
+setInterval(() => { if (!line || !lineOf || document.hidden || lost) { heard = Date.now(); return; } if (Date.now() - heard > 3000) { heard = Date.now(); quiet++; follow(lineOf); } if (quiet) ask(); }, 120);
 async function follow(want) {
-  if (line) line.abort(); const me = line = new AbortController(); lineOf = want; lineAt = Date.now(); const [ch, of] = want.split('|'), on = CH; if (!want) return;
+  if (line) line.abort(); const me = line = new AbortController(); lineOf = want; lineAt = heard = Date.now(); const [ch, of] = want.split('|'); if (!want) return;
   try {
     const rd = (await fetch(`/api/live?ch=${ch}&of=${of}`, { signal: me.signal })).body.getReader(), head = new Uint8Array(16), hv = new DataView(head.buffer); let got = 0, pic = null, at = 0;
     for (;;) {
-      const { value: v, done } = await rd.read(); if (done || line !== me) break; let o = 0;
+      const { value: v, done } = await rd.read(); if (done || line !== me) break; heard = Date.now(); quiet = 0; let o = 0;
       while (o < v.length) {
         if (!pic) { const n = Math.min(16 - got, v.length - o); head.set(v.subarray(o, o + n), got); got += n; o += n; if (got < 16) break; pic = new Uint8Array(hv.getUint32(12, true)); at = 0; }
         const n = Math.min(pic.length - at, v.length - o); pic.set(v.subarray(o, o + n), at); at += n; o += n; if (at < pic.length) break;
-        const box = on === 'home' ? $('hView') : [$('pgm'), $('boxV'), $('boxC')][hv.getUint32(0, true)]; if (!fresh.size) requestAnimationFrame(drawn); fresh.set(box.querySelector('canvas'), [hv.getUint32(4, true), hv.getUint32(8, true), pic]); pic = null; got = 0;
+        paint(boxes()[hv.getUint32(0, true)], hv.getUint32(4, true), hv.getUint32(8, true), pic); pic = null; got = 0;
       }
     }
   } catch {} if (line === me) { line = null; lineOf = ''; }
