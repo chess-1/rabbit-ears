@@ -12,8 +12,8 @@ catch (e) { console.error(e.code === 'ENOENT' ? 'Error: ffmpeg is needed and was
 // Used on a downloaded update before it is swapped in: load everything, draw one picture, leave.
 if (process.argv.includes('--self-test')) { new Graphics(1280, 720).offAir({ look: 'bars', text: 'Test', image: '' }).then((b) => process.exit(b.length === 1280 * 720 * 1.5 ? 0 : 1)); return; }
 
-// 720 lines unless you ask for 1080 in Server settings
-const S = cfg.server; if (!S.picture && mac) S.height = 720;      // 1080p only when asked for: two channels at once were more than the Mac could do
+// 1080 lines on a Mac that is quick enough. Your own choice in Server settings counts for more
+const S = cfg.server; if (!S.picture && mac) S.height = os.cpus().length >= 8 ? 1080 : 720;
 if (process.env.PICTURE) S.height = +process.env.PICTURE;
 const H = S.height === 1080 ? 1080 : 720, W = H * 16 / 9, fps = 30, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rabbit-ears-'));
 const brandFile = path.join(dataDir, 'brand.png'); try { if (S.brand) setBrand(S.brand, fs.readFileSync(brandFile)); } catch { S.brand = ''; } setAlways(S.brandAlways);     // your own logo
