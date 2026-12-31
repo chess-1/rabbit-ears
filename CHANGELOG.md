@@ -1,5 +1,9 @@
 # Changes
 
+## 0.22.0
+- Branding, in Server settings: give the server a name and add your own logo. It shows at the top left while watching when the buttons are up, at the top left of the preview clips, at the top of the guide, and at the top right of Coming up and Up next with "Powered by Rabbit Ears" under it. Without a logo, everything stays as it was
+- A dark logo gets a white card behind it, so it shows on any picture
+
 ## 0.21.2
 - Darker glass, so the ticker, names, Coming up list and Up next are easy to read over bright videos
 - The ticker and message now sit right at the bottom of the screen
