@@ -1,5 +1,13 @@
 # Changes
 
+## 0.26.0
+- Pick channels for one account: tick the ones that person may watch. With none ticked they get every public channel, as before. Channel Previews has its own tick for each account
+- Request access, on the sign-in page: people fill in their name, a login name, a password and an email address, and show up in Accounts as Requested. Nothing opens until you approve. You can turn requests off
+- Message at sign-in, in Accounts: everyone outside sees it once, on the web and in the app
+- Sign out everyone, on Home. It asks first
+- The web page has a Log out button at the top right, also while watching
+- Sharper: channels are made at 1080p on Macs that are quick enough, so names and logos are crisp on big screens. Server settings has a Picture choice to go back to 720p. Pages get your logo at just the size they need
+
 ## 0.25.0
 - Ready for the iPhone and iPad app to watch from outside: at home the app learns the outside address from this Mac and has it prove that it is the same one, then switches between home and outside by itself
 - A Security code, in Server settings under Public access, to compare when the app is set up away from home. It stays the same when your home address changes
