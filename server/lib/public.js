@@ -74,6 +74,8 @@ class Public {
   stop() { this.runs++; this.state_ = 'off'; this.reach = 'unknown'; clearInterval(this.every); const p = this.door; this.door = null; if (p) p.kill('SIGKILL'); if (this.server) { this.server.close(); this.server.closeAllConnections(); } this.server = null; for (const s of this.small.values()) s.close(); this.small.clear(); }
   async mind() { const was = this.ip; await this.findIp(); const c = await this.certificate().catch(() => null); if (c && c.fresh && this.door) this.door.send({ key: c.key, cert: c.cert }); if (this.ip !== was) console.log('The home address changed.'); this.look(); }
   async findIp() { if (process.env.PUBLIC_IP !== undefined) { this.ip = process.env.PUBLIC_IP; this.ipAt = Date.now(); return; } for (const u of ['https://api.ipify.org', 'https://checkip.amazonaws.com']) { try { const t = (await (await fetch(u, { signal: AbortSignal.timeout(5000), redirect: 'error' })).text()).trim(); if (net.isIP(t)) { this.ip = t; this.ipAt = Date.now(); return; } } catch {} } }
+  // For Home: with outside viewing off nothing keeps the address up to date, so it is looked up when Home is open, at most every ten minutes
+  known() { if (Date.now() - Math.max(this.ipAt || 0, this.asked || 0) > 600000) { this.asked = Date.now(); this.findIp().catch(() => {}); } return this.ip; }
   get host() { return this.cfg.how === 'name' ? this.cfg.name : this.ip; }
   get url() { const h = this.host; return h ? `https://${h.includes(':') ? `[${h}]` : h}${this.cfg.port === 443 ? '' : ':' + this.cfg.port}` : ''; }
   // Knock from in here. Many home routers don't let you reach your own address from inside, so no answer doesn't mean it is closed
