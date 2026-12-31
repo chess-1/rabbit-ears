@@ -1,5 +1,9 @@
 # Changes
 
+## 0.13.0
+- Spatial channels, for Apple Vision Pro only: pick Spatial videos under This channel plays, and add spatial, 180, 360 or Apple Immersive videos. The Rabbit Ears app on Vision Pro plays the originals with their depth. The web page and other apps don't show the channel
+- Ready for the iPhone, iPad and Vision Pro apps
+
 ## 0.12.3
 - Channels nobody was watching start two to three times faster, with no extra work for the Mac. A picture from the channel shows until it plays
 
