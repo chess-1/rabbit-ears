@@ -13,7 +13,7 @@ const channel = (over = {}) => ({
   plays: 'videos', order: [], hidden: [], titles: {}, about: {},
   pictures: { folders: [], inside: true, seconds: 10, shuffle: true, title: '' },
   camera: null, cameraSound: true, onDrop: 'videos', fadeSeconds: 2,
-  space: { on: true, minutes: 30 }, lock: { on: false, salt: '', hash: '', version: '' },
+  space: { on: true, minutes: 30 }, shuffle: { on: false, seed: '', round: 0, done: [] }, lock: { on: false, salt: '', hash: '', version: '' },
   between: { kind: 'dissolve', seconds: 1 },
   messageOn: false, messages: [], speed: 'Normal',
   tickerOn: true, tickerSpeed: 4, sports: ['nfl', 'nhl', 'lacrosse', 'mls'].map((id, i) => ({ id, on: i < 2, live: true, next: true, final: true })), lacrosse: { nll: true, pll: true, college: false },
@@ -37,7 +37,7 @@ function read(f) {
 }
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 }); fs.mkdirSync(videoDir, { recursive: true });
 let cfg = null;
-if (fs.existsSync(file)) { const o = read(file); if (o && Array.isArray(o.channels) && o.channels.length) { const d = channel({ space: { on: false, minutes: 30 } }); cfg = { resume: null, ...o, server: { ...server(), ...o.server, site: { ...server().site, ...(o.server || {}).site }, night: { ...server().night, ...(o.server || {}).night }, tv: { ...server().tv, ...(o.server || {}).tv } }, channels: o.channels.map((c) => ({ ...d, ...c, pictures: { ...d.pictures, ...c.pictures }, space: c.space && c.space.on ? { ...d.space, ...c.space } : d.space, lock: { ...d.lock, ...c.lock } })) }; } }
+if (fs.existsSync(file)) { const o = read(file); if (o && Array.isArray(o.channels) && o.channels.length) { const d = channel({ space: { on: false, minutes: 30 } }); cfg = { resume: null, ...o, server: { ...server(), ...o.server, site: { ...server().site, ...(o.server || {}).site }, night: { ...server().night, ...(o.server || {}).night }, tv: { ...server().tv, ...(o.server || {}).tv } }, channels: o.channels.map((c) => ({ ...d, ...c, pictures: { ...d.pictures, ...c.pictures }, space: c.space && c.space.on ? { ...d.space, ...c.space } : d.space, lock: { ...d.lock, ...c.lock }, shuffle: { ...d.shuffle, done: [], ...c.shuffle } })) }; } }
 else if (fs.existsSync(oldFile)) { const o = read(oldFile); if (o) cfg = fromOld(o); }
 cfg ||= { server: server(), channels: [channel()], resume: null };
 if (['chhess/home-channel', 'chhess/rabbit-ears'].includes(cfg.server.updateRepo)) { cfg.server.updateRepo = 'chess-1/rabbit-ears'; cfg.server.updateToken = ''; }

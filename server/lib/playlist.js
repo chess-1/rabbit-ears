@@ -1,6 +1,6 @@
 'use strict';
 // The running order: every video in the folder, in your order, looping back to the top.
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { spawn } = require('child_process'), { Decoder, probe, FFMPEG } = require('./decoder');
 const TYPES = new Set(['.mp4', '.m4v', '.mov', '.mkv', '.avi', '.wmv', '.asf', '.webm', '.flv', '.mpg', '.mpeg', '.vob', '.ts', '.mts', '.m2ts', '.3gp', '.ogv', '.divx', '.mxf', '.aivu']);
 
@@ -48,14 +48,30 @@ class Playlist {
     this.scanning = false;
   }
   get playable() { return this.items.filter((i) => !i.bad); }
-  after(name) { const p = this.playable; if (!p.length) return null; return p[(p.findIndex((i) => i.name === name) + 1) % p.length]; }
+  get random() { return !!(this.cfg.shuffle && this.cfg.shuffle.on); }
+  // ---- random order. Each round is every video once, in an order worked out from a number, so the guide knows it as far ahead as it likes.
+  // What has played this round is written down: a video added later still gets its turn, and one you play yourself doesn't come twice.
+  get mix() { return this.mixed ||= { round: this.cfg.shuffle.round, done: new Set(this.cfg.shuffle.done), last: this.cfg.shuffle.done.at(-1) }; }
+  shuffle(on) { const o = this.cfg.shuffle; o.on = !!on; if (on) { o.seed = crypto.randomBytes(8).toString('hex'); o.round = 0; o.done = this.cur && !this.wait ? [this.cur] : []; } this.mixed = this.rounds = null; }
+  round(r) {
+    const p = this.playable, key = p.map((i) => i.name).join('\n'); if (!this.rounds || this.roundsOf !== key || this.rounds.size > 5000) { this.rounds = new Map(); this.roundsOf = key; }
+    if (!this.rounds.has(r)) this.rounds.set(r, p.map((i) => [crypto.createHash('md5').update(`${this.cfg.shuffle.seed} ${r} ${i.name}`).digest('hex'), i.name]).sort((a, b) => a[0] < b[0] ? -1 : 1).map((x) => x[1])); return this.rounds.get(r);
+  }
+  mark(m, name) { if (m.last === name) return; if (!this.round(m.round).some((n) => !m.done.has(n))) { m.round++; m.done.clear(); } m.done.delete(name); m.done.add(name); m.last = name; }
+  then(m, name) { const n = this.round(m.round).find((x) => !m.done.has(x) && x !== name); if (n) return n; const o = this.round(m.round + 1); return o[0] === name && o.length > 1 ? o[1] : o[0]; }   // never the same one twice in a row
+  // From this video on, without end
+  *line(first) {
+    const p = this.playable; if (!this.random) { for (let i = Math.max(0, p.indexOf(first)); ; i++) yield p[i % p.length]; }
+    const by = new Map(p.map((i) => [i.name, i])), m = { ...this.mix, done: new Set(this.mix.done) }; for (let n = by.has(first.name) ? first.name : this.then(m, first.name); ; n = this.then(m, n)) { this.mark(m, n); yield by.get(n); }
+  }
+  after(name) { const p = this.playable; if (!p.length) return null; if (this.random) { const n = this.then(this.mix, name); return p.find((i) => i.name === n); } return p[(p.findIndex((i) => i.name === name) + 1) % p.length]; }
   openItem(item, at = 0) { return { name: item.name, item, at, dec: this.asleep ? null : new Decoder({ input: [...(at ? ['-ss', String(at)] : []), '-i', path.join(this.dir, item.name)], w: this.w, h: this.h, fps: this.fps, audio: item.audio, big: item.big }) }; }
   play(name, at = 0) {
     this.reset();
-    const item = this.playable.find((i) => i.name === name) || this.playable[0];
+    const item = this.playable.find((i) => i.name === name) || (this.random ? this.after(this.mix.last) : this.playable[0]);
     if (item) this.use(this.openItem(item, item.name === name && at < item.seconds - 5 ? at : 0));
   }
-  use(o) { this.cur = o.name; this.item = o.item; this.dec = o.dec; this.played = Math.round((o.at || 0) * this.fps); this.began = false; this.wait = null; this.card = null; this.scene = (this.scene || 0) + 1; }
+  use(o) { if (this.random) { const m = this.mix, s = this.cfg.shuffle; if (m.last !== o.name) { this.mark(m, o.name); s.round = m.round; s.done = [...m.done]; this.save(); } } this.cur = o.name; this.item = o.item; this.dec = o.dec; this.played = Math.round((o.at || 0) * this.fps); this.began = false; this.wait = null; this.card = null; this.scene = (this.scene || 0) + 1; }
   get left() { return this.wait ? 99 : this.item ? this.item.seconds - this.played / this.fps : 99; }   // seconds, for fading the sound out
   reset() { if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = this.wait = this.card = null; this.cur = null; this.played = 0; this.last = null; }
   get minutes() { return this.cfg.space.on ? this.cfg.space.minutes : 0; }
@@ -121,12 +137,13 @@ class Playlist {
   }
   // Now and later, with real times. The guide and the control room both read this.
   schedule(now = Date.now(), end = now + 5 * 3600e3, most = 300) {
-    const list = this.playable, out = []; if (!this.cur || !list.length) return out; let t, i;
-    if (this.wait) { const nx = this.nextUp(); t = Math.max(now, this.wait.until); out.push({ kind: 'next', name: nx.name, start: this.wait.from, end: t }); i = list.indexOf(nx); }
-    else { i = Math.max(0, list.findIndex((x) => x.name === this.cur)); t = now - this.played / this.fps * 1000; }
-    while (t < end && out.length < most) { const v = list[i % list.length], stop = t + Math.max(1, v.seconds) * 1000, to = slot(stop, this.minutes, t); out.push({ kind: 'video', name: v.name, start: Math.round(t), end: Math.round(stop) });
-      if (to > stop) out.push({ kind: 'next', name: list[(i + 1) % list.length].name, start: Math.round(stop), end: Math.round(to) });   // the wait for the next start time
-      t = to; i++; }
+    const list = this.playable, out = []; if (!this.cur || !list.length) return out; let t, v;
+    if (this.wait) { const nx = this.nextUp(); t = Math.max(now, this.wait.until); out.push({ kind: 'next', name: nx.name, start: this.wait.from, end: t }); v = nx; }
+    else { v = list.find((x) => x.name === this.cur) || this.item || list[0]; t = now - this.played / this.fps * 1000; }
+    const line = this.line(v); v = line.next().value;
+    while (t < end && out.length < most) { const nx = line.next().value, stop = t + Math.max(1, v.seconds) * 1000, to = slot(stop, this.minutes, t); out.push({ kind: 'video', name: v.name, start: Math.round(t), end: Math.round(stop) });
+      if (to > stop) out.push({ kind: 'next', name: nx.name, start: Math.round(stop), end: Math.round(to) });   // the wait for the next start time
+      t = to; v = nx; }
     return out;
   }
   move(name, d) {
