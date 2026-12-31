@@ -1,5 +1,15 @@
 # Changes
 
+## 0.24.0
+- A channel that locks up now comes back by itself. If the program reading a video hangs, the video is opened again at the same place, and if the one making the stream hangs, it is started again. A clip that freezes on Channel Previews gives way to the next one
+- Fixed: a video whose sound ends before its picture could fill the Mac's memory
+- Fixed: a spatial channel showed a still picture in the live view while waiting for its next video. It now shows Up next like the others
+- Home counts who is watching at home and from outside separately, as Internal and External, and says which channels are public
+- Your own logo is at the top left of the control room, with "Powered by Rabbit Ears" under it
+- Coming up and Up next have a bigger logo, with "Powered by Rabbit Ears" under it and never wider than it. The logo and the pictures in the list are sharper, and the logo keeps its colors
+- The logo on the preview clips is on dark glass
+- New in Branding: always show the logo at the top left of every channel
+
 ## 0.23.0
 - Public access, in Server settings: people with an account can watch your public channels from outside your home, in a web browser. It is off until you turn it on, and needs a port forwarded on your router
 - Accounts, a new page: a name, username and password for each person, how long access lasts, and how many devices can be signed in at once, from 1 to 5. At the limit they pick a device to sign out. Disabling an account stops it at once
