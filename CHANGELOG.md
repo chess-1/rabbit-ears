@@ -1,5 +1,11 @@
 # Changes
 
+## 0.27.0
+- The web page on a phone, held either way: your logo and Log out share one line, the picture goes from edge to edge, and each channel in the guide shows what is on, how long it lasts and what comes next. More on this channel opens the rest
+- Your logo is centered on the sign-in page
+- Home shows your public IP address, with a Copy button
+- Home has graphs of the processor, memory and skipped pictures, for the last hour or 24 hours. They come from one small reading a minute, kept on this Mac for a day
+
 ## 0.26.2
 - Smooth again: channels are made at 720p unless you choose 1080p. At 1080p, two channels at once were too much for the Mac and pictures were skipped
 
