@@ -80,7 +80,7 @@ const inside = (a, b) => (path.resolve(a) + path.sep).startsWith(path.resolve(b)
 const okSaves = (d) => !!d && path.isAbsolute(d) && !inside(dataDir, d) && !inside(S.site.folder || d + 'x', d) && (path.dirname(path.resolve(d)) === path.join(os.homedir(), keep.SUPPORT) || !tooWide(fs.existsSync(d) ? d : path.dirname(d)));     // never this server's own folder, nor the website itself
 let keeping = '', brought = null; const drop = () => { if (brought) fs.rmSync(brought.work, { recursive: true, force: true }); brought = null; };
 const one = async (what, work) => { if (keeping) throw new Refuse('Wait for the last export or import to finish.'); keeping = what; try { return await work(); } catch (e) { if (e instanceof keep.Bad) throw new Refuse(e.message); if (e.code === 'ENOSPC') throw new Refuse('There is not enough space for that.'); if (['EACCES', 'EPERM', 'EROFS'].includes(e.code)) throw new Refuse('Rabbit Ears may not save in that folder. Pick another one.'); throw e; } finally { keeping = ''; } };
-const needSaves = () => { if (!S.site.saves || !fs.existsSync(S.site.saves)) throw new Refuse('Nothing has been saved yet, or the website has not been used since storage was turned on. Open it once, then try again.'); return S.site.saves; };
+const needSaves = () => { if (!S.site.saves || !fs.existsSync(S.site.saves)) throw new Refuse('The website has not saved anything yet.'); return S.site.saves; };
 async function siteFolder(f) {
   f = realFolder(f); if (tooWide(f)) throw new Refuse('Pick the folder that holds just your website, not your whole home folder.');
   if (!hasIndex(f)) throw new Refuse('There is no index.html in that folder. Pick the folder it is in.');
