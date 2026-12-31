@@ -50,8 +50,8 @@ class Clips {
     return !x ? '' : x.start <= now ? 'On now' : plays(x.start);
   }
   label() {
-    const c = this.now, title = c.title || c.ch.playlist.title(c.name), when = this.o.next ? this.when(c) : '', only = c.ch.spatial ? ONLY : '', key = [c.ch.cfg.name, title, when, only].join('\n');
-    if (key !== c.key) { c.key = key; c.over = this.graphics.clip({ channel: c.ch.cfg.name, title, when, only }); }
+    const c = this.now, title = c.title || c.ch.playlist.title(c.name), when = this.o.next ? this.when(c) : '', only = c.ch.spatial ? ONLY : '', place = this.o.place, side = this.graphics.side(c.bars = this.bars), key = [c.ch.cfg.name, title, when, only, place, side].join('\n');
+    if (key !== c.key) { c.key = key; c.over = this.graphics.clip({ channel: c.ch.cfg.name, title, when, only, place, side }); }
   }
   // One line for every channel, in guide order: what is on, and what comes after it.
   lineup(c) {
@@ -87,7 +87,7 @@ class Clips {
   }
   next_() {
     const c = this.now; if (c.card) { this.n++; if (this.n % (30 * this.fps) === 0) this.lineup(c); this.last = this.graphics.roll(c.frame, this.n / this.fps, this.graphics.bars(this.cfg)); return { frame: this.last, sound: null }; }
-    if (this.n && this.n % (10 * this.fps) === 0) this.label();
+    if (this.n && (this.n % (10 * this.fps) === 0 || c.bars !== this.bars)) this.label();
     if (c.slides) { const r = c.slides.next(); if (r.frame) { this.n++; this.last = r.frame === c.raw && r.frame !== c.slides.buf && this.lift === this.bars ? this.last : this.up_(c.raw = r.frame); } return { frame: this.last, sound: null }; }
     const b = 48000 / this.fps * 4; if (!c.src.ready(b)) return { frame: this.last, sound: null };
     this.last = this.up_(c.src.frame()); this.n++; const s = c.item.audio ? c.src.sound(b) : null, k = Math.min(this.n, c.len - this.n) / 12;

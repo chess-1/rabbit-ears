@@ -90,14 +90,31 @@ class Graphics {
     c.text('Starts at ' + new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), L, base + 4.4 * u, text(2.8 * u), '#e6e9ec');
     const s = toYuv(c); return Buffer.concat([s.y, s.u, s.v]);
   }
-  // The preview channel: which channel, which video, and when all of it is on. Laid over the clip, see through at the top.
-  clip({ channel, title, when, only }) {
+  // The preview channel: which channel, which video, and when all of it is on. Laid over the clip, fading into it.
+  // Large is two lines at the bottom. Top and bottom are one thin line, as wide as the picture: side is the black beside it.
+  clip({ channel, title, when, only, place, side = 0 }) {
+    if (place === 'top' || place === 'bottom') return this.line({ channel, title, when, only, place, side });
     const { W, H, u } = this, h = Math.round(H * 0.25) * 2, c = new Canvas(W, h), base = h - 5 * u; c.fade('rgba(8,10,13,0)', 'rgba(8,10,13,0.86)', 0, h * 0.8);
     const hf = head(2.7 * u), tf = text(5.2 * u), wf = text(2.5 * u), right = when ? widthOf(when, wf) : 0, room = W - 10 * u - (right ? right + 4 * u : 0), tag = Math.min(widthOf(channel, hf), W * 0.6), top = base - 9.6 * u;
     c.rect('#0d5c63', 5 * u, top, tag + 2.2 * u, 3.8 * u); c.text(channel, 6.1 * u, top + 2 * u, hf, '#fff', { middle: true, max: tag });
     if (only) { const x = 5 * u + tag + 3 * u, w = widthOf(only, hf); c.rect('#ffc857', x, top, w + 2.2 * u, 3.8 * u); c.text(only, x + 1.1 * u, top + 2 * u, hf, '#14171b', { middle: true }); }
     let t = title; if (widthOf(t, tf) > room * 1.15) { while (t.length > 4 && widthOf(t + '…', tf) > room * 1.1) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
     c.text(t, 5 * u, base, tf, '#fff', { max: room }); if (when) c.text(when, W - 5 * u - right, base, wf, '#ffc857');
+    return this.glass(c);
+  }
+  line({ channel, title, when, only, place, side }) {
+    const { W, u } = this, h = even(9 * u), top = place === 'top', c = new Canvas(W, h), mid = top ? 3.25 * u : h - 3.25 * u, dark = 'rgba(8,10,13,0.86)', none = 'rgba(8,10,13,0)';
+    if (top) c.fade(dark, none, h * 0.35, h); else c.fade(none, dark, 0, h * 0.65);
+    const hf = head(2.4 * u), tf = text(2.9 * u), wf = text(2.1 * u), R = W - side - 1.6 * u, right = when ? widthOf(when, wf) : 0; let x = side + 1.6 * u;
+    const tag = (words, bg, ink) => { const w = Math.min(widthOf(words, hf), W * 0.3); c.rect(bg, x, mid - 1.75 * u, w + 2.2 * u, 3.5 * u); c.text(words, x + 1.1 * u, mid + 0.1 * u, hf, ink, { middle: true, max: w }); x += w + 2.2 * u; };
+    tag(channel, '#0d5c63', '#fff'); if (only) { x += 0.8 * u; tag(only, '#ffc857', '#14171b'); } x += 1.4 * u;
+    const room = R - x - (right ? right + 2.5 * u : 0); let t = title; if (widthOf(t, tf) > room) { while (t.length > 4 && widthOf(t + '…', tf) > room) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
+    c.text(t, x, mid, tf, '#fff', { middle: true, max: room }); if (when) c.text(when, R - right, mid, wf, '#ffc857', { middle: true });
+    return { ...this.glass(c), top };
+  }
+  // A see-through picture, ready to lay over a frame
+  glass(c) {
+    const W = c.width, h = c.height;
     const d = c.read(), cw = W / 2, y = new Uint8Array(W * h), ky = new Uint16Array(W * h), uv = [new Uint8Array(cw * h / 2), new Uint8Array(cw * h / 2)], kc = new Uint16Array(cw * h / 2); c.free();
     for (let j = 0, i = 0; j < h; j++) for (let x = 0; x < W; x++, i++) {
       const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], a = d[i * 4 + 3] / 255; ky[i] = 256 - a * 256; y[i] = (16 + 0.1826 * r + 0.6142 * g + 0.0620 * b) * a + 0.5;
@@ -106,6 +123,7 @@ class Graphics {
     return { h, y, ky, uv, kc };
   }
   bars(cfg) { return (cfg.tickerOn && this.tick ? this.barT : 0) + (cfg.messageOn && this.msg ? this.barM : 0); }   // how much of the bottom the ticker and message take
+  side(lift) { const { W, H } = this; return lift ? (W - Math.round(W * (H - lift) / H / 4) * 4) / 2 : 0; }                  // and the black it leaves on each side
   // The whole picture, a little smaller, so it ends where the ticker and message begin
   raise(f, lift) {
     if (!lift || !f) return f; const { W, H } = this, h = H - lift, w = Math.round(W * h / H / 4) * 4, S = W * H, o = Buffer.allocUnsafe(S * 1.5); o.fill(16, 0, S); o.fill(128, S);
@@ -116,7 +134,7 @@ class Graphics {
     one(0, W, H, w, h, (W - w) / 2); for (let p = 0; p < 2; p++) one(S + p * S / 4, W / 2, H / 2, w / 2, h / 2, (W - w) / 4); return o;
   }
   lay(frame, o, lift = 0) {
-    const { W } = this, S = W * this.H, H = this.H - lift, from = W * (H - o.h); for (let i = 0, n = o.y.length; i < n; i++) frame[from + i] = o.y[i] + (frame[from + i] * o.ky[i] >> 8);
+    const { W } = this, S = W * this.H, H = o.top ? o.h : this.H - lift, from = W * (H - o.h); for (let i = 0, n = o.y.length; i < n; i++) frame[from + i] = o.y[i] + (frame[from + i] * o.ky[i] >> 8);
     for (let p = 0; p < 2; p++) { const s = o.uv[p], b = S + p * S / 4 + H * W / 4 - s.length; for (let i = 0, n = s.length; i < n; i++) frame[b + i] = s[i] + (frame[b + i] * o.kc[i] >> 8); }
   }
   lineup(rows, pw, ph) {
