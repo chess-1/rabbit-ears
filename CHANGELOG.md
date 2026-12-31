@@ -1,5 +1,9 @@
 # Changes
 
+## 0.21.2
+- Darker glass, so the ticker, names, Coming up list and Up next are easy to read over bright videos
+- The ticker and message now sit right at the bottom of the screen
+
 ## 0.21.1
 - Fixed: Export stayed greyed out until the website had been used. It now finds what a website has saved by itself
 
