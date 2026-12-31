@@ -1,5 +1,10 @@
 # Changes
 
+## 0.16.1
+- The pictures in the control room move at full speed and are twice as sharp, on every channel
+- Fixed: a spatial channel's picture in the control room changed only once every 10 seconds
+- Spatial videos show how much data they need, in Mbps, in the running order
+
 ## 0.16.0
 - Local site storage, under Local website in Server settings: lets your website save things on this Mac, using a rabbit-ears.js file next to its index.html. Off until you turn it on, and off again when you pick another folder
 
