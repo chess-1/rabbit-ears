@@ -1,5 +1,8 @@
 # Changes
 
+## 0.21.1
+- Fixed: Export stayed greyed out until the website had been used. It now finds what a website has saved by itself
+
 ## 0.21.0
 - Export and Import for Local site storage, in Server settings: one file with everything your website has saved, to keep or to move to another Mac. A backup is checked before it is used, and you can go back to what was there before
 
