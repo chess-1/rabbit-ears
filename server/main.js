@@ -3,7 +3,7 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics } = require('./lib/graphics'), { isPicture } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Night, info: macInfo, lockSettings } = require('./lib/night'), pipes = require('./lib/pipes');
-const files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, tooWide } = require('./lib/site'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
+const files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
@@ -72,14 +72,14 @@ const siteState = () => { const c = S.site; if (!c.on) return 'off'; if (!hasInd
 async function openSite(p, free) {
   for (let i = 0; ; p++, i++) {
     if (p === CONTROL || p === port) { if (free) continue; throw new Refuse(`${p} is already used by Rabbit Ears. Pick another number.`); }
-    try { site.dir = S.site.folder; if (site.port !== p) await site.open(p); S.site.port = p; siteError = ''; return checkSite(); }
+    try { site.dir = S.site.folder; site.store(S.site.storage); if (site.port !== p) await site.open(p); S.site.port = p; siteError = ''; return checkSite(); }
     catch (e) { if (e.code !== 'EADDRINUSE') throw new Refuse('The website could not be opened.'); if (!free || i > 20) throw new Refuse(`Something else on this Mac is using ${p}. Pick another number.`); }
   }
 }
 async function siteFolder(f) {
   f = realFolder(f); if (tooWide(f)) throw new Refuse('Pick the folder that holds just your website, not your whole home folder.');
   if (!hasIndex(f)) throw new Refuse('There is no index.html in that folder. Pick the folder it is in.');
-  const first = !S.site.folder; S.site.folder = f; site.dir = f; if (first || S.site.on) { await openSite(S.site.port, first); S.site.on = true; }
+  const first = !S.site.folder; if (f !== S.site.folder) S.site.storage = false; S.site.folder = f; site.dir = f; site.store(S.site.storage); if (first || S.site.on) { await openSite(S.site.port, first); S.site.on = true; }
 }
 function readAddress(v) {
   v = String(v || '').trim(); if (!/^[a-z]+:\/\//i.test(v)) v = 'http://' + v;
@@ -215,7 +215,7 @@ const state = (id) => {
   plan.forEach((x, i) => { if (x.kind === 'video' && (i || p.wait) && !later.has(x.name)) later.set(x.name, x.start); });
   return {
     ch: ch.id, space: c.space, lock: { on: c.lock.on, hasPin: !!c.lock.hash }, upNext: p.wait && { title: p.title(p.wait.name), at: p.wait.until, from: p.wait.from }, tabs: TABS(), between: c.between, full: own().length >= MOST, only: own().length < 2, mac,
-    server: { name: S.name, web: S.web, findable: S.findable, startOnAir: S.startOnAir, autoCheck: S.autoCheck, tv: { on: S.tv.lock.on, hasPin: !!S.tv.lock.hash, each: S.tv.each }, address: here, addressAuto: !S.address, addressState: addressState(), network: a.length > 0, others: a.filter((x) => x !== here), cameras: cameras(), site: { on: S.site.on, folder: S.site.folder.replace(os.homedir() + '/', '~/'), port: S.site.port, host: new URL(here).hostname, url: siteUrl(), state: siteState(), error: siteError } }, update: updater.state(),
+    server: { name: S.name, web: S.web, findable: S.findable, startOnAir: S.startOnAir, autoCheck: S.autoCheck, tv: { on: S.tv.lock.on, hasPin: !!S.tv.lock.hash, each: S.tv.each }, address: here, addressAuto: !S.address, addressState: addressState(), network: a.length > 0, others: a.filter((x) => x !== here), cameras: cameras(), site: { on: S.site.on, folder: S.site.folder.replace(os.homedir() + '/', '~/'), port: S.site.port, host: new URL(here).hostname, url: siteUrl(), state: siteState(), error: siteError, storage: S.site.storage, helper: hasHelper(S.site.folder), helperError: site.helper ? site.helper.error : '' } }, update: updater.state(),
     name: c.name, plays: c.plays, status: m.status, program: m.program === 'videos' ? 'main' : m.program, mix: m.mix, fading: !!m.fade, fadeTo: m.fade ? (m.fade.end ? 'camera' : 'main') : null, fadeSeconds: c.fadeSeconds, notice: m.notice, onAirSeconds: Math.floor(m.onAirFrames / fps), viewers: ch.watching(), late: m.late,
     folder: ch.videoDir, shuffle: c.shuffle.on, playing: p.cur, playingTitle: p.cur && p.title(p.cur), elapsed: p.played / fps, length: cur && p.cur ? cur.seconds : 0, videos: (c.shuffle.on && later.size ? [...p.items].sort((a, b) => { const k = (x) => x.name === p.cur && !p.wait ? 0 : later.get(x.name) || 9e15; return k(a) - k(b); }) : p.items).map(({ name, seconds, bad }) => ({ name, seconds, bad, title: p.title(name), named: !!c.titles[name], about: p.about(name), at: later.get(name) })),
     pictures: { ...c.pictures, folders: c.pictures.folders.map((f) => ({ path: f, note: ch.slides.notes[f] || 'Looking for pictures' })), count: ch.slides.files.length, current: ch.slides.cur && path.basename(ch.slides.cur) },
@@ -331,6 +331,7 @@ const actions = {
     await checkAddress();
   },
   async siteOn(c, { value }) { if (!value) { S.site.on = false; site.close(); return; } if (!S.site.folder) throw new Refuse('Browse to your website folder first.'); await openSite(S.site.port); S.site.on = true; },
+  siteStorage(c, { value }) { if (value && !hasHelper(S.site.folder)) throw new Refuse('This website has no rabbit-ears.js file, so it has nothing to save with.'); S.site.storage = !!value; site.dir = S.site.folder; site.store(S.site.storage); if (value && S.site.on) return site.helper.get(); },
   async sitePort(c, { value }) { const p = +value; if (!Number.isInteger(p) || p < 1024 || p > 65535) throw new Refuse('Use a number from 1024 to 65535, like 8090.'); if (S.site.on) await openSite(p); else S.site.port = p; },
   siteFolder(c, { path: f }) { return siteFolder(String(f || '').trim().replace(/\/index\.html?$/i, '')); },
   async sitePick() { const [f] = await askFolder('Choose the folder with your index.html'); if (f) await siteFolder(f); },
@@ -350,7 +351,7 @@ const actions = {
 };
 // what can be pressed while the Preview tab is open: its own settings and the server's
 const TEXT = ['between', 'messageOn', 'speed', 'messageAdd', 'messageUse', 'messageRemove', 'tickerOn', 'tickerSpeed', 'sport', 'sportMove', 'lacrosse'];                            // the preview channel has its own message and ticker
-const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'reset', 'hide', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'sitePort', 'siteFolder', 'sitePick', 'web', 'tvOn', 'tvPin', 'tvEach', 'tvAgain', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
+const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'reset', 'hide', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'siteStorage', 'sitePort', 'siteFolder', 'sitePick', 'web', 'tvOn', 'tvPin', 'tvEach', 'tvAgain', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
  // How hard the Mac is working, in the log now and then
 function load() {
   const on = channels.filter((c) => c.mixer.status !== 'off'), up = channels.filter((c) => !c.asleep).length, late = channels.reduce((a, c) => a + c.mixer.late, 0), cpu = process.cpuUsage(load.was), secs = (Date.now() - load.at) / 1000, own_ = (cpu.user + cpu.system) / 1e4 / secs; load.was = process.cpuUsage(); load.at = Date.now();
