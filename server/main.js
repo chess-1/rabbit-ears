@@ -362,12 +362,12 @@ load.at = Date.now(); load.was = process.cpuUsage(); setTimeout(load, 120000).un
 // The pictures in the control room, sent as they are made: which one, its size, then the picture. One is left out when the page is behind.
 const MONITORS = ['program', 'videos', 'camera'];
 function live(req, res, id, of) {
-  const find = () => id === 'preview' ? extra() : byId(id), was = new Map(); let n = 0, awake = 0, at = performance.now(), timer; req.socket.setNoDelay(true);
+  const find = () => id === 'preview' ? extra() : byId(id), was = new Map(); let n = 0, awake = 0, at = performance.now(), timer, beat = 0; req.socket.setNoDelay(true);
   res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' }); res.flushHeaders();
   const put = (k, w, h, b) => { const o = Buffer.allocUnsafe(16); [k, w, h, b ? b.length : 0].forEach((x, i) => o.writeUInt32LE(x, i * 4)); res.write(o); if (b) res.write(b); };
   const go = () => {
     timer = setTimeout(go, Math.max(1, (at += 1000 / 30) - performance.now())); if (performance.now() - at > 500) at = performance.now(); const c = find(); n++; if (!c) return res.end();
-    if (Date.now() - awake > 1000) { awake = Date.now(); c.touch(); } if (res.writableLength > 1.5e6) return;
+    if (Date.now() - awake > 1000) { awake = Date.now(); c.touch(); } if (Date.now() - beat > 1000) { beat = Date.now(); put(9, 0, 0); } if (res.writableLength > 1.5e6) return;
     for (const o of of) {
       if (o !== 'program' && n % 2) continue; const k = MONITORS.indexOf(o), x = c.look(o);
       if (!x) { if (c.spatial && o !== 'camera' && c.mixer.status === 'live') { if (was.get(o) !== 'still') { was.set(o, 'still'); c.raw().then((b) => { if (b && was.get(o) === 'still' && !res.destroyed) put(k, 320, 180, b); }).catch(() => {}); } continue; } if (c.spatial && o !== 'camera' && c.mixer.off) { if (was.get(o) !== c.mixer.off) { was.set(o, c.mixer.off); put(k, 640, 360, shrink(c.mixer.off, c.W, c.H, 640, 360)); } continue; } if (was.get(o) !== '') { was.set(o, ''); put(k, 0, 0); } continue; }
