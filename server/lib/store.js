@@ -17,10 +17,10 @@ const channel = (over = {}) => ({
   between: { kind: 'dissolve', seconds: 1 },
   messageOn: false, messages: [], speed: 'Normal',
   tickerOn: true, tickerSpeed: 4, sports: ['nfl', 'nhl', 'lacrosse', 'mls'].map((id, i) => ({ id, on: i < 2, live: true, next: true, final: true })), lacrosse: { nll: true, pll: true, college: false },
-  offLook: 'bars', offText: 'Back soon', ...over
+  offLook: 'bars', offText: 'Back soon', public: false, ...over
 });
 const previewOf = (o = {}) => { const d = { on: false, seconds: 60, place: 'glass', next: true, lineup: true, list: 60, music: { on: false, kind: 'hits', station: null, volume: 1 }, title: '', pick: {} }; const c = channel(), k = o.clips; if (k && ![60, 120, 180, 300].includes(k.list)) k.list = 60; return { ...c, ...o, id: 'preview', plays: 'preview', name: o.name || 'Preview', camera: null, tickerOn: !!o.tickerOn, messageOn: !!o.messageOn, offLook: 'bars', offText: 'Clips start soon', between: { ...c.between, ...o.between }, clips: { ...d, ...o.clips, music: { ...d.music, ...(o.clips || {}).music } } }; };
-const server = () => ({ name: os.hostname().replace(/\.(local|lan|home)$/i, '').replace(/-/g, ' ') || 'Rabbit Ears', height: 720, address: '', brand: '', site: { on: false, folder: '', port: 8090, storage: false, saves: '', kept: '' }, night: { idle: 0, nightly: false, at: '23:00' }, hide: false, web: true, findable: true, startOnAir: true, cameras: [], updateRepo: 'chess-1/rabbit-ears', updateToken: '', autoCheck: true, tv: { id: 'tv', each: false, lock: { on: false, salt: '', hash: '', version: '' } } });
+const server = () => ({ name: os.hostname().replace(/\.(local|lan|home)$/i, '').replace(/-/g, ' ') || 'Rabbit Ears', height: 720, address: '', brand: '', public: { on: false, port: 8443, how: 'ip', name: '', quality: 'normal', pick: {} }, site: { on: false, folder: '', port: 8090, storage: false, saves: '', kept: '' }, night: { idle: 0, nightly: false, at: '23:00' }, hide: false, web: true, findable: true, startOnAir: true, cameras: [], updateRepo: 'chess-1/rabbit-ears', updateToken: '', autoCheck: true, tv: { id: 'tv', each: false, lock: { on: false, salt: '', hash: '', version: '' } } });
 
 // Settings from version 0.3 and earlier had one channel. The old file is left alone so going back still works.
 function fromOld(o) {
@@ -37,7 +37,7 @@ function read(f) {
 }
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 }); fs.mkdirSync(videoDir, { recursive: true });
 let cfg = null;
-if (fs.existsSync(file)) { const o = read(file); if (o && Array.isArray(o.channels) && o.channels.length) { const d = channel({ space: { on: false, minutes: 30 } }); cfg = { resume: null, ...o, server: { ...server(), ...o.server, site: { ...server().site, ...(o.server || {}).site }, night: { ...server().night, ...(o.server || {}).night }, tv: { ...server().tv, ...(o.server || {}).tv } }, channels: o.channels.map((c) => ({ ...d, ...c, pictures: { ...d.pictures, ...c.pictures }, space: c.space && c.space.on ? { ...d.space, ...c.space } : d.space, lock: { ...d.lock, ...c.lock }, shuffle: { ...d.shuffle, done: [], ...c.shuffle } })) }; } }
+if (fs.existsSync(file)) { const o = read(file); if (o && Array.isArray(o.channels) && o.channels.length) { const d = channel({ space: { on: false, minutes: 30 } }); cfg = { resume: null, ...o, server: { ...server(), ...o.server, site: { ...server().site, ...(o.server || {}).site }, public: { ...server().public, ...(o.server || {}).public }, night: { ...server().night, ...(o.server || {}).night }, tv: { ...server().tv, ...(o.server || {}).tv } }, channels: o.channels.map((c) => ({ ...d, ...c, pictures: { ...d.pictures, ...c.pictures }, space: c.space && c.space.on ? { ...d.space, ...c.space } : d.space, lock: { ...d.lock, ...c.lock }, shuffle: { ...d.shuffle, done: [], ...c.shuffle } })) }; } }
 else if (fs.existsSync(oldFile)) { const o = read(oldFile); if (o) cfg = fromOld(o); }
 cfg ||= { server: server(), channels: [channel()], resume: null };
 if (['chhess/home-channel', 'chhess/rabbit-ears'].includes(cfg.server.updateRepo)) { cfg.server.updateRepo = 'chess-1/rabbit-ears'; cfg.server.updateToken = ''; }
