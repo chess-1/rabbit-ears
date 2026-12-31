@@ -23,13 +23,14 @@ class Channel {
     this.drawMessages(); this.drawScores(); this.ready = this.drawOff(); if (this.playlist) this.playlist.asleep = true; this.useCamera(cfg.camera); this.timer = setInterval(() => this.mind(), 500); if (AWAKE) this.touch();
   }
   // Making pictures is the heavy work, so it is done only while someone watches, here or in the control room, or while a camera is on.
-  touch() { this.touched = Date.now(); if (!this.asleep || this.closed) return; this.mind(); this.asleep = false; let back = BACK; if (this.playlist) { back = this.playlist.unrest(); if (this.mixer.status !== 'live' || this.main !== this.playlist) back = BACK; } this.useCamera(this.cfg.camera); this.mixer.wake(back); if (this.onWake) this.onWake(); }
+  touch() { this.touched = Date.now(); if (!this.asleep || this.closed || this.spatial) return; this.mind(); this.asleep = false; let back = BACK; if (this.playlist) { back = this.playlist.unrest(); if (this.mixer.status !== 'live' || this.main !== this.playlist) back = BACK; } this.useCamera(this.cfg.camera); this.mixer.wake(back); if (this.onWake) this.onWake(); }
   mind() {
     const t = performance.now(), n = Math.floor((t - this.since) * this.fps / 1000), live = this.mixer.status === 'live', list = this.main === this.playlist;
     if (this.asleep) { this.since += n * 1000 / this.fps; if (live) { this.mixer.onAirFrames += n; if (list) { this.playlist.coast(n); if (!this.playlist.canRest) this.touch(); } } return; }
-    this.since = t; if (AWAKE || Date.now() - this.touched < LINGER || this.onCamera || live && list && !this.playlist.canRest) return;
+    this.since = t; if (!this.spatial && (AWAKE || Date.now() - this.touched < LINGER || this.onCamera || live && list && !this.playlist.canRest)) return;
     this.camWas = this.camera ? this.camera.state : ''; this.asleep = true; if (this.playlist) this.playlist.rest(); if (this.clips) this.clips.reset(); if (this.camera) this.camera.stop(); this.mixer.camera = null; this.mixer.sleep();
   }
+  get spatial() { return this.cfg.plays === 'spatial'; }   // for Apple Vision Pro only: it plays the original files itself, in step with the clock, so nothing is made here
   get main() { return this.clips || (this.cfg.plays === 'pictures' ? this.slides : this.playlist); }
   get camera() { return this.mixer.camera; }
   get onCamera() { return this.mixer.mix > 0 || !!this.mixer.fade; }
@@ -41,14 +42,14 @@ class Channel {
     const c = this.server.cameras.find((x) => x.id === id); this.cfg.camera = c ? id : null;
     if (c && !this.asleep) this.mixer.camera = new Camera({ link: c.link, name: c.name, w: this.W, h: this.H, fps: this.fps });
   }
-  setPlays(kind) { this.cfg.plays = kind; this.mixer.setMain(this.main); }
+  setPlays(kind) { this.cfg.plays = kind; this.mixer.mix = 0; this.mixer.fade = null; const live = this.mixer.status !== 'off'; this.mixer.setMain(this.main); if (this.spatial) { this.useCamera(null); this.mind(); if (live && !this.playlist.cur) this.playlist.play(); } }
   // wait for something to play, then go on air
   async goOnAir(back) {
     await this.ready; for (let i = 0; i < 40 && !this.main.playable.length; i++) await new Promise((r) => setTimeout(r, 250));
     if (this.closed || !this.main.playable.length || this.mixer.status !== 'off') return;
     this.mixer.start(); if (back && back.name && this.main === this.playlist) { if (back.wait) this.playlist.playAfter(back.name); else this.playlist.play(back.name, back.at); }
   }
-  get showing() { const m = this.mixer; return m.mix >= 1 || m.fade && m.fade.end === 1 ? 'camera' : this.cfg.plays; }
+  get showing() { const m = this.mixer; return this.spatial ? 'videos' : m.mix >= 1 || m.fade && m.fade.end === 1 ? 'camera' : this.cfg.plays; }
   // What the guide shows: now and the next few hours, worked out from the running order.
   guide(now = Date.now(), hours = 5) {
     const m = this.mixer, base = { id: this.id, name: this.cfg.name, status: m.status }, whole = (kind, title) => ({ ...base, items: [{ kind, title }] });
@@ -61,6 +62,13 @@ class Channel {
     if (!items.length) return whole('off', 'Nothing to play yet');
     return { ...base, items };
   }
+  // What the headset should play this moment, and how far in
+  playing(now = Date.now()) {
+    const p = this.playlist, [a, b] = this.mixer.status === 'live' ? p.schedule(now, now + 48 * 3600e3, 2) : []; if (!a) return { on: false, now };
+    const v = (x) => x && { title: p.title(x.name), about: p.about(x.name), name: x.name, start: x.start, end: x.end };
+    return a.kind === 'next' ? { on: true, now, wait: a.end, video: v(b) } : { on: true, now, at: Math.max(0, (now - a.start) / 1000), video: v(a) };
+  }
+  async raw() { const p = this.playlist, n = p.wait ? p.wait.name : p.cur, i = n && p.items.find((x) => x.name === n); if (!i) return null; if (this.rawAt && Date.now() - this.rawAt < 10000) return this.rawPic; this.rawAt = Date.now(); return this.rawPic = await grab(path.join(p.dir, n), p.wait ? i.seconds / 4 : p.played / this.fps); }
   async thumb() {
     if (this.asleep) {
       if (this.pic && Date.now() - this.picAt < 60000) return this.pic; if (this.clips) { const c = this.clips.used()[0]; return c ? c.thumb() : null; }

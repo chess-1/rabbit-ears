@@ -2,7 +2,7 @@
 // The running order: every video in the folder, in your order, looping back to the top.
 const fs = require('fs'), path = require('path');
 const { spawn } = require('child_process'), { Decoder, probe, FFMPEG } = require('./decoder');
-const TYPES = new Set(['.mp4', '.m4v', '.mov', '.mkv', '.avi', '.wmv', '.asf', '.webm', '.flv', '.mpg', '.mpeg', '.vob', '.ts', '.mts', '.m2ts', '.3gp', '.ogv', '.divx', '.mxf']);
+const TYPES = new Set(['.mp4', '.m4v', '.mov', '.mkv', '.avi', '.wmv', '.asf', '.webm', '.flv', '.mpg', '.mpeg', '.vob', '.ts', '.mts', '.m2ts', '.3gp', '.ogv', '.divx', '.mxf', '.aivu']);
 
 // When a video that is ready at this moment may start: the next quarter hour, say. Up to a minute late still counts, since the clock reads the same.
 // (unless the last video began in that same minute: then it is the next one's turn to wait).
@@ -38,7 +38,7 @@ class Playlist {
         // wait until a file has stopped growing before using it
         if (this.sizes.get(name) !== key && Date.now() - mtimeMs < 4000) { this.sizes.set(name, key); continue; }
         const p = await probe(path.join(this.dir, name));
-        this.items.push({ name, seconds: p.seconds, audio: p.audio, big: p.big, bad: !p.ok });
+        this.items.push({ name, seconds: p.seconds, audio: p.audio, big: p.big, bad: !p.ok && !(p.seconds && path.extname(name).toLowerCase() === '.aivu') });   // Apple Immersive video: only the headset has to understand it
       }
       const rank = (n) => { const i = this.cfg.order.indexOf(n); return i < 0 ? 1e9 : i; };
       this.items.sort((a, b) => rank(a.name) - rank(b.name));
