@@ -2,7 +2,7 @@
 // The door to the internet. A program of its own that is not allowed to read files or start programs (see lib/public.js). It speaks HTTPS,
 // turns away anything that is not one of the few things a viewer asks for, and passes the rest on. It never sees the control room.
 const https = require('https'), http = require('http');
-const OK = /^\/(|logo\.svg|icon\.(svg|png)|brand\.png|hls\.js|font\/(400|600|head)|api\/(guide|up|login|swap|logout|unlock|lock|ready\/[a-z0-9]{1,40})|ch\/[a-z0-9]{1,40}\/(live\.m3u8|thumb\.jpg|s\d{1,20}\.ts))$/, POSTS = /^\/api\/(login|swap|logout|unlock|lock)$/;
+const OK = /^\/(|logo\.svg|icon\.(svg|png)|brand\.png|hls\.js|font\/(400|600|head)|api\/(guide|up|away|login|swap|logout|unlock|lock|ready\/[a-z0-9]{1,40})|ch\/[a-z0-9]{1,40}\/(live\.m3u8|thumb\.jpg|s\d{1,20}\.ts))$/, POSTS = /^\/api\/(login|swap|logout|unlock|lock)$/;
 const HEAD = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin', 'X-Robots-Tag': 'noindex, nofollow', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' };
 const PASS = ['content-type', 'content-length', 'cache-control', 'set-cookie', 'content-security-policy'], agent = new http.Agent({ keepAlive: true, maxSockets: 200 });
 let socketPath, server; const seen = new Map(), open = new Map();

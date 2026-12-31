@@ -7,6 +7,8 @@ const cookie = (req, name) => { for (const p of String(req.headers.cookie || '')
 const PASS = '__Host-re', keepPass = (v, age) => `${PASS}=${v}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;
 const device = (ua) => { ua = String(ua || ''); const m = /^RabbitEars\/[\d.]+ \(([\w ]{2,20})\)/.exec(ua); if (m) return `Rabbit Ears on ${m[1]}`; const on = /iPhone/.test(ua) ? 'an iPhone' : /iPad/.test(ua) ? 'an iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'a Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'a Chromebook' : /Linux/.test(ua) ? 'Linux' : ''; const by = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ''; return by && on ? `${by} on ${on}` : by || (on ? on[0].toUpperCase() + on.slice(1) : 'A device'); };
 
+// The short code people compare: twelve letters and numbers out of the key, without the ones that look alike
+const short = (pin) => { const v = pin.readBigUInt64BE(0), a = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; let t = ''; for (let i = 0; i < 12; i++) t += (i && i % 4 === 0 ? '-' : '') + a[Number(v >> BigInt(59 - 5 * i) & 31n)]; return t; };
 // A smaller copy of a channel's stream, made only while someone outside watches it
 const SIZES = { small: ['scale=-2:480', '1000k', '96k'], normal: ['scale=-2:720', '2200k', '128k'] };
 class Smaller {
@@ -39,7 +41,7 @@ class Public {
     if (p === '/api/swap') { const b = await body(); return enter(accounts.swap({ ticket: b.ticket, id: b.id, from })); }
     const pass = cookie(req, PASS), me = accounts.check(pass); if (p === '/') return this.page(res, me ? 'watch.html' : 'login.html');
     if (!me) return send(res, 401, { error: 'Sign in first.', login: true }); if (p === '/api/logout') { accounts.leave(pass); res.setHeader('Set-Cookie', keepPass('', 0)); return send(res, 200, { ok: true }); }
-    if (p === '/hls.js') return this.hls(res); if (p === '/api/guide') return send(res, 200, { ...this.guide(req), me: { name: me.a.name, until: me.a.until || undefined } });
+    if (p === '/api/away') return send(res, 200, { ...this.away(), home: this.home() }); if (p === '/hls.js') return this.hls(res); if (p === '/api/guide') return send(res, 200, { ...this.guide(req), me: { name: me.a.name, until: me.a.until || undefined } });
     if (p === '/api/unlock' || p === '/api/lock') return this.unlock(req, res, p === '/api/lock', `out ${me.a.id}`);
     if ((m = /^\/api\/ready\/([a-z0-9]+)$/.exec(p))) { const c = this.get(m[1]); if (c && this.may(c, req)) { c.touch(); this.stream(c); } return send(res, 200, { ok: true }); }
     if ((m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|thumb\.jpg|s\d+\.ts)$/.exec(p))) {
@@ -69,7 +71,7 @@ class Public {
   }
   stop() { this.runs++; this.state_ = 'off'; this.reach = 'unknown'; clearInterval(this.every); const p = this.door; this.door = null; if (p) p.kill('SIGKILL'); if (this.server) { this.server.close(); this.server.closeAllConnections(); } this.server = null; for (const s of this.small.values()) s.close(); this.small.clear(); }
   async mind() { const was = this.ip; await this.findIp(); const c = await this.certificate().catch(() => null); if (c && c.fresh && this.door) this.door.send({ key: c.key, cert: c.cert }); if (this.ip !== was) console.log('The home address changed.'); this.look(); }
-  async findIp() { if (process.env.PUBLIC_IP !== undefined) { this.ip = process.env.PUBLIC_IP; return; } for (const u of ['https://api.ipify.org', 'https://checkip.amazonaws.com']) { try { const t = (await (await fetch(u, { signal: AbortSignal.timeout(5000), redirect: 'error' })).text()).trim(); if (net.isIP(t)) { this.ip = t; return; } } catch {} } }
+  async findIp() { if (process.env.PUBLIC_IP !== undefined) { this.ip = process.env.PUBLIC_IP; this.ipAt = Date.now(); return; } for (const u of ['https://api.ipify.org', 'https://checkip.amazonaws.com']) { try { const t = (await (await fetch(u, { signal: AbortSignal.timeout(5000), redirect: 'error' })).text()).trim(); if (net.isIP(t)) { this.ip = t; this.ipAt = Date.now(); return; } } catch {} } }
   get host() { return this.cfg.how === 'name' ? this.cfg.name : this.ip; }
   get url() { const h = this.host; return h ? `https://${h.includes(':') ? `[${h}]` : h}${this.cfg.port === 443 ? '' : ':' + this.cfg.port}` : ''; }
   // Knock from in here. Many home routers don't let you reach your own address from inside, so no answer doesn't mean it is closed
@@ -78,10 +80,18 @@ class Public {
   async certificate() {
     fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 }); const f = (n) => path.join(this.dir, n), names = [this.cfg.how === 'name' && this.cfg.name, this.ip, 'localhost', '127.0.0.1'].filter(Boolean), read = () => ({ key: fs.readFileSync(f('key.pem'), 'utf8'), cert: fs.readFileSync(f('cert.pem'), 'utf8') });
     try { const c = read(), x = new crypto.X509Certificate(c.cert); if (Date.parse(x.validTo) - Date.now() > 30 * 864e5 && names.every((n) => net.isIP(n) ? x.checkIP(n) : x.checkHost(n))) return c; } catch {}
-    const { privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }); fs.writeFileSync(f('key.pem'), privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 }); let d = 0, i = 0;
+    // the key stays the same when the address changes: the apps know this server by it
+    try { if (crypto.createPrivateKey(fs.readFileSync(f('key.pem'))).asymmetricKeyDetails.namedCurve !== 'prime256v1') throw 0; } catch { const { privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }); fs.writeFileSync(f('key.pem'), privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 }); } let d = 0, i = 0;
     fs.writeFileSync(f('make.cnf'), `[req]\ndistinguished_name=n\nx509_extensions=v\nprompt=no\n[n]\nCN=Rabbit Ears\n[v]\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=${names.map((n) => net.isIP(n) ? `IP.${++i}:${n}` : `DNS.${++d}:${n}`).map((x) => x.replace(/^(IP|DNS)\.\d+:/, '$1:')).join(',')}\n`);
     await new Promise((ok, no) => execFile(OPENSSL, ['req', '-new', '-x509', '-key', f('key.pem'), '-config', f('make.cnf'), '-days', '397', '-sha256', '-out', f('cert.pem')], (e, a, b) => e ? no(new Error('No certificate. ' + b)) : ok())); return { ...read(), fresh: true };
   }
-  state() { const { on, port, how, name, quality } = this.cfg; return { on, port, how, name, quality, state: this.state_, error: this.error, url: on ? this.url : '', ip: this.ip, reach: this.reach }; }
+  // ---- for the apps: where to find this server from outside, and proof that it is this one
+  get identity() {
+    try { const pem = fs.readFileSync(path.join(this.dir, 'key.pem'), 'utf8'); if (this.pem !== pem) { const key = crypto.createPrivateKey(pem), j = crypto.createPublicKey(key).export({ format: 'jwk' }), raw = Buffer.concat([Buffer.from([4]), Buffer.from(j.x, 'base64url'), Buffer.from(j.y, 'base64url')]), pin = crypto.createHash('sha256').update(raw).digest(); this.pem = pem; this.me = { key, raw: raw.toString('base64'), pin: pin.toString('hex'), code: short(pin) }; } return this.me; } catch { return null; }
+  }
+  // Every address that leads here, the one picked in settings first
+  get hosts() { const { how, name } = this.cfg; return [...new Set(how === 'name' ? [name, this.ip] : [this.ip, name])].filter(Boolean); }
+  away(nonce) { const on = !!this.cfg.on && this.state_ === 'on', me = this.identity, o = { on, port: this.cfg.port, hosts: on ? this.hosts : [] }; if (me && /^[0-9a-f]{32,64}$/.test(nonce || '')) { o.key = me.raw; o.sig = crypto.sign('sha256', Buffer.from('Rabbit Ears, this is home: ' + nonce), me.key).toString('base64'); } return o; }
+  state() { const { on, port, how, name, quality } = this.cfg; return { on, port, how, name, quality, state: this.state_, error: this.error, url: on ? this.url : '', ip: this.ip, reach: this.reach, at: this.ipAt || 0, code: on && this.identity ? this.identity.code : '' }; }
 }
 module.exports = { Public };
