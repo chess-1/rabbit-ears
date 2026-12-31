@@ -1,5 +1,8 @@
 # Changes
 
+## 0.26.2
+- Smooth again: channels are made at 720p unless you choose 1080p. At 1080p, two channels at once were too much for the Mac and pictures were skipped
+
 ## 0.26.1
 - Fixed: signing in on the web page sometimes did nothing until the page was refreshed
 
