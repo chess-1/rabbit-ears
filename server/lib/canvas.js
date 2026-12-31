@@ -33,11 +33,23 @@ class Canvas {
   fade(top, bottom, y0, y1) { const s = CK.Shader.MakeLinearGradient([0, y0], [0, y1], [CK.parseColorString(top), CK.parseColorString(bottom)], null, CK.TileMode.Clamp); this.paint.setColor(CK.BLACK); this.paint.setShader(s); this.c.drawRect(CK.XYWHRect(0, 0, this.width, this.height), this.paint); this.paint.setShader(null); s.delete(); }
   pixels(rgba) { this.c.writePixels(rgba, this.width, this.height, 0, 0, CK.AlphaType.Unpremul, CK.ColorType.RGBA_8888, CK.ColorSpace.SRGB); }
   stamp(rgba, x, y, w, h) { this.c.writePixels(rgba, w, h, Math.round(x), Math.round(y), CK.AlphaType.Unpremul, CK.ColorType.RGBA_8888, CK.ColorSpace.SRGB); }
-  // the bunny and the name, from the logo file, with the right edge at x. It is drawn for the teal background
+  // a rounded box: one color, or from the first to the last down the box, and a thin line just inside its edge
+  round(x, y, w, h, r, colors, line, wide = 1) {
+    const box = CK.RRectXY(CK.XYWHRect(x, y, w, h), r, r); colors = [colors].flat(); let s = null;
+    if (colors.length > 1) { s = CK.Shader.MakeLinearGradient([x, y], [x + w * 0.35, y + h], colors.map((k) => CK.parseColorString(k)), null, CK.TileMode.Clamp); this.paint.setColor(CK.BLACK); this.paint.setShader(s); this.c.drawRRect(box, this.paint); this.paint.setShader(null); s.delete(); } else if (colors[0]) this.c.drawRRect(box, this.color(colors[0]));
+    if (line) { const k = this.color(line); k.setStyle(CK.PaintStyle.Stroke); k.setStrokeWidth(wide); this.c.drawRRect(CK.RRectXY(CK.XYWHRect(x + wide / 2, y + wide / 2, w - wide, h - wide), r - wide / 2, r - wide / 2), k); k.setStyle(CK.PaintStyle.Fill); }
+  }
+  // a small picture with round corners
+  card(rgba, x, y, w, h, r, pw, ph) {
+    const im = CK.MakeImage({ width: pw, height: ph, alphaType: CK.AlphaType.Unpremul, colorType: CK.ColorType.RGBA_8888, colorSpace: CK.ColorSpace.SRGB }, rgba, pw * 4); if (!im) return;
+    this.c.save(); this.c.clipRRect(CK.RRectXY(CK.XYWHRect(x, y, w, h), r, r), CK.ClipOp.Intersect, true); this.c.drawImageRectOptions(im, CK.XYWHRect(0, 0, pw, ph), CK.XYWHRect(x, y, w, h), CK.FilterMode.Linear, CK.MipmapMode.None, this.color('#000')); this.c.restore(); im.delete();
+  }
+  clear() { this.c.clear(CK.TRANSPARENT); }
+  // the bunny and the name, from the logo file, with the right edge at x. The bunny sits on its own teal tile
   logo(x, y, h) {
     const words = /<path transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)" fill="#ffffff" d="([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, '..', 'public', 'logo.svg'), 'utf8')), c = this.c, W = '#ffffff', T = '#0d5c63';
     const box = (color, a, b, w, t, r) => c.drawRRect(CK.RRectXY(CK.XYWHRect(a, b, w, t), r, r), this.color(color)), ear = (color, a, w, t, turn) => { c.save(); c.rotate(turn, a, 60); c.drawOval(CK.XYWHRect(a - w, 60 - t, w * 2, t * 2), this.color(color)); c.restore(); }, shape = (d) => { const p = CK.Path.MakeFromSVGString(d); if (p) { c.drawPath(p, this.color(W)); p.delete(); } };
-    c.save(); c.translate(x - 572.2 * h / 100, y); c.scale(h / 100, h / 100); c.save(); c.scale(0.5, 0.5);
+    c.save(); c.translate(x - 572.2 * h / 100, y); c.scale(h / 100, h / 100); c.save(); c.scale(0.5, 0.5); box(T, 0, 0, 200, 200, 44);
     for (const [a, turn] of [[74, -20], [126, 20]]) { ear(W, a, 15, 42, turn); ear('#ff9db0', a, 6, 28, turn); } box(W, 38, 88, 124, 80, 20); box(T, 50, 100, 100, 56, 11); shape('M89 111 Q88 111 88 113 V143 Q88 146 91 145 L116 130 Q118 128 116 126 L91 111 Q90 110 89 111 Z'); c.restore();
     if (words) { c.translate(+words[1], +words[2]); c.scale(+words[3], +words[3]); shape(words[4]); } c.restore();
   }

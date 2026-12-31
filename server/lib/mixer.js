@@ -73,7 +73,7 @@ class Mixer {
     const out = this.pool.pop() || Buffer.allocUnsafe(this.frameBytes);
     frame.copy(out);
     if (live && this.mix <= 0 && this.main.paint) this.main.paint(out);
-    if (live) this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tickerSpeed: this.cfg.tickerSpeed, tag });
+    if (live) this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tickerSpeed: this.cfg.tickerSpeed, tag, glass: this.graphics.isGlass(this.cfg) });
     this.out = out;
     const p = this.enc; if (!p || !this.into.writable || p.exitCode !== null) return;
     this.waiting++;

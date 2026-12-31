@@ -87,4 +87,4 @@ class Slides {
   }
   close() { clearInterval(this.timer); this.reset(); }
 }
-module.exports = { Slides, turn };
+module.exports = { Slides, turn, render };
