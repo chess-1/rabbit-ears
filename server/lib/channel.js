@@ -14,7 +14,7 @@ const LINGER = +process.env.LINGER || 20000, AWAKE = process.env.AWAKE === '1'; 
 
 class Channel {
   constructor({ cfg, server, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder, sources, onWake }) {
-    Object.assign(this, { cfg, server, scores, save, W, H, fps, id: cfg.id, viewers: new Map(), preview: !!sources, asleep: true, touched: 0, since: performance.now(), onWake });
+    Object.assign(this, { cfg, server, scores, save, W, H, fps, encoder, id: cfg.id, viewers: new Map(), preview: !!sources, asleep: true, touched: 0, since: performance.now(), onWake });
     this.image = path.join(dataDir, 'off-air-' + cfg.id); this.dir = path.join(tmp, cfg.id); fs.mkdirSync(this.dir, { recursive: true });
     this.graphics = new Graphics(W, H);
     if (sources) this.clips = new Clips({ cfg, sources, w: W, h: H, fps, graphics: this.graphics });
@@ -68,8 +68,15 @@ class Channel {
     const v = (x) => x && { title: p.title(x.name), about: p.about(x.name), name: x.name, start: x.start, end: x.end };
     return a.kind === 'next' ? { on: true, now, wait: a.end, video: v(b) } : { on: true, now, at: Math.max(0, (now - a.start) / 1000), video: v(a) };
   }
-  async raw() { const p = this.playlist, n = p.wait ? p.wait.name : p.cur, i = n && p.items.find((x) => x.name === n); if (!i) return null; if (this.rawAt && Date.now() - this.rawAt < 10000) return this.rawPic; this.rawAt = Date.now(); return this.rawPic = await grab(path.join(p.dir, n), p.wait ? i.seconds / 4 : p.played / this.fps); }
+  // The off-air picture as a short video that repeats, so the headset can show it wherever it shows the channel
+  offClip() {
+    const f = this.mixer.off; if (!f) return Promise.resolve(null); if (this.offOf === f) return this.offMade; this.offOf = f;
+    this.offKey = require('crypto').createHash('sha256').update(f).digest('hex').slice(0, 12); const out = path.join(this.dir, `off-${this.offKey}.mp4`);
+    return this.offMade = new Promise((ok) => { const p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${this.W}x${this.H}`, '-r', '5', '-i', 'pipe:0', '-vf', 'loop=149:1:0', '-c:v', this.encoder, '-b:v', '1500k', '-g', '5', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', out], { stdio: ['pipe', 'ignore', 'ignore'] }); p.on('error', () => ok(null)); p.on('close', (c) => { if (c) this.offOf = null; ok(c ? null : out); }); p.stdin.on('error', () => {}); p.stdin.end(f); });
+  }
+  async raw() { if (this.mixer.status !== 'live') return this.mixer.off && this.mixer.small(this.mixer.off); const p = this.playlist, n = p.wait ? p.wait.name : p.cur, i = n && p.items.find((x) => x.name === n); if (!i) return null; if (this.rawAt && Date.now() - this.rawAt < 10000) return this.rawPic; this.rawAt = Date.now(); return this.rawPic = await grab(path.join(p.dir, n), p.wait ? i.seconds / 4 : p.played / this.fps); }
   async thumb() {
+    if (this.picFor !== this.mixer.status) { this.pic = null; this.picFor = this.mixer.status; }
     if (this.asleep) {
       if (this.pic && Date.now() - this.picAt < 60000) return this.pic; if (this.clips) { const c = this.clips.used()[0]; return c ? c.thumb() : null; }
       return this.finding ||= (async () => {

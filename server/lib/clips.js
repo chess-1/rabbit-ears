@@ -2,6 +2,7 @@
 // The Preview channel: short pieces from the other channels, chosen as it goes.
 // It answers the same calls as the video list, so the mixer doesn't care which one it is playing.
 const path = require('path'), { Decoder } = require('./decoder'), { Slides } = require('./slides'), { still } = require('./playlist');
+const ONLY = 'Only on Apple Vision Pro';            // a spatial channel's clips are shown flat here, with this beside the name
 const mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const clock = (t) => { const d = new Date(t), hm = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); return whichDay(d) ? whichDay(d) + ' ' + hm : hm; };
 const whichDay = (d) => { const n = new Date(), day = (x) => Math.round(new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime() / 864e5), away = day(d) - day(n); return away < 1 || d - n < 6 * 3600e3 ? '' : away === 1 ? 'tomorrow' : d.toLocaleDateString('en-US', away < 7 ? { weekday: 'long' } : { month: 'short', day: 'numeric' }); };
@@ -49,14 +50,14 @@ class Clips {
     return !x ? '' : x.start <= now ? 'On now' : plays(x.start);
   }
   label() {
-    const c = this.now, title = c.title || c.ch.playlist.title(c.name), when = this.o.next ? this.when(c) : '', key = [c.ch.cfg.name, title, when].join('\n');
-    if (key !== c.key) { c.key = key; c.over = this.graphics.clip({ channel: c.ch.cfg.name, title, when }); }
+    const c = this.now, title = c.title || c.ch.playlist.title(c.name), when = this.o.next ? this.when(c) : '', only = c.ch.spatial ? ONLY : '', key = [c.ch.cfg.name, title, when, only].join('\n');
+    if (key !== c.key) { c.key = key; c.over = this.graphics.clip({ channel: c.ch.cfg.name, title, when, only }); }
   }
   // One line for every channel, in guide order: what is on, and what comes after it.
   lineup(c) {
     const now = Date.now(), W = Math.round(this.w * 0.124 / 2) * 2, H = Math.round(W * 9 / 32) * 2;
     const rows = this.used().map((ch) => {
-      const name = ch.cfg.name; if (ch.showing !== 'videos') return { name, title: ch.guide().items[0].title, a: 'On now', b: ch.showing === 'pictures' ? 'All day' : 'Live', then: '' };
+      const name = ch.cfg.name + (ch.spatial ? ', only on Apple Vision Pro' : ''); if (ch.showing !== 'videos') return { name, title: ch.guide().items[0].title, a: 'On now', b: ch.showing === 'pictures' ? 'All day' : 'Live', then: '' };
       const p = ch.playlist, [x, y] = p.schedule(now, now + 60 * 864e5, 6).filter((i) => i.kind === 'video'); if (!x) return null; const on = x.start <= now;
       return { name, title: p.title(x.name), a: on ? 'On now' : clock(x.start), b: on ? 'until ' + clock(x.end) : 'until ' + clock(x.end), then: y && y.name !== x.name ? `Then ${p.title(y.name)} at ${clock(y.start)}` : '', file: path.join(p.dir, x.name), seconds: x && p.items.find((i) => i.name === x.name).seconds };
     }).filter(Boolean);

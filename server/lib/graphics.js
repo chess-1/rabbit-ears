@@ -91,10 +91,11 @@ class Graphics {
     const s = toYuv(c); return Buffer.concat([s.y, s.u, s.v]);
   }
   // The preview channel: which channel, which video, and when all of it is on. Laid over the clip, see through at the top.
-  clip({ channel, title, when }) {
+  clip({ channel, title, when, only }) {
     const { W, H, u } = this, h = Math.round(H * 0.25) * 2, c = new Canvas(W, h), base = h - 5 * u; c.fade('rgba(8,10,13,0)', 'rgba(8,10,13,0.86)', 0, h * 0.8);
     const hf = head(2.7 * u), tf = text(5.2 * u), wf = text(2.5 * u), right = when ? widthOf(when, wf) : 0, room = W - 10 * u - (right ? right + 4 * u : 0), tag = Math.min(widthOf(channel, hf), W * 0.6), top = base - 9.6 * u;
     c.rect('#0d5c63', 5 * u, top, tag + 2.2 * u, 3.8 * u); c.text(channel, 6.1 * u, top + 2 * u, hf, '#fff', { middle: true, max: tag });
+    if (only) { const x = 5 * u + tag + 3 * u, w = widthOf(only, hf); c.rect('#ffc857', x, top, w + 2.2 * u, 3.8 * u); c.text(only, x + 1.1 * u, top + 2 * u, hf, '#14171b', { middle: true }); }
     let t = title; if (widthOf(t, tf) > room * 1.15) { while (t.length > 4 && widthOf(t + '…', tf) > room * 1.1) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
     c.text(t, 5 * u, base, tf, '#fff', { max: room }); if (when) c.text(when, W - 5 * u - right, base, wf, '#ffc857');
     const d = c.read(), cw = W / 2, y = new Uint8Array(W * h), ky = new Uint16Array(W * h), uv = [new Uint8Array(cw * h / 2), new Uint8Array(cw * h / 2)], kc = new Uint16Array(cw * h / 2); c.free();
