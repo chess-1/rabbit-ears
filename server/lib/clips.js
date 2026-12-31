@@ -88,12 +88,15 @@ class Clips {
   next_() {
     const c = this.now; if (c.card) { this.n++; if (this.n % (30 * this.fps) === 0) this.lineup(c); this.last = this.graphics.roll(c.frame, this.n / this.fps, this.graphics.bars(this.cfg)); return { frame: this.last, sound: null }; }
     if (this.n && this.n % (10 * this.fps) === 0) this.label();
-    if (c.slides) { const r = c.slides.next(); if (r.frame) { this.n++; this.last = r.frame; } return { frame: this.last, sound: null }; }
+    if (c.slides) { const r = c.slides.next(); if (r.frame) { this.n++; this.last = r.frame === c.raw && r.frame !== c.slides.buf && this.lift === this.bars ? this.last : this.up_(c.raw = r.frame); } return { frame: this.last, sound: null }; }
     const b = 48000 / this.fps * 4; if (!c.src.ready(b)) return { frame: this.last, sound: null };
-    this.last = c.src.frame(); this.n++; const s = c.item.audio ? c.src.sound(b) : null, k = Math.min(this.n, c.len - this.n) / 12;
+    this.last = this.up_(c.src.frame()); this.n++; const s = c.item.audio ? c.src.sound(b) : null, k = Math.min(this.n, c.len - this.n) / 12;
     if (s && k < 1) for (let i = 0; i < s.length; i += 2) s.writeInt16LE(Math.round(s.readInt16LE(i) * Math.max(0, k)), i);
     return { frame: this.last, sound: s };
   }
+  // the ticker and message get their own room under the clip
+  get bars() { return this.graphics.bars(this.cfg); }
+  up_(f) { this.lift = this.bars; return this.graphics.raise(f, this.lift); }
   // the names, on top of the clip
   paint(out) { const c = this.now; if (c && c.over && this.n) this.graphics.lay(out, c.over, this.graphics.bars(this.cfg)); }
   get about() { const c = this.now; return !c ? null : c.card ? { title: 'Coming up list' } : { channel: c.ch.cfg.name, title: c.title || c.ch.playlist.title(c.name) }; }

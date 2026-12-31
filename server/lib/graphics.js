@@ -106,6 +106,15 @@ class Graphics {
     return { h, y, ky, uv, kc };
   }
   bars(cfg) { return (cfg.tickerOn && this.tick ? this.barT : 0) + (cfg.messageOn && this.msg ? this.barM : 0); }   // how much of the bottom the ticker and message take
+  // The whole picture, a little smaller, so it ends where the ticker and message begin
+  raise(f, lift) {
+    if (!lift || !f) return f; const { W, H } = this, h = H - lift, w = Math.round(W * h / H / 4) * 4, S = W * H, o = Buffer.allocUnsafe(S * 1.5); o.fill(16, 0, S); o.fill(128, S);
+    const one = (base, sw, sh, dw, dh, x0) => {
+      const xs = new Uint16Array(dw), xk = new Uint16Array(dw), at = (i, d, s) => Math.max(0, Math.min(s - 1.001, (i + 0.5) * s / d - 0.5)); for (let x = 0; x < dw; x++) { const p = at(x, dw, sw); xs[x] = p; xk[x] = (p - xs[x]) * 128; }
+      for (let y = 0; y < dh; y++) { const p = at(y, dh, sh), r = p | 0, k = (p - r) * 128 | 0, j = 128 - k, a = base + r * sw, b = a + sw, to = base + y * sw + x0; for (let x = 0; x < dw; x++) { const i = xs[x], q = xk[x], n = 128 - q; o[to + x] = (f[a + i] * n + f[a + i + 1] * q) * j + (f[b + i] * n + f[b + i + 1] * q) * k + 8192 >> 14; } }
+    };
+    one(0, W, H, w, h, (W - w) / 2); for (let p = 0; p < 2; p++) one(S + p * S / 4, W / 2, H / 2, w / 2, h / 2, (W - w) / 4); return o;
+  }
   lay(frame, o, lift = 0) {
     const { W } = this, S = W * this.H, H = this.H - lift, from = W * (H - o.h); for (let i = 0, n = o.y.length; i < n; i++) frame[from + i] = o.y[i] + (frame[from + i] * o.ky[i] >> 8);
     for (let p = 0; p < 2; p++) { const s = o.uv[p], b = S + p * S / 4 + H * W / 4 - s.length; for (let i = 0, n = s.length; i < n; i++) frame[b + i] = s[i] + (frame[b + i] * o.kc[i] >> 8); }
