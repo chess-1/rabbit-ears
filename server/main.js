@@ -3,7 +3,7 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics } = require('./lib/graphics'), { isPicture } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Night, info: macInfo, lockSettings } = require('./lib/night'), pipes = require('./lib/pipes');
-const files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
+const files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
@@ -97,7 +97,7 @@ function original(req, res, f) {
     if (e || !s.isFile()) return send(res, 404, { error: 'Not found' }); const type = /\.(mov|aivu)$/i.test(f) ? 'video/quicktime' : 'video/mp4', r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''); let a = 0, b = s.size - 1;
     if (r && (r[1] || r[2])) { if (r[1]) { a = +r[1]; if (r[2]) b = Math.min(b, +r[2]); } else a = Math.max(0, s.size - +r[2]); if (a > b) { res.writeHead(416, { 'Content-Range': `bytes */${s.size}` }); return res.end(); } }
     res.writeHead(r ? 206 : 200, { 'Content-Type': type, 'Content-Length': b - a + 1, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=60', ...(r ? { 'Content-Range': `bytes ${a}-${b}/${s.size}` } : {}) }); if (req.method === 'HEAD') return res.end();
-    pipeline(fs.createReadStream(f, { start: a, end: b }), res, () => {});
+    pipeline(fs.createReadStream(f, { start: a, end: b, highWaterMark: 1 << 20 }), res, () => {});        // large pieces: a spatial video is big, and the server has other work to do between them
   });
 }
 // A channel that was resting needs a moment before there is something to play
@@ -217,7 +217,7 @@ const state = (id) => {
     ch: ch.id, space: c.space, lock: { on: c.lock.on, hasPin: !!c.lock.hash }, upNext: p.wait && { title: p.title(p.wait.name), at: p.wait.until, from: p.wait.from }, tabs: TABS(), between: c.between, full: own().length >= MOST, only: own().length < 2, mac,
     server: { name: S.name, web: S.web, findable: S.findable, startOnAir: S.startOnAir, autoCheck: S.autoCheck, tv: { on: S.tv.lock.on, hasPin: !!S.tv.lock.hash, each: S.tv.each }, address: here, addressAuto: !S.address, addressState: addressState(), network: a.length > 0, others: a.filter((x) => x !== here), cameras: cameras(), site: { on: S.site.on, folder: S.site.folder.replace(os.homedir() + '/', '~/'), port: S.site.port, host: new URL(here).hostname, url: siteUrl(), state: siteState(), error: siteError, storage: S.site.storage, helper: hasHelper(S.site.folder), helperError: site.helper ? site.helper.error : '' } }, update: updater.state(),
     name: c.name, plays: c.plays, status: m.status, program: m.program === 'videos' ? 'main' : m.program, mix: m.mix, fading: !!m.fade, fadeTo: m.fade ? (m.fade.end ? 'camera' : 'main') : null, fadeSeconds: c.fadeSeconds, notice: m.notice, onAirSeconds: Math.floor(m.onAirFrames / fps), viewers: ch.watching(), late: m.late,
-    folder: ch.videoDir, shuffle: c.shuffle.on, playing: p.cur, playingTitle: p.cur && p.title(p.cur), elapsed: p.played / fps, length: cur && p.cur ? cur.seconds : 0, videos: (c.shuffle.on && later.size ? [...p.items].sort((a, b) => { const k = (x) => x.name === p.cur && !p.wait ? 0 : later.get(x.name) || 9e15; return k(a) - k(b); }) : p.items).map(({ name, seconds, bad }) => ({ name, seconds, bad, title: p.title(name), named: !!c.titles[name], about: p.about(name), at: later.get(name) })),
+    folder: ch.videoDir, shuffle: c.shuffle.on, playing: p.cur, playingTitle: p.cur && p.title(p.cur), elapsed: p.played / fps, length: cur && p.cur ? cur.seconds : 0, videos: (c.shuffle.on && later.size ? [...p.items].sort((a, b) => { const k = (x) => x.name === p.cur && !p.wait ? 0 : later.get(x.name) || 9e15; return k(a) - k(b); }) : p.items).map(({ name, seconds, bad, rate }) => ({ name, seconds, bad, rate: c.plays === 'spatial' && rate ? Math.round(rate) : undefined, title: p.title(name), named: !!c.titles[name], about: p.about(name), at: later.get(name) })),
     pictures: { ...c.pictures, folders: c.pictures.folders.map((f) => ({ path: f, note: ch.slides.notes[f] || 'Looking for pictures' })), count: ch.slides.files.length, current: ch.slides.cur && path.basename(ch.slides.cur) },
     camera: c.camera, cameraState: cam ? cam.state : null, cameraError: cam ? cam.error : '', cameraSound: c.cameraSound, onDrop: c.onDrop,
     messageOn: c.messageOn, messages: c.messages, speed: c.speed, tickerOn: c.tickerOn, tickerSpeed: c.tickerSpeed, sports: c.sports.map((s) => ({ ...s, label: LABEL[s.id] })), lacrosse: c.lacrosse, scores: scores.summary(c), offLook: c.offLook, offText: c.offText, hasOffImage: fs.existsSync(ch.image)
@@ -359,6 +359,23 @@ function load() {
     console.log(`${new Date().toLocaleString('en-US')}  load: ${on.length} on air, ${up} working, server ${own_.toFixed(0)}%, ${n} video programs ${c.toFixed(0)}% (100% is one core of ${os.cpus().length}), memory ${(m / 1024).toFixed(1)} GB, skipped pictures ${late}`); });
 }
 load.at = Date.now(); load.was = process.cpuUsage(); setTimeout(load, 120000).unref(); setInterval(load, 900000).unref();
+// The pictures in the control room, sent as they are made: which one, its size, then the picture. One is left out when the page is behind.
+const MONITORS = ['program', 'videos', 'camera'];
+function live(req, res, id, of) {
+  const find = () => id === 'preview' ? extra() : byId(id), was = new Map(); let n = 0, awake = 0, at = performance.now(), timer; req.socket.setNoDelay(true);
+  res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' }); res.flushHeaders();
+  const put = (k, w, h, b) => { const o = Buffer.allocUnsafe(16); [k, w, h, b ? b.length : 0].forEach((x, i) => o.writeUInt32LE(x, i * 4)); res.write(o); if (b) res.write(b); };
+  const go = () => {
+    timer = setTimeout(go, Math.max(1, (at += 1000 / 30) - performance.now())); if (performance.now() - at > 500) at = performance.now(); const c = find(); n++; if (!c) return res.end();
+    if (Date.now() - awake > 1000) { awake = Date.now(); c.touch(); } if (res.writableLength > 1.5e6) return;
+    for (const o of of) {
+      if (o !== 'program' && n % 2) continue; const k = MONITORS.indexOf(o), x = c.look(o);
+      if (!x) { if (c.spatial && o !== 'camera' && c.mixer.status === 'live') { if (was.get(o) !== 'still') { was.set(o, 'still'); c.raw().then((b) => { if (b && was.get(o) === 'still' && !res.destroyed) put(k, 320, 180, b); }).catch(() => {}); } continue; } if (c.spatial && o !== 'camera' && c.mixer.off) { if (was.get(o) !== c.mixer.off) { was.set(o, c.mixer.off); put(k, 640, 360, shrink(c.mixer.off, c.W, c.H, 640, 360)); } continue; } if (was.get(o) !== '') { was.set(o, ''); put(k, 0, 0); } continue; }
+      if (was.get(o) === x.id) continue; was.set(o, x.id); const [w, h] = o === 'program' ? [640, 360] : [320, 180]; put(k, w, h, x.w === w ? x.f : shrink(x.f, x.w, x.h, w, h));
+    }
+  };
+  res.on('close', () => clearTimeout(timer)); res.on('error', () => {}); go();
+}
 const okHosts = new Set([`localhost:${CONTROL}`, `127.0.0.1:${CONTROL}`]);
 const control = http.createServer(async (req, res) => {
   // Refuse other websites open in your browser from pressing these buttons.
@@ -374,6 +391,7 @@ const control = http.createServer(async (req, res) => {
       { const m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|s\d+\.ts)$/.exec(p), c = m && byId(m[1]); if (c) return m[2] === 'live.m3u8' ? stream(c, res) : file(res, path.join(c.dir, m[2]), 'video/mp2t', 'no-store'); }   // the live view on Home. Not counted as someone watching
       if (p === '/api/files') return send(res, 200, { ...files.count(id === 'all' ? files.everything(videoDir, cfg) : files.videosIn(ch.videoDir)), name: ch.cfg.name, folders: ch.cfg.pictures.folders.length, trash: mac });
       if (p === '/api/radio') { const kind = u.searchParams.get('kind'), name = str(u.searchParams.get('name'), 60).trim(); if (!Object.hasOwn(KINDS, kind) && name.length < 2) return send(res, 400, { error: 'Type a station name.' }); try { return send(res, 200, { list: await stations(Object.hasOwn(KINDS, kind) ? { kind } : { name }) }); } catch { return send(res, 502, { error: 'The list of stations can\'t be reached right now.' }); } }
+      if (p === '/api/live') return live(req, res, id, String(u.searchParams.get('of') || 'program').split(',').filter((x) => MONITORS.includes(x)));
       if (p === '/api/preview') { if (id !== 'preview' || extra()) ch.touch(); if (ch.spatial && id !== 'preview') { const b = u.searchParams.get('of') === 'camera' ? null : await ch.raw(); return b ? send(res, 200, b, 'application/octet-stream') : send(res, 204, '', 'text/plain'); } const b = id === 'preview' && !extra() ? null : ch.mixer.preview(u.searchParams.get('of')); return b ? send(res, 200, b, 'application/octet-stream') : send(res, 204, '', 'text/plain'); }
       return send(res, 404, { error: 'Not found' });
     }
