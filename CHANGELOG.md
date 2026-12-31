@@ -1,5 +1,8 @@
 # Changes
 
+## 0.14.2
+- The Coming up list in Channel Previews has the Rabbit Ears logo
+
 ## 0.14.1
 - Channel Previews: the picture moves up to make room for the ticker and message, so they no longer cover it
 
