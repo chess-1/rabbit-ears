@@ -1,5 +1,11 @@
 # Changes
 
+## 0.20.0
+- Lighter glass everywhere: a soft, light tint you can see the picture through. The name, ticker, message, Coming up list and Up next screen are all the same glass
+- The ticker, message and LIVE sign are glass on every channel, not only Channel Previews
+- Up next is now laid out like Coming up: the next video's picture on a sheet of glass, with its channel, name, start time and a countdown
+- The glass bars sit closer to the edges of the screen, and the Coming up background is brighter
+
 ## 0.19.0
 - Fixed: the pictures in the control room could freeze after an update until you reopened Rabbit Ears. They now recover by themselves
 - Fixed: after an update, a channel with many videos could start on the wrong one and then sit on Up next until the next start time. Every channel now carries on where it was
