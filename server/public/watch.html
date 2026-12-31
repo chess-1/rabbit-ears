@@ -163,7 +163,7 @@ function quiet() { if (hls) { hls.destroy(); hls = null; } v.removeAttribute('sr
 function draw() {
   if (!G) return; const view = document.body.dataset.view; let me = G.channels.find((c) => c.id === cur); if (me && !me.open) { quiet(); if (view === 'watch') { location.hash = '#/'; ask(me); } me = null; }
   $('stage').hidden = !me; if (!me) { cur = null; if (view === 'watch') { location.hash = '#/'; return; } start(); if (cur) return draw(); }
-  const own = G.brand ? G.server : 'Rabbit Ears'; $('logo').hidden = !!G.brand; $('mine').hidden = !G.brand; if (G.brand && $('mineI').getAttribute('src') !== G.brand) { $('mineI').src = G.brand; } $('mineI').alt = own;
+  const own = G.brand ? G.server : 'Rabbit Ears'; $('logo').hidden = !!G.brand; $('mine').hidden = !G.brand || view === 'watch' && !!me && !!me.marked; if (G.brand && $('mineI').getAttribute('src') !== G.brand) { $('mineI').src = G.brand; } $('mineI').alt = own;
   document.title = me && view === 'watch' ? me.name + ' - ' + own : own;
   if (view === 'watch' && me) { $('name').textContent = me.name; $('now').textContent = words(me); $('relock').hidden = !me.locked; $('surf').hidden = reach().length < 2; }
   if (view === 'guide') guide(me);
