@@ -236,7 +236,7 @@ function show(s) {
   if (!editing && changed('list', [s.videos.map((v) => ({ ...v, at: 0 })), s.playing, s.status, camAir, starts, !!N, s.shuffle])) rows();
   function rows() { rebuild($('list'), s.videos.map((v, i) => { const on = v.name === s.playing && !off && !camAir && !s.upNext, n = v.name; let form = ''; const box = el('span', { className: 'grow' }, el('b', { textContent: v.title }), el('span', { className: 'dim num', textContent: (v.bad ? 'Can\'t be played' : on ? (live ? 'Playing now' : 'Paused') : starts[n] ? 'Starts ' + starts[n] : 'Waiting') + (v.named ? ', ' + n : '') }), ...(v.about && editing !== n ? [el('span', { className: 'about', textContent: v.about, title: v.about })] : []));
     if (editing === n) { const f = el('input', { className: 'field', value: v.title, maxLength: 100 });  const d = el('textarea', { className: 'field', value: v.about, maxLength: 600, placeholder: 'Optional. Shows in the guide when someone picks this video.' }), done = (save) => { editing = null; seen.list = null; if (save) act('title', { name: n, text: f.value, about: d.value }); else rows(); }; f.onkeydown = (e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); }; d.onkeydown = (e) => { if (e.key === 'Escape') done(false); }; form = el('div', { className: 'edit' }, el('label', {}, 'Name', f), el('label', {}, 'Description', d), el('span', { className: 'seg' }, el('button', { className: 'btn main', textContent: 'Save', onclick: () => done(true) }), el('button', { className: 'btn', textContent: 'Cancel', onclick: () => done(false) }))); setTimeout(() => { f.focus(); f.select(); }); }
-    return el('li', { className: form ? 'editing' : on ? 'on' : '' }, el('span', { className: 'no', textContent: i + 1 }), box, el('span', { className: 'num', textContent: time(v.seconds) }),
+    return el('li', { className: form ? 'editing' : on ? 'on' : '' }, el('span', { className: 'no', textContent: i + 1 }), box, el('span', { className: 'num', textContent: time(v.seconds) + (v.rate ? `, ${v.rate} Mbps` : '') }),
       el('span', { className: 'ctl' }, icon(`Edit name and description of ${v.title}`, 'M2.5 13.5l.7-3.100L11 2.600 13.400 5l-7.800 7.800z', () => { editing = n; rows(); }), icon(`Play ${v.title} now`, 'M4 2 14 8 4 14z', () => act('play', { name: n })), ...(s.shuffle ? [] : [icon(`Move ${v.title} up`, 'M8 14V3M3 8l5-5 5 5', () => act('move', { name: n, by: -1 })), icon(`Move ${v.title} down`, 'M8 2v11M3 8l5 5 5-5', () => act('move', { name: n, by: 1 }))]), icon(`Remove ${v.title}`, 'M3 3l10 10M13 3L3 13', () => act('remove', { name: n }))), form); })); }
   set($('loop'), !s.videos.length ? '' : s.shuffle ? 'Then every video again, in a new order' : 'Then back to the top: ' + s.videos[0].title);
   if (changed('cams', [V.cameras, s.camera, s.cameraState, s.cameraError, camAir, off])) { rebuild($('cams'), V.cameras.map((c) => { const me = c.id === s.camera, on = me && camAir && !off;
@@ -379,13 +379,33 @@ $('pickV').onclick = () => $('fileV').click(); $('fileV').onchange = (e) => { ad
 for (const [id, fn] of [['drop', (f) => addVideos(f)], ['dropI', (f) => addImage(f[0])]]) { const d = $(id); d.ondragover = (e) => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over'); d.ondrop = (e) => { e.preventDefault(); d.classList.remove('over'); fn([...e.dataTransfer.files]); }; }
 addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => e.preventDefault());
 // monitors: small raw pictures straight from the mixer, so there is no stream delay here
-const W = 320, H = 180;
-async function paint(box, of, ch = CH) { const c = box.querySelector('canvas').getContext('2d'); const r = await fetch('/api/preview?ch=' + ch + '&of=' + of); if (r.status !== 200) { c.clearRect(0, 0, W, H); return; }
-  const b = new Uint8Array(await r.arrayBuffer()), im = c.createImageData(W, H), d = im.data; for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k += 4) { const q = (y >> 1) * W / 2 + (x >> 1), Y = 1.164 * (b[y * W + x] - 16), U = b[W * H + q] - 128, V = b[W * H * 1.25 + q] - 128; d[k] = Y + 1.793 * V; d[k + 1] = Y - .213 * U - .533 * V; d[k + 2] = Y + 2.112 * U; d[k + 3] = 255; } c.putImageData(im, 0, 0); }
-async function monitors() { if (CH === 'home') { try { if (VIEW && !$('hView').classList.contains('going')) await paint($('hView'), 'program', VIEW); } catch {} return void setTimeout(monitors, 700); } try { if (!document.hidden) await Promise.all([paint($('pgm'), 'program'), ...(CH === 'preview' ? [] : [paint($('boxV'), 'videos'), paint($('boxC'), 'camera')])]); } catch {} setTimeout(monitors, 80); }
+// The pictures come as a steady line from the server, and only the newest of each is drawn
+const YL = new Float32Array(256).map((_, i) => 1.164 * (i - 16)), CL = new Uint8ClampedArray(1024).map((_, i) => i - 384), art = new Map(), fresh = new Map(); let line = null, lineOf = '', lineAt = 0;
+function draw(cv, w, h, b) {
+  const c = cv.getContext('2d'); if (!w) return c.clearRect(0, 0, cv.width, cv.height); if (cv.width !== w) { cv.width = w; cv.height = h; art.delete(cv); }
+  let im = art.get(cv); if (!im) { im = c.createImageData(w, h); im.p = new Uint32Array(im.data.buffer); art.set(cv, im); } const p = im.p, S = w * h, Q = S / 4, hw = w / 2;
+  for (let y = 0; y < h; y += 2) for (let x = 0, q = S + (y >> 1) * hw, a = y * w; x < w; x += 2, q++, a += 2) { const U = b[q] - 128, V = b[q + Q] - 128, r = 384.5 + 1.793 * V, g = 384.5 - .213 * U - .533 * V, l = 384.5 + 2.112 * U; for (let k = 0; k < 4; k++) { const e = a + (k & 1) + (k >> 1) * w, Y = YL[b[e]]; p[e] = 0xff000000 | CL[Y + l | 0] << 16 | CL[Y + g | 0] << 8 | CL[Y + r | 0]; } }
+  c.putImageData(im, 0, 0);
+}
+function drawn() { for (const [cv, [w, h, b]] of fresh) draw(cv, w, h, b); fresh.clear(); }
+async function follow(want) {
+  if (line) line.abort(); const me = line = new AbortController(); lineOf = want; lineAt = Date.now(); const [ch, of] = want.split('|'), on = CH; if (!want) return;
+  try {
+    const rd = (await fetch(`/api/live?ch=${ch}&of=${of}`, { signal: me.signal })).body.getReader(), head = new Uint8Array(16), hv = new DataView(head.buffer); let got = 0, pic = null, at = 0;
+    for (;;) {
+      const { value: v, done } = await rd.read(); if (done || line !== me) break; let o = 0;
+      while (o < v.length) {
+        if (!pic) { const n = Math.min(16 - got, v.length - o); head.set(v.subarray(o, o + n), got); got += n; o += n; if (got < 16) break; pic = new Uint8Array(hv.getUint32(12, true)); at = 0; }
+        const n = Math.min(pic.length - at, v.length - o); pic.set(v.subarray(o, o + n), at); at += n; o += n; if (at < pic.length) break;
+        const box = on === 'home' ? $('hView') : [$('pgm'), $('boxV'), $('boxC')][hv.getUint32(0, true)]; if (!fresh.size) requestAnimationFrame(drawn); fresh.set(box.querySelector('canvas'), [hv.getUint32(4, true), hv.getUint32(8, true), pic]); pic = null; got = 0;
+      }
+    }
+  } catch {} if (line === me) { line = null; lineOf = ''; }
+}
+function monitors() { const want = document.hidden || !S || lost ? '' : CH === 'home' ? VIEW && !$('hView').classList.contains('going') ? VIEW + '|program' : '' : CH === 'preview' ? 'preview|program' : CH ? CH + '|program,videos,camera' : ''; if (want !== lineOf && (Date.now() - lineAt > 700 || lineOf)) follow(want); }
 let lost = false;
 async function poll() { try { const r = await fetch('/api/state?ch=' + (CH || '')); const j = await r.json(); if (!CH || j.ch === CH || !j.tabs.some((t) => t.id === CH)) show(j); if (lost) { lost = false; say(''); if (wiping) return location.reload(); } } catch { lost = true; say(wiping ? 'Wiping everything and starting over.' : S && S.update.step === 'restarting' ? 'Restarting with the new version.' : 'The server has stopped. Start it again from Terminal.', true); } setTimeout(poll, S && S.fading ? 100 : 500); }
-poll(); monitors();
+poll(); setInterval(monitors, 100); document.addEventListener('visibilitychange', monitors);
 </script>
 </body>
 </html>
