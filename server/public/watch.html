@@ -12,6 +12,9 @@ body{margin:0;background:#0f1113;color:#f1f3f5;font:400 17px/1.4 Barlow,"Helveti
 main{min-height:100vh;min-height:100dvh;padding:24px max(28px,env(safe-area-inset-right)) 24px max(28px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:20px;font-size:clamp(17px,1.15vw,26px)}
 h1{margin:0;font-size:26px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}b{font-weight:600}.dim{color:#c6ccd3}
 #logo{height:40px;align-self:flex-start}[data-view=watch] #logo{display:none}
+/* your own logo: at the top of the guide, and at the top left of the show while the buttons are up */
+#mine{display:flex;align-items:center;justify-content:space-between;gap:20px}#mine>img{display:block;height:clamp(48px,6.5vh,84px);max-width:min(46vw,420px);object-fit:contain;object-position:left}#mine>span{display:flex;align-items:center;gap:10px;color:#c6ccd3;font-size:15px;white-space:nowrap}#mine span img{height:24px}
+[data-view=watch] #mine{position:fixed;z-index:1;top:0;left:0;right:0;padding:max(28px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) 70px max(28px,env(safe-area-inset-left));background:linear-gradient(#000b,transparent);pointer-events:none;transition:opacity .25s}[data-view=watch] #mine>span{display:none}.quiet #mine{opacity:0}
 video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 .btn{min-height:52px;padding:0 24px;border:0;border-radius:6px;background:#343a42;color:#f1f3f5;font:600 1em Barlow,sans-serif;cursor:pointer}.btn.main{background:#f1f3f5;color:#14171b}.btn:hover{filter:brightness(1.12)}.btn:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid #9cc7ff;outline-offset:2px}
@@ -21,7 +24,7 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 #watch{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:120px max(28px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));background:linear-gradient(transparent,#000d 70%);transition:opacity .25s}
 .quiet #watch{opacity:0;pointer-events:none}.quiet[data-view=watch]{cursor:none}
 [data-view=watch] #lost{position:fixed;top:max(20px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:6px;background:#000c;white-space:nowrap}
-@media (prefers-reduced-motion:reduce){#watch{transition:none}}
+@media (prefers-reduced-motion:reduce){#watch,[data-view=watch] #mine{transition:none}}
 /* guide */
 [data-view=guide] #stage{display:grid;grid-template-columns:min(46vw,58vh) 1fr;gap:clamp(28px,3vw,56px);align-items:center}[data-view=guide] #stage[hidden]{display:none}[data-view=guide] video{border-radius:6px;cursor:pointer}#aNow{font-size:clamp(28px,2.6vw,56px)}
 .line{display:flex;align-items:center;gap:7px;min-width:0}.line svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}.line span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -43,12 +46,13 @@ dialog{width:min(420px,calc(100vw - 32px));padding:28px;border:1px solid #4a515a
 @media (max-width:760px){[data-view=guide].picked #about{position:fixed;left:0;right:0;bottom:0;z-index:2;padding:20px 16px max(20px,env(safe-area-inset-bottom));background:#24282e;border-top:1px solid #4a515a;border-radius:14px 14px 0 0}.picked main{padding-bottom:280px}}
 #watch .grow{order:0}#toGuide{order:1}#surf{order:2}#sound{order:3}#full{order:4}#relock{order:5}
 #surf .btn{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}#surf svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4}
-@media (max-width:760px){#watch .grow{order:-2}#surf{order:-1;flex:1 1 100%}}
+@media (max-width:760px){#mine{flex-direction:column;align-items:flex-start;gap:8px}#mine span img{height:20px}#watch .grow{order:-2}#surf{order:-1;flex:1 1 100%}}
 </style>
 </head>
 <body data-view="guide">
 <main>
 <img src="/logo.svg" id="logo" alt="Rabbit Ears">
+<div id="mine" hidden><img id="mineI" alt=""><span>Powered by <img src="/logo.svg" alt="Rabbit Ears"></span></div>
 <div id="stage" hidden><video id="v" muted autoplay playsinline disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback noplaybackrate"></video><div id="about" hidden><div class="dim" id="aName"></div><h1 id="aNow"></h1><div id="aTimes"></div><p id="aAbout" hidden></p><div class="dim" id="aNext"></div><div class="row" style="margin-top:18px"><button class="btn main" id="back">Watch</button><button class="btn" id="unpick" hidden>Close</button></div></div></div>
 <div id="watch" hidden><button class="btn" id="toGuide">Guide</button><div class="grow" aria-live="polite"><h1 id="name"></h1><div class="dim" id="now"></div></div><div class="row" id="surf" role="group" aria-label="Channel"><button class="btn" id="chUp"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 13l6-6 6 6"/></svg>Channel up</button><button class="btn" id="chDown"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg>Channel down</button></div><button class="btn main" id="sound">Sound on</button><button class="btn" id="full">Full screen</button><button class="btn" id="relock" hidden>Lock on this device</button></div>
 <div id="guide" hidden><div class="row" style="justify-content:space-between;margin-bottom:14px"><h1>Guide</h1><div class="row"><button class="btn" id="sooner">Earlier</button><button class="btn" id="later">Later</button></div></div><div id="grid"></div><div id="small"></div><p class="dim" style="margin:18px 0 0">Pick a show to see when it starts and ends. Pick it again, or pick a channel, to watch what is on that channel now.</p></div>
@@ -159,7 +163,8 @@ function quiet() { if (hls) { hls.destroy(); hls = null; } v.removeAttribute('sr
 function draw() {
   if (!G) return; const view = document.body.dataset.view; let me = G.channels.find((c) => c.id === cur); if (me && !me.open) { quiet(); if (view === 'watch') { location.hash = '#/'; ask(me); } me = null; }
   $('stage').hidden = !me; if (!me) { cur = null; if (view === 'watch') { location.hash = '#/'; return; } start(); if (cur) return draw(); }
-  document.title = me && view === 'watch' ? me.name + ' - Rabbit Ears' : 'Rabbit Ears';
+  const own = G.brand ? G.server : 'Rabbit Ears'; $('logo').hidden = !!G.brand; $('mine').hidden = !G.brand; if (G.brand && $('mineI').getAttribute('src') !== G.brand) { $('mineI').src = G.brand; } $('mineI').alt = own;
+  document.title = me && view === 'watch' ? me.name + ' - ' + own : own;
   if (view === 'watch' && me) { $('name').textContent = me.name; $('now').textContent = words(me); $('relock').hidden = !me.locked; $('surf').hidden = reach().length < 2; }
   if (view === 'guide') guide(me);
 }
