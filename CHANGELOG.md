@@ -1,5 +1,8 @@
 # Changes
 
+## 0.26.1
+- Fixed: signing in on the web page sometimes did nothing until the page was refreshed
+
 ## 0.26.0
 - Pick channels for one account: tick the ones that person may watch. With none ticked they get every public channel, as before. Channel Previews has its own tick for each account
 - Request access, on the sign-in page: people fill in their name, a login name, a password and an email address, and show up in Accounts as Requested. Nothing opens until you approve. You can turn requests off
