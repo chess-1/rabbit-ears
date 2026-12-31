@@ -130,10 +130,10 @@ class Mixer {
   }
   close() { this.closed = true; if (this.music) this.music.close(); this.main.reset(); if (this.camera) this.camera.stop(); try { this.enc.kill('SIGKILL'); this.into.destroy(); } catch {} }
 }
-function shrink(f, W, H) {
-    const w = 320, h = 180, s = W / w, o = Buffer.allocUnsafe(w * h * 3 / 2); let k = 0;
+function shrink(f, W, H, w = 320, h = 180) {
+    const s = W / w, o = Buffer.allocUnsafe(w * h * 3 / 2); let k = 0;
     for (let y = 0; y < h; y++) for (let x = 0, r = y * s * W; x < w; x++) o[k++] = f[r + x * s];
     for (let p = 0; p < 2; p++) for (let y = 0; y < h / 2; y++) for (let x = 0, r = W * H * (1 + p / 4) + y * s * W / 2; x < w / 2; x++) o[k++] = f[r + x * s];
     return o;
 }
-module.exports = { Mixer };
+module.exports = { Mixer, shrink };

@@ -38,7 +38,7 @@ class Playlist {
         // wait until a file has stopped growing before using it
         if (this.sizes.get(name) !== key && Date.now() - mtimeMs < 4000) { this.sizes.set(name, key); continue; }
         const p = await probe(path.join(this.dir, name));
-        this.items.push({ name, seconds: p.seconds, audio: p.audio, big: p.big, bad: !p.ok && !(p.seconds && path.extname(name).toLowerCase() === '.aivu') });   // Apple Immersive video: only the headset has to understand it
+        this.items.push({ name, seconds: p.seconds, audio: p.audio, big: p.big, rate: p.seconds ? size * 8 / p.seconds / 1e6 : 0, bad: !p.ok && !(p.seconds && path.extname(name).toLowerCase() === '.aivu') });   // Apple Immersive video: only the headset has to understand it
       }
       const rank = (n) => { const i = this.cfg.order.indexOf(n); return i < 0 ? 1e9 : i; };
       this.items.sort((a, b) => rank(a.name) - rank(b.name));

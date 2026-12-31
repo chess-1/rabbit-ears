@@ -1,7 +1,7 @@
 'use strict';
 // One channel: its own videos or pictures, camera, text and stream.
 const fs = require('fs'), path = require('path');
-const { spawn } = require('child_process'), { FFMPEG } = require('./decoder'), { Playlist, BACK } = require('./playlist'), { Slides } = require('./slides'), { Camera } = require('./camera'), { Graphics, thumb } = require('./graphics'), { Mixer } = require('./mixer'), { Clips } = require('./clips');
+const { spawn } = require('child_process'), { FFMPEG } = require('./decoder'), { Playlist, BACK } = require('./playlist'), { Slides } = require('./slides'), { Camera } = require('./camera'), { Graphics, thumb } = require('./graphics'), { Mixer } = require('./mixer'), { Clips } = require('./clips'), { Peek } = require('./peek');
 
 // One small picture out of a video, for the guide while its channel rests. Two at a time.
 let busy = 0; const line = [];
@@ -74,6 +74,11 @@ class Channel {
     this.offKey = require('crypto').createHash('sha256').update(f).digest('hex').slice(0, 12); const out = path.join(this.dir, `off-${this.offKey}.mp4`);
     return this.offMade = new Promise((ok) => { const p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${this.W}x${this.H}`, '-r', '5', '-i', 'pipe:0', '-vf', 'loop=149:1:0', '-c:v', this.encoder, '-b:v', '1500k', '-g', '5', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', out], { stdio: ['pipe', 'ignore', 'ignore'] }); p.on('error', () => ok(null)); p.on('close', (c) => { if (c) this.offOf = null; ok(c ? null : out); }); p.stdin.on('error', () => {}); p.stdin.end(f); });
   }
+  // Small pictures for the control room, as they are made. `of` is program, videos or camera
+  look(of) {
+    if (this.spatial) { if (of === 'camera') return null; const f = (this.peek ||= new Peek(this)).frame(); return f && { f, w: 640, h: 360, id: this.peek.n + ':' + this.peek.key }; }
+    const m = this.mixer, f = of === 'program' ? m.out : of === 'camera' ? m.camera && m.camera.ready && m.camera.last : m.main.last; return f ? { f, w: this.W, h: this.H, id: of === 'program' ? m.t : f } : null;
+  }
   async raw() { if (this.mixer.status !== 'live') return this.mixer.off && this.mixer.small(this.mixer.off); const p = this.playlist, n = p.wait ? p.wait.name : p.cur, i = n && p.items.find((x) => x.name === n); if (!i) return null; if (this.rawAt && Date.now() - this.rawAt < 10000) return this.rawPic; this.rawAt = Date.now(); return this.rawPic = await grab(path.join(p.dir, n), p.wait ? i.seconds / 4 : p.played / this.fps); }
   async thumb() {
     if (this.picFor !== this.mixer.status) { this.pic = null; this.picFor = this.mixer.status; }
@@ -90,6 +95,6 @@ class Channel {
   }
   watching() { const t = Date.now(); for (const [k, v] of this.viewers) if (t - v > 12000) this.viewers.delete(k); return this.viewers.size; }
   resume() { return this.clips ? { on: true } : { on: this.mixer.status !== 'off', name: this.playlist.cur, wait: !!this.playlist.wait, at: this.playlist.wait ? 0 : Math.max(0, this.playlist.played / this.fps) }; }
-  close() { this.closed = true; clearInterval(this.timer); this.mixer.close(); for (const m of [this.clips, this.playlist, this.slides]) if (m) m.close(); fs.rmSync(this.dir, { recursive: true, force: true }); }
+  close() { this.closed = true; clearInterval(this.timer); if (this.peek) this.peek.close(); this.mixer.close(); for (const m of [this.clips, this.playlist, this.slides]) if (m) m.close(); fs.rmSync(this.dir, { recursive: true, force: true }); }
 }
 module.exports = { Channel };
