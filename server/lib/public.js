@@ -2,7 +2,7 @@
 // Watching from outside. The door (lib/front.js) runs as its own boxed-in program. It can only talk to this file, over a private pipe on this Mac,
 // and this file only ever answers with public channels, to a device whose account is good right now.
 const { fork, spawn, execFile } = require('child_process'), http = require('http'), https = require('https'), fs = require('fs'), path = require('path'), crypto = require('crypto'), net = require('net');
-const { FFMPEG } = require('./decoder'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OPENSSL = fs.existsSync('/usr/bin/openssl') ? '/usr/bin/openssl' : 'openssl';
+const { No } = require('./accounts'), { FFMPEG } = require('./decoder'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OPENSSL = fs.existsSync('/usr/bin/openssl') ? '/usr/bin/openssl' : 'openssl';
 const cookie = (req, name) => { for (const p of String(req.headers.cookie || '').split(';')) { const i = p.indexOf('='); if (p.slice(0, i).trim() === name) return p.slice(i + 1).trim(); } return ''; };
 const PASS = '__Host-re', keepPass = (v, age) => `${PASS}=${v}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;
 const device = (ua) => { ua = String(ua || ''); const m = /^RabbitEars\/[\d.]+ \(([\w ]{2,20})\)/.exec(ua); if (m) return `Rabbit Ears on ${m[1]}`; const on = /iPhone/.test(ua) ? 'an iPhone' : /iPad/.test(ua) ? 'an iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'a Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'a Chromebook' : /Linux/.test(ua) ? 'Linux' : ''; const by = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ''; return by && on ? `${by} on ${on}` : by || (on ? on[0].toUpperCase() + on.slice(1) : 'A device'); };
@@ -33,19 +33,21 @@ class Public {
   // ---- what the door may ask for
   async answer(req, res) {
     const { send, accounts } = this, p = req.url.split('?')[0], from = String(req.headers['x-from'] || ''), post = req.method === 'POST'; let m;
-    if (p === '/api/up') return send(res, 200, { up: this.word }); if (p === '/brand.png') return this.brand(res); if (this.isArt(p)) return this.art(res, p); if (p.startsWith('/font/')) return this.font(res, p.slice(6));
+    if (p === '/api/up') return send(res, 200, { up: this.word, ask: this.cfg.ask !== false }); if (p === '/brand.png') return this.brand(res, req); if (this.isArt(p)) return this.art(res, p); if (p.startsWith('/font/')) return this.font(res, p.slice(6));
     if (post) { const o = req.headers.origin; if (o && o !== 'https://' + req.headers.host || !/^application\/json\b/.test(req.headers['content-type'] || '')) return send(res, 403, { error: 'Not allowed' }); }       // another website can't press these
     const body = async () => { const a = []; for await (const b of req) a.push(b); let j; try { j = JSON.parse(Buffer.concat(a)); } catch {} return j && typeof j === 'object' ? j : {}; };
     const enter = (r) => { if (r.token) res.setHeader('Set-Cookie', keepPass(r.token, 60 * 86400)); const { code, token, ...more } = r; return send(res, code, more); };
     if (p === '/api/login') { const b = await body(); return enter(await accounts.login({ user: String(b.user ?? ''), word: String(b.word ?? ''), from, device: device(req.headers['user-agent']) })); }
     if (p === '/api/swap') { const b = await body(); return enter(accounts.swap({ ticket: b.ticket, id: b.id, from })); }
+    if (p === '/api/request') { if (this.cfg.ask === false) return send(res, 403, { error: 'Requests are turned off.' }); const b = await body(); try { await accounts.request({ ...b, from }); } catch (e) { if (!(e instanceof No)) throw e; return send(res, e.code === 429 ? 429 : 400, { error: e.message }); } return send(res, 200, { ok: true }); }
     const pass = cookie(req, PASS), me = accounts.check(pass); if (p === '/') return this.page(res, me ? 'watch.html' : 'login.html');
     if (!me) return send(res, 401, { error: 'Sign in first.', login: true }); if (p === '/api/logout') { accounts.leave(pass); res.setHeader('Set-Cookie', keepPass('', 0)); return send(res, 200, { ok: true }); }
-    if (p === '/api/away') return send(res, 200, { ...this.away(), home: this.home() }); if (p === '/hls.js') return this.hls(res); if (p === '/api/guide') return send(res, 200, { ...this.guide(req), me: { name: me.a.name, until: me.a.until || undefined } });
-    if (p === '/api/unlock' || p === '/api/lock') return this.unlock(req, res, p === '/api/lock', `out ${me.a.id}`);
-    if ((m = /^\/api\/ready\/([a-z0-9]+)$/.exec(p))) { const c = this.get(m[1]); if (c && this.may(c, req)) { c.touch(); this.stream(c); } return send(res, 200, { ok: true }); }
+    if (p === '/api/away') return send(res, 200, { ...this.away(), home: this.home() }); if (p === '/hls.js') return this.hls(res); if (p === '/api/guide') return send(res, 200, { ...this.guide(req, (id) => accounts.may(me.a, id)), notice: this.notice(me.d), me: { name: me.a.name, until: me.a.until || undefined } });
+    if (p === '/api/seen') { const b = await body(); if (/^[a-z0-9]{1,20}$/.test(b.id || '')) { me.d.notice = b.id; accounts.dirty = 1; } return send(res, 200, { ok: true }); }
+    if (p === '/api/unlock' || p === '/api/lock') return this.unlock(req, res, p === '/api/lock', `out ${me.a.id}`, (id) => accounts.may(me.a, id));
+    if ((m = /^\/api\/ready\/([a-z0-9]+)$/.exec(p))) { const c = accounts.may(me.a, m[1]) && this.get(m[1]); if (c && this.may(c, req)) { c.touch(); this.stream(c); } return send(res, 200, { ok: true }); }
     if ((m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|thumb\.jpg|s\d+\.ts)$/.exec(p))) {
-      const c = this.get(m[1]); if (!c) return send(res, 404, { error: 'Not found' }); if (!this.may(c, req)) return send(res, 403, { error: 'This channel is locked.' });
+      const c = accounts.may(me.a, m[1]) && this.get(m[1]); if (!c) return send(res, 404, { error: 'Not found' }); if (!this.may(c, req)) return send(res, 403, { error: 'This channel is locked.' });
       if (m[2] === 'thumb.jpg') { const b = await c.thumb().catch(() => null); if (!b) return send(res, 404, { error: 'Not found' }); res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=10' }); return res.end(b); }
       me.d.ch = c.id; me.d.at = Date.now(); c.viewers.set('out ' + me.d.id, Date.now()); c.touch(); const dir = this.stream(c);
       if (m[2] !== 'live.m3u8') return this.file(res, path.join(dir, m[2]), 'video/mp2t', 'private, max-age=60');

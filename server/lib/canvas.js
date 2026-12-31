@@ -83,6 +83,8 @@ function tidy(bytes) {
     const i = c.surface.makeImageSnapshot(), out = Buffer.from(i.encodeToBytes(CK.ImageFormat.PNG, 100)); i.delete(); c.free(); return out;
   } finally { im.delete(); }
 }
+// The logo as a picture of just the height a page needs, drawn down with care: a browser shrinking a very large one makes it soft
+function sized(bytes, h) { const m = markOf(bytes); try { h = Math.min(h, m.h); const w = Math.max(1, Math.round(m.w * h / m.h)), c = new Canvas(w, h); c.clear(); c.mark(m, w, 0, w, h); const i = c.surface.makeImageSnapshot(), out = Buffer.from(i.encodeToBytes(CK.ImageFormat.PNG, 100)); i.delete(); c.free(); return out; } finally { m.im.delete(); } }
 const markOf = (bytes) => { const i = picture(bytes), im = i.makeCopyWithDefaultMipmaps(), m = { im, w: i.width(), h: i.height() }; i.delete(); return m; };
 const isPicture = (bytes) => { try { picture(bytes).delete(); return true; } catch { return false; } };
-module.exports = { ready, Canvas, widthOf, isPicture, tidy, markOf };
+module.exports = { ready, Canvas, widthOf, isPicture, tidy, markOf, sized };
