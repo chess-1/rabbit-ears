@@ -1,0 +1,19 @@
+name: Speed on a Mac
+# How quickly pictures move between programs on a real Mac. Only timings of a test picture, nothing else
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['server/tools/**', '.github/workflows/speed.yml']
+permissions:
+  contents: read
+jobs:
+  time:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ffmpeg >/dev/null 2>&1; ffmpeg -version | head -1; node -v
+      - name: Timings
+        run: |
+          cd server && npm ci >/dev/null 2>&1; for t in tools/*.js; do echo "== $t"; for n in 1 2; do node $t 1080 $n 8; done; node $t 720 2 8; done
