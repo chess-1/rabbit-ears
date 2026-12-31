@@ -1,5 +1,11 @@
 # Changes
 
+## 0.19.0
+- Fixed: the pictures in the control room could freeze after an update until you reopened Rabbit Ears. They now recover by themselves
+- Fixed: after an update, a channel with many videos could start on the wrong one and then sit on Up next until the next start time. Every channel now carries on where it was
+- A new Up next screen on every channel: a card of clear glass over the next video's picture, with the channel name and a countdown. It moves up for the ticker and message
+- Glass is the starting choice for the channel and video name in Channel Previews
+
 ## 0.18.0
 - Channel Previews: a new Coming up list on a sheet of glass, over the colors of the clip that just played. It grows to fill the screen, and makes room when the ticker or a message is on
 - Channel Previews: Glass, a new choice for the channel and video name. The name, ticker and message become rounded glass bars that float over a full-size picture
