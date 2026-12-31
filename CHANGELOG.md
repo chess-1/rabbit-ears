@@ -1,5 +1,10 @@
 # Changes
 
+## 0.25.0
+- Ready for the iPhone and iPad app to watch from outside: at home the app learns the outside address from this Mac and has it prove that it is the same one, then switches between home and outside by itself
+- A Security code, in Server settings under Public access, to compare when the app is set up away from home. It stays the same when your home address changes
+- Public access says when your address was last checked. It is looked up every 10 minutes and brought up to date by itself, as before
+
 ## 0.24.0
 - A channel that locks up now comes back by itself. If the program reading a video hangs, the video is opened again at the same place, and if the one making the stream hangs, it is started again. A clip that freezes on Channel Previews gives way to the next one
 - Fixed: a video whose sound ends before its picture could fill the Mac's memory
