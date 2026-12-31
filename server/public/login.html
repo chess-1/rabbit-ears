@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><title>Sign in</title>
+<style>
+@font-face{font-family:Barlow;font-weight:400;src:url(/font/400)}
+@font-face{font-family:Barlow;font-weight:600;src:url(/font/600)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:32px;background:#0f1113;color:#f1f3f5;font:400 18px/1.4 Barlow,"Helvetica Neue",Arial,sans-serif}
+main{width:min(400px,100%);display:flex;flex-direction:column;gap:20px}form{display:flex;flex-direction:column;gap:20px}
+#logo{display:block;max-width:100%;width:auto;height:64px;object-fit:contain;align-self:flex-start;margin-bottom:14px}#logo.own{height:auto;max-height:96px;max-width:min(100%,360px)}
+label{display:flex;flex-direction:column;gap:6px}input{width:100%;height:56px;padding:0 14px;border:1px solid #6b7580;border-radius:6px;background:#0f1113;color:inherit;font:400 18px Barlow,sans-serif}
+button{min-height:56px;padding:0 20px;border:0;border-radius:6px;background:#343a42;color:#f1f3f5;font:600 19px Barlow,sans-serif;cursor:pointer}button.main{background:#f1f3f5;color:#14171b;margin-top:8px}button:hover{filter:brightness(1.1)}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid #9cc7ff;outline-offset:2px}h1{margin:0;font-size:26px;line-height:1.25;font-weight:600}p{margin:0}.dim{color:#c6ccd3;font-size:16px}
+#say{padding:12px 14px;border-radius:6px;background:#4a3a12;color:#ffe3a1;font-size:16px}
+ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:1px solid #3a4048}li span{flex:1;min-width:0;overflow-wrap:anywhere}li b{display:block;font-weight:600}li button{flex:none;min-height:48px;font-size:16px;padding:0 16px}
+#by{display:flex;align-items:center;gap:10px;margin-top:18px;color:#c6ccd3;font-size:15px}#by img{height:24px}
+</style>
+</head>
+<body>
+<main>
+<img id="logo" class="own" src="/brand.png" alt="" hidden>
+<form id="in"><label for="user">Username<input id="user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" required></label><label for="word">Password<input id="word" name="password" type="password" autocomplete="current-password" maxlength="200" required></label><button class="main" id="go">Sign in</button></form>
+<section id="full" hidden><h1 id="fullT" tabindex="-1"></h1><p class="dim" style="margin:8px 0 14px">Sign one out to watch here.</p><ul id="list"></ul><button id="back" style="width:100%;margin-top:14px">Cancel</button></section>
+<div id="say" role="alert" hidden></div>
+<div id="by" hidden>Powered by <img src="/logo.svg" alt="Rabbit Ears"></div>
+</main>
+<script>
+const $ = (i) => document.getElementById(i), say = (t) => { $('say').textContent = t || ''; $('say').hidden = !t; }; let ticket = '';
+// your own logo, or Rabbit Ears' when there is none
+const L = $('logo'); L.onload = () => { L.hidden = false; $('by').hidden = !L.classList.contains('own'); }; L.onerror = () => { L.onerror = null; L.className = ''; L.alt = 'Rabbit Ears'; L.src = '/logo.svg'; }; if (L.complete) { if (L.naturalWidth) L.onload(); else L.onerror(); }
+async function ask(path, body) { try { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { code: r.status, ...(await r.json().catch(() => ({}))) }; } catch { return { code: 0 }; } }
+const when = (t, now) => { if (now) return 'Watching now'; const d = new Date(t), m = Math.round((Date.now() - t) / 60000); return m < 5 ? 'Used just now' : d.toDateString() === new Date().toDateString() ? 'Last used today at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Last used ' + d.toLocaleDateString([], { month: 'long', day: 'numeric' }); };
+function answer(r) {
+  if (r.code === 200) return location.replace('/' + location.hash);
+  if (r.code === 409) {
+    ticket = r.ticket; say(''); $('word').value = ''; $('in').hidden = true; $('full').hidden = false; $('fullT').textContent = r.most === 1 ? 'You\'re already signed in on another device' : `You're already signed in on ${r.devices.length} devices`;
+    $('list').replaceChildren(...r.devices.map((d) => { const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('b'), t = document.createElement('span'), k = document.createElement('button'); b.textContent = d.name; t.textContent = when(d.used, d.now); t.className = 'dim'; s.append(b, t); k.textContent = 'Sign out'; k.setAttribute('aria-label', 'Sign out ' + d.name); k.onclick = async () => { $('list').querySelectorAll('button').forEach((x) => { x.disabled = true; }); const a = await ask('/api/swap', { ticket, id: d.id }); if (a.code !== 200) home(); answer(a); }; li.append(s, k); return li; })); $('fullT').focus(); return;
+  }
+  say(r.error || 'Can\'t reach the server. Try again.');
+}
+function home() { ticket = ''; $('full').hidden = true; $('in').hidden = false; $('list').replaceChildren(); say(''); $('word').focus(); } $('back').onclick = home;
+$('in').onsubmit = async (e) => { e.preventDefault(); say(''); $('go').disabled = true; $('go').textContent = 'Signing in'; const r = await ask('/api/login', { user: $('user').value, word: $('word').value }); $('go').disabled = false; $('go').textContent = 'Sign in'; answer(r); if (r.code !== 200 && r.code !== 409) { $('word').select(); } };
+</script>
+</body>
+</html>
