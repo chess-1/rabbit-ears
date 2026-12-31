@@ -87,8 +87,8 @@ class Playlist {
   // Got ready a little early, so it is there the moment the video ends.
   drawCard(name = this.wait.name, until = this.wait.until) {
     if (this.asleep) return;
-    const lift = this.graphics.bars(this.cfg), key = [name, until, this.title(name), this.cfg.name, lift, Math.ceil((until - Date.now()) / 60000)].join('\n'), item = this.items.find((i) => i.name === name), was = this.card; if (!item || was && was.key === key) return;
-    const draw = (c) => { c.frame = this.graphics.upNext({ base: c.base, title: this.title(name), channel: this.cfg.name, at: until, lift }); };
+    const key = [name, until, this.title(name), this.cfg.name, this.graphics.floor(this.cfg), Math.ceil((until - Date.now()) / 60000)].join('\n'), item = this.items.find((i) => i.name === name), was = this.card; if (!item || was && was.key === key) return;
+    const draw = (c) => { c.frame = this.graphics.upNext({ base: c.base, title: this.title(name), channel: this.cfg.name, at: until, cfg: this.cfg }); };
     if (was && was.name === name && was.base) { was.key = key; try { draw(was); } catch (e) { console.error('The up next screen could not be drawn: ' + e.message); } return; }      // the same picture, a minute later
     if (was && was.name === name && !was.failed) return;                                                                                                     // its picture is on the way
     const c = this.card = { key, name, frame: null };

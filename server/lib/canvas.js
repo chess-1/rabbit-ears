@@ -26,7 +26,8 @@ class Canvas {
   rect(color, x, y, w, h) { this.c.drawRect(CK.XYWHRect(x, y, w, h), this.color(color)); }
   dot(color, x, y, r) { this.c.drawCircle(x, y, r, this.color(color)); }
   // y is the line the letters stand on, or with middle the centre of the line. A text longer than max is squeezed to fit.
-  text(text, x, y, font, color, { middle, max } = {}) {
+  text(text, x, y, font, color, { middle, max, shade } = {}) {
+    if (shade) this.text(text, x + shade * 0.8, y + shade, font, 'rgba(0,0,0,0.34)', { middle, max });      // a soft edge, so white words stand out on light glass
     if (middle) y += font.size * 0.4; const p = lay(text, font, color), w = p.getMaxIntrinsicWidth(), s = max && w > max ? max / w : 1;
     this.c.save(); this.c.translate(x, y); this.c.scale(s, 1); this.c.drawParagraph(p, 0, -p.getAlphabeticBaseline()); this.c.restore(); p.delete();
   }

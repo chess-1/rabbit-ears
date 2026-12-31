@@ -30,6 +30,8 @@ function blit(frame, W, H, s, X, Y, w, off) {
 
 // The tag in front of every game: [background, words]
 const SPORT = { NFL: ['#2b63d6', '#fff'], NHL: ['#f4f5f6', '#14202e'], MLS: ['#1d7a45', '#fff'], Lacrosse: ['#b4521a', '#fff'] };
+// The one glass everything is made of: what is behind it, a little soft, with a light white tint. Where that would be too bright for white words it is held back.
+const TINT = 0.155, BRIGHT = 150, SHEER = [1 - TINT, 235 * TINT], RIM = 'rgba(255,255,255,0.36)';
 class Graphics {
   constructor(W, H) { this.W = W; this.H = H; this.u = W / 100; this.barM = even(5.6 * this.u); this.barT = even(5.8 * this.u); this.msg = this.tick = null; this.tags = {}; this.ran = 0; this.label = this.box('Scores', '#1f5fae', this.barT, 3.3, 3.4, 1.8); }
   box(words, bg, h, size, padL, padR, dot) {
@@ -72,38 +74,36 @@ class Graphics {
     this.tick = toYuv(c);
   }
   draw(frame, t, { message, ticker, tag, speed, tickerSpeed, glass }) {
-    if (glass) return this.floating(frame, t, { message, ticker, speed, tickerSpeed });
+    if (glass) return this.floating(frame, t, { message, ticker, speed, tickerSpeed, tag });
     const { W, H } = this; let y = H;
     const step = (px, s) => (Math.floor(t * px / 2) * 2) % s.w;
     if (ticker && this.tick) { this.ran += this.W / 1280 * (tickerSpeed || 4); y -= this.barT; const L = this.label.w; blit(frame, W, H, this.tick, L, y, W - L, Math.floor(this.ran / 2) * 2 % this.tick.w); blit(frame, W, H, this.label, 0, y, L, 0); }
     if (message && this.msg) { y -= this.barM; blit(frame, W, H, this.msg, 0, y, W, step(this.W / 1280 * ({ Slow: 2, Normal: 4, Fast: 7 }[speed] || 4), this.msg)); }
     if (tag) { const s = this.tag(tag); blit(frame, W, H, s, even(W - s.w - 3.4 * this.u), even(3.2 * this.u), s.w, 0); }
   }
-  // Between videos: a picture from the next one, and over it a card of clear glass with its name and when it starts.
-  // base is the picture, kept by the caller, since the card is drawn again every minute and when the ticker comes or goes.
-  upNextBase(pic) {
-    const { W, H, u } = this, c = new Canvas(W, H); c.rect('#14202e', 0, 0, W, H); if (pic) c.pixels(pic); c.fade('rgba(8,12,20,0.42)', 'rgba(8,12,20,0)', 0, H * 0.22); c.logo(W - 4.1 * u, 2.65 * u, 3.9 * u); const s = toYuv(c); return Buffer.concat([s.y, s.u, s.v]);
+  // Between videos: a picture of the next one on a sheet of glass, with its channel, its name and when it starts, over its own colors gone soft.
+  // base is kept by the caller: all of it but the time left is drawn once, since that changes every minute.
+  upNextBase(pic) { const { W, H } = this; let f = null; if (pic) { const c = new Canvas(W, H); c.pixels(pic); const s = toYuv(c); f = Buffer.concat([s.y, s.u, s.v]); } return { pic, haze: this.haze(f) }; }
+  upNext({ base, title, channel, at, cfg, now = Date.now() }) {
+    const { W, H, u } = this, low = this.floor(cfg), key = [title, channel, at, low].join('\n'), sf = text(1.95 * u), time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    if (base.key !== key) {
+      const c = new Canvas(W, H), { X, top, w } = this.stage(c, 'Up next', low), h = low - top, pad = 2 * u, ph = Math.min(h - 2 * pad, (w * 0.56) * 9 / 16), pw = ph * 16 / 9, y = top + (h - ph) / 2, L = X + pad + pw + 3 * u, room = X + w - 2.6 * u - L, o = { shade: 0.1 * u, max: room };
+      if (base.pic) c.card(base.pic, X + pad, y, pw, ph, 1.5 * u, W, H); else c.round(X + pad, y, pw, ph, 1.5 * u, 'rgba(255,255,255,0.14)');
+      const f = text(4 * u), lines = ['']; for (const word of title.split(/\s+/)) { const l = lines.at(-1), t = l ? l + ' ' + word : word; if (!l || widthOf(t, f) <= room) lines[lines.length - 1] = t; else lines.push(word); } if (lines.length > 3) { lines.length = 3; let t = lines[2]; while (t.length > 4 && widthOf(t + '…', f) > room) t = t.slice(0, -1); lines[2] = t + '…'; }
+      const step = 4.4 * u, all = 3.4 * u + 1.9 * u + lines.length * step + 1.5 * u + 9.4 * u; let p = top + (h - all) / 2;
+      this.chip(c, channel, L, p + 1.7 * u, 3.4, 1.8, '#ffffff', room - 3 * u); p += 5.3 * u; for (const l of lines) { c.text(l, L, p + 3.2 * u, f, '#fff', o); p += step; } p += 1.5 * u;
+      c.text('Starts at', L, p + 1.8 * u, sf, '#fff', o); c.text(time, L, p + 5.9 * u, text(3.8 * u), '#fff', o);
+      base.key = key; base.frame = Buffer.from(base.haze); this.put(base.frame, { ...this.glass(c), w: W }, 0, 0, W, 0); base.left = { x: even(L), y: even(p + 6.7 * u), w: even(room) };
+    }
+    const mins = Math.max(0, Math.ceil((at - now) / 60000)), left = mins < 1 ? 'in a moment' : mins === 1 ? 'in 1 minute' : mins < 60 ? `in ${mins} minutes` : `in ${Math.floor(mins / 60)} hr${mins % 60 ? ` ${mins % 60} min` : ''}`;
+    const out = Buffer.from(base.frame), t = base.left, c = new Canvas(t.w, even(3.4 * u)); c.clear(); c.text(left, 0, 2 * u, sf, '#ffe3a6', { shade: 0.1 * u, max: t.w }); this.put(out, { ...this.glass(c), w: t.w }, t.x, t.y, t.w, 0); return out;
   }
-  upNext({ base, title, channel, at, lift = 0, now = Date.now() }) {
-    const { W, H, u } = this, X = this.g.x, w = W - 2 * X, h = even(13.4 * u), y = even(H - lift - h - (lift ? 1.2 * u : 2.1 * u)), out = Buffer.from(base), c = new Canvas(w, h), r = 2.7 * u, shade = 'rgba(0,0,0,0.42)'; c.clear();
-    this.clearGlass(out, X, y, w, h, r); c.round(0, 0, w, h, r, ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.05)'], 'rgba(255,255,255,0.42)', Math.max(1, 0.09 * u));
-    const say = (t, x, line, f, color, o) => { c.text(t, x + 0.08 * u, line + 0.1 * u, f, shade, o); c.text(t, x, line, f, color, o); };
-    const mins = Math.max(0, Math.ceil((at - now) / 60000)), left = mins < 1 ? 'in a moment' : mins === 1 ? 'in 1 minute' : mins < 60 ? `in ${mins} minutes` : `in ${Math.floor(mins / 60)} hr${mins % 60 ? ` ${mins % 60} min` : ''}`, time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    const sf = text(1.95 * u), tf = text(4.4 * u), R = w - 2.9 * u, side = Math.max(widthOf(time, tf), widthOf('Starts at', sf), widthOf(left, sf)); for (const [t, line, f, color] of [['Starts at', 3.7 * u, sf, '#fff'], [time, 8.3 * u, tf, '#fff'], [left, 11.4 * u, sf, '#ffd98a']]) say(t, R - widthOf(t, f), line, f, color);
-    const L = 2.3 * u, room = R - side - L - 3 * u, k = this.chip(c, 'Up next', L, 3.55 * u, 3.35, 1.8), nf = text(4.6 * u); if (channel) say(channel, L + k + 1.1 * u, 3.55 * u, text(2 * u), '#fff', { middle: true, max: room - k - 1.1 * u });
-    let t = title; if (widthOf(t, nf) > room * 1.12) { while (t.length > 4 && widthOf(t + '…', nf) > room * 1.08) t = t.slice(0, -1); t = t.trimEnd() + '…'; } say(t, L, 10.2 * u, nf, '#fff', { max: room });
-    this.put(out, { ...this.glass(c), w }, X, y, w, 0); return out;
-  }
-  // Glass you can see through: the picture stays, only slightly soft, and is darkened no more than white words need
-  clearGlass(frame, X, Y, w, h, r) {
-    const { W, H } = this, S = W * H; let keep = 0.94;
-    [[0, W, X, Y, w, h, r, Math.max(1, Math.round(0.16 * this.u))], [S, W / 2, X / 2, Y / 2, w / 2, h / 2, r / 2, 1], [S * 1.25, W / 2, X / 2, Y / 2, w / 2, h / 2, r / 2, 1]].forEach(([base, sw, x, y, ww, hh, rr, d], plane) => {
-      const a = new Float32Array(ww * hh), b = new Float32Array(ww * hh), n = 2 * d + 1;
-      for (let j = 0; j < hh; j++) { const q = base + (y + j) * sw + x; let t = 0; for (let i = -d; i <= d; i++) t += frame[q + Math.max(0, i)]; for (let i = 0; i < ww; i++) { b[j * ww + i] = t / n; t += frame[q + Math.min(ww - 1, i + d + 1)] - frame[q + Math.max(0, i - d)]; } }
-      for (let i = 0; i < ww; i++) { let t = 0; for (let j = -d; j <= d; j++) t += b[Math.max(0, j) * ww + i]; for (let j = 0; j < hh; j++) { a[j * ww + i] = t / n; t += b[Math.min(hh - 1, j + d + 1) * ww + i] - b[Math.max(0, j - d) * ww + i]; } }
-      if (!plane) { const seen = []; for (let k = 0; k < a.length; k += 97) seen.push(a[k]); seen.sort((p, q) => p - q); keep = Math.min(keep, (140 - 24) / Math.max(1, seen[Math.floor(seen.length * 0.9)] - 24)); }
-      for (let j = 0; j < hh; j++) { const v = Math.max(0, rr - j - 0.5, j + 0.5 - (hh - rr)), e = v ? rr - Math.sqrt(Math.max(0, rr * rr - v * v)) : 0, q = base + (y + j) * sw + x; for (let i = Math.floor(e), end = ww - i; i < end; i++) { const c = Math.min(1, i + 1 - e, ww - e - i), z = plane ? 128 + (a[j * ww + i] - 128) * Math.min(1, keep * 1.12) : 24 + (a[j * ww + i] - 24) * keep; frame[q + i] = frame[q + i] * (1 - c) + z * c + 0.5; } }
-    });
+  // Where the ticker and message begin, or the edge of the screen: a sheet of glass ends here
+  floor(cfg) { const n = (cfg.tickerOn && this.tick ? 1 : 0) + (cfg.messageOn && this.msg ? 1 : 0), { h, foot, gap } = this.g; return this.isGlass(cfg) ? this.H - foot - n * (h + gap) : this.H - this.bars(cfg) - (n ? gap : foot); }
+  // The heading, the logo and the sheet itself, the same on Coming up and Up next
+  stage(c, words, low, view) {
+    const { W, u } = this, X = this.g.x, top = even(8.4 * u), w = W - 2 * X; c.clear(); c.text(words, X + 1.6 * u, 6 * u, text(4 * u), '#fff', { shade: 0.1 * u }); c.logo(W - X - 1.6 * u, 2.65 * u, 3.9 * u);
+    if (view !== 0) c.round(X, top, w, view || low - top, 2.5 * u, `rgba(255,255,255,${TINT})`, RIM, Math.max(1, 0.08 * u)); return { X, top, w };
   }
   // The preview channel: which channel, which video, and when all of it is on. Laid over the clip, fading into it.
   // Large is two lines at the bottom. Top and bottom are one thin line, as wide as the picture: side is the black beside it.
@@ -149,31 +149,36 @@ class Graphics {
     one(0, W, H, w, h, (W - w) / 2); for (let p = 0; p < 2; p++) one(S + p * S / 4, W / 2, H / 2, w / 2, h / 2, (W - w) / 4); return o;
   }
   lay(frame, o, lift = 0) {
-    if (o.pane) { this.pane(frame, o.x, o.at, o.w, o.h); this.put(frame, o, o.x, o.at, o.w, 0); return; }
+    if (o.pane) { this.pane(frame, o.x, o.at, o.w, o.h, 'name'); this.put(frame, o, o.x, o.at, o.w, 0); return; }
     const { W } = this, S = W * this.H, H = o.top ? o.h : this.H - lift, from = W * (H - o.h); for (let i = 0, n = o.y.length; i < n; i++) frame[from + i] = o.y[i] + (frame[from + i] * o.ky[i] >> 8);
     for (let p = 0; p < 2; p++) { const s = o.uv[p], b = S + p * S / 4 + H * W / 4 - s.length; for (let i = 0, n = s.length; i < n; i++) frame[b + i] = s[i] + (frame[b + i] * o.kc[i] >> 8); }
   }
   // ---- Glass: rounded bars over the moving picture, and the Coming up list on a sheet of it
-  isGlass(cfg) { return cfg.plays === 'preview' && !!cfg.clips && cfg.clips.place === 'glass'; }
-  get g() { const u = this.u; return this.g_ ||= { h: even(5.4 * u), x: even(2.5 * u), foot: even(2.1 * u), gap: even(0.9 * u) }; }
-  // Smoked glass: what is behind it, softened and darkened (or whitened), with round ends. It works on a few points of the picture, so it keeps up with video.
-  pane(frame, X, Y, w, h, white) {
-    const { W, H } = this, S = W * H, grid = this.grid ||= [new Float32Array(4096), new Float32Array(4096)];
-    const one = (base, sw, sh, x, y, ww, hh, cell, tint, keep, sat) => {
+  isGlass(cfg) { return cfg.plays !== 'preview' || !!cfg.clips && cfg.clips.place === 'glass'; }
+  get g() { const u = this.u; return this.g_ ||= { h: even(5.2 * u), x: even(1.9 * u), foot: even(1.2 * u), gap: even(0.7 * u) }; }
+  // A bar of it with round ends. It works on a few points of the picture, so it keeps up with video. The message is on whiter glass, for dark words
+  pane(frame, X, Y, w, h, which) {
+    const { W, H } = this, S = W * H, white = which === 'message'; let keep = white ? 0.34 : SHEER[0]; const grid = this.grid ||= [new Float32Array(4096), new Float32Array(4096)];
+    const one = (base, sw, sh, x, y, ww, hh, cell, luma) => {
       const gw = Math.ceil(ww / cell) + 1, M = 3, gh = Math.ceil(hh / cell) + 1 + 2 * M; let [a, b] = grid; if (a.length < gw * gh) { this.grid = [a, b] = [new Float32Array(gw * gh), new Float32Array(gw * gh)]; }
       const q = cell >> 2, half = cell >> 1; for (let j = 0, k = 0; j < gh; j++) for (let i = 0; i < gw; i++, k++) { let t = 0; for (let v = 0; v < 4; v++) { const r = base + Math.max(0, Math.min(sh - 1, y + (j - M) * cell + v * q - half)) * sw; for (let m = 0; m < 4; m++) t += frame[r + Math.max(0, Math.min(sw - 1, x + i * cell + m * q - half))]; } a[k] = t / 16; }
-      for (let pass = 0; pass < 2; pass++) {
-        for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { let t = 0; for (let d = -2; d <= 2; d++) t += a[j * gw + Math.max(0, Math.min(gw - 1, i + d))]; b[j * gw + i] = t / 5; }
-        for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { let t = 0; for (let d = -2; d <= 2; d++) t += b[Math.max(0, Math.min(gh - 1, j + d)) * gw + i]; a[j * gw + i] = t / 5; }
+      for (let pass = 0; pass < 1; pass++) {
+        for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) b[j * gw + i] = (a[j * gw + Math.max(0, i - 1)] + a[j * gw + i] * 2 + a[j * gw + Math.min(gw - 1, i + 1)]) / 4;
+        for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) a[j * gw + i] = (b[Math.max(0, j - 1) * gw + i] + b[j * gw + i] * 2 + b[Math.min(gh - 1, j + 1) * gw + i]) / 4;
       }
-      for (let k = 0; k < gw * gh; k++) a[k] = Math.max(0, Math.min(255, sat ? 128 + (a[k] - 128) * sat * keep + (tint - 128) * (1 - keep) : a[k] * keep + tint * (1 - keep)));
+      if (luma && !white) { const seen = []; for (let k = 0; k < gw * gh; k += 3) seen.push(a[k]); keep = this.hold(which, seen); }
+      for (let k = 0; k < gw * gh; k++) a[k] = luma ? a[k] * keep + (white ? 152 : SHEER[1]) : 128 + (a[k] - 128) * Math.min(1, keep * 1.12);
       const r = hh / 2; for (let j = 0; j < hh; j++) {
         const e = r - Math.sqrt(Math.max(0, r * r - (r - j - 0.5) ** 2)), i0 = Math.floor(e), c0 = 1 - (e - i0), v = j / cell + M, gj = v | 0, f = v - gj, row = gj * gw, nx = row + gw, to = base + (y + j) * sw + x;
         for (let i = i0, end = ww - i0, cx = 0; i < end; i++) { const p = i / cell, gi = p | 0, k = p - gi, A = a[row + gi] * (1 - f) + a[nx + gi] * f, B = a[row + gi + 1] * (1 - f) + a[nx + gi + 1] * f, z = A + (B - A) * k + 0.5; frame[to + i] = i === i0 || i === end - 1 ? frame[to + i] * (1 - c0) + z * c0 : z; }
       }
     };
-    const keep = white ? 0.1 : 0.48; one(0, W, H, X, Y, w, h, 16, white ? 235 : 31, keep, 0);
-    for (let p = 0; p < 2; p++) one(S + p * S / 4, W / 2, H / 2, X / 2, Y / 2, w / 2, h / 2, 8, white ? 128 : p ? 126 : 131, keep, 1.4);
+    one(0, W, H, X, Y, w, h, 8, true); for (let p = 0; p < 2; p++) one(S + p * S / 4, W / 2, H / 2, X / 2, Y / 2, w / 2, h / 2, 4, false);
+  }
+  // How much of the picture comes through. Over video it changes slowly, so the glass never flickers
+  hold(which, seen) {
+    seen.sort((p, q) => p - q); const to = Math.min(SHEER[0], (BRIGHT - SHEER[1]) / Math.max(1, seen[Math.floor(seen.length * 0.9)])); if (!which) return to;
+    const m = this.held ||= {}, was = m[which]; return m[which] = was === undefined || Math.abs(was - to) > 0.3 ? to : was + (to - was) * 0.08;
   }
   // Lay part of a see-through strip on the frame, going round at its end. soft: how many points it fades over on the left and right
   put(frame, s, X, Y, w, off, softL = 0, softR = 0) {
@@ -184,40 +189,43 @@ class Graphics {
   }
   // A white tag with round ends, as on the bars. Gives back how wide it is
   chip(c, words, x, mid, h, size, bg = '#ffffff', max = 1e9) { const u = this.u, f = text(size * u), w = Math.min(max, widthOf(words, f)); c.round(x, mid - h * u / 2, w + 3 * u, h * u, h * u / 2, bg); c.text(words, x + 1.5 * u, mid, f, '#14171b', { middle: true, max: w }); return w + 3 * u; }
-  rim(c, w, h) { c.round(0, 0, w, h, h / 2, null, 'rgba(255,255,255,0.26)', Math.max(1, 0.08 * this.u)); }
+  rim(c, w, h) { c.round(0, 0, w, h, h / 2, null, RIM, Math.max(1, 0.08 * this.u)); }
   name({ channel, title, when, only }) {
     const { W, u } = this, { h, x: X } = this.g, most = W - 2 * X, tf = text(2.4 * u), wf = text(1.9 * u), in_ = 0.85 * u, cf = text(2 * u), chip = (t) => Math.min(widthOf(t, cf), 26 * u) + 3 * u, right = when ? widthOf(when, wf) + 1.4 * u : 0;
     const room = most - in_ - chip(channel) - (only ? chip(only) + 0.7 * u : 0) - right - 1.4 * u - 2.4 * u; let t = title; if (widthOf(t, tf) > room) { while (t.length > 4 && widthOf(t + '…', tf) > room) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
     const tw = Math.min(room, widthOf(t, tf)), w = Math.min(most, even(most - room + tw)), c = new Canvas(w, h), mid = h / 2; c.clear(); this.rim(c, w, h);
     let x = in_; x += this.chip(c, channel, x, mid, 3.75, 2, '#ffffff', 26 * u); if (only) { x += 0.7 * u; x += this.chip(c, only, x, mid, 3.75, 2, '#ffd98a', 26 * u); } x += 1.4 * u;
-    c.text(t, x, mid, tf, '#fff', { middle: true, max: tw }); if (when) c.text(when, x + tw + 1.4 * u, mid, wf, '#ffd98a', { middle: true });
-    return { ...this.glass(c), w, pane: true, x: X, at: even(2.3 * u) };
+    c.text(t, x, mid, tf, '#fff', { middle: true, max: tw, shade: 0.09 * u }); if (when) c.text(when, x + tw + 1.4 * u, mid, wf, '#ffe3a6', { middle: true, shade: 0.09 * u });
+    return { ...this.glass(c), w, pane: true, x: X, at: this.g.foot };
   }
   // Words that go by, on nothing: the bar behind them is made fresh for every frame
   reel(one, draw) { const { h } = this.g, w = one > 30000 ? 30000 : one * Math.max(1, Math.ceil(this.W / one)), c = new Canvas(w, h); c.clear(); for (let p = 0; p < w; p += one) draw(c, p, h / 2); return { ...this.glass(c), w }; }
-  floating(frame, t, { message, ticker, speed, tickerSpeed }) {
+  // LIVE, on a small bar of its own at the top right
+  sign(words) { return this.signs ||= {}, this.signs[words] ||= (() => { const u = this.u, h = even(4.2 * u), f = head(2.5 * u), w = even(widthOf(words, f) + 5.6 * u), c = new Canvas(w, h); c.clear(); this.rim(c, w, h); c.dot('#ff4b3e', 2.1 * u, h / 2, 0.7 * u); c.text(words, 3.6 * u, h / 2 + 0.1 * u, f, '#fff', { middle: true, shade: 0.09 * u }); return { ...this.glass(c), w }; })(); }
+  floating(frame, t, { message, ticker, speed, tickerSpeed, tag }) {
+    if (tag) { const s = this.sign(tag), x = this.W - this.g.x - s.w; this.pane(frame, x, this.g.foot, s.w, s.h, 'tag'); this.put(frame, s, x, this.g.foot, s.w, 0); }
     const { W, H, u } = this, { h, x: X, foot, gap } = this.g, w = W - 2 * X, plate = this.plate ||= (() => { const c = new Canvas(w, h); c.clear(); this.rim(c, w, h); const in_ = 0.85 * u, k = this.chip(c, 'Scores', in_, h / 2, 3.75, 2); return { ...this.glass(c), w, after: even(in_ + k + 0.7 * u) }; })(); let y = H - foot;
     if (ticker && this.tick) {
       const s = this.tickGlass ||= (() => {
         const f = text(2.4 * u), hf = head(2.2 * u), games = this.groups.flatMap((g) => g.games.map((m) => { const k = widthOf(g.name, hf) + 1.6 * u, a = widthOf(m.away, f), b = widthOf(m.home, f); return { g: g.name, m, k, a, b, w: k + a + b + widthOf(m.when, f) + 2.7 * u + 3.2 * u }; })), one = even(games.reduce((n, x) => n + x.w, 0));
-        return this.reel(one, (c, p, mid) => { for (const { g, m, k, a, b, w } of games) { const [bg, ink] = SPORT[g] || SPORT.NHL; let x = p; c.round(x, mid - 1.45 * u, k, 2.9 * u, 0.6 * u, bg); c.text(g, x + 0.8 * u, mid + 0.05 * u, hf, ink, { middle: true }); x += k + 0.9 * u; c.text(m.away, x, mid, f, '#fff', { middle: true }); x += a + 0.9 * u; c.text(m.home, x, mid, f, '#fff', { middle: true }); x += b + 0.9 * u; c.text(m.when, x, mid, f, '#ffd98a', { middle: true }); p += w; } });
+        return this.reel(one, (c, p, mid) => { for (const { g, m, k, a, b, w } of games) { const [bg, ink] = SPORT[g] || SPORT.NHL; let x = p; c.round(x, mid - 1.45 * u, k, 2.9 * u, 0.6 * u, bg); c.text(g, x + 0.8 * u, mid + 0.05 * u, hf, ink, { middle: true }); x += k + 0.9 * u; const o = { middle: true, shade: 0.09 * u }; c.text(m.away, x, mid, f, '#fff', o); x += a + 0.9 * u; c.text(m.home, x, mid, f, '#fff', o); x += b + 0.9 * u; c.text(m.when, x, mid, f, '#ffe3a6', o); p += w; } });
       })();
-      this.ran += W / 1280 * (tickerSpeed || 4); y -= h; this.pane(frame, X, y, w, h); this.put(frame, plate, X, y, w, 0); this.put(frame, s, X + plate.after, y, w - plate.after - even(1.2 * u), Math.floor(this.ran / 2) * 2 % s.w, even(1.2 * u), even(3 * u)); y -= gap;
+      this.ran += W / 1280 * (tickerSpeed || 4); y -= h; this.pane(frame, X, y, w, h, 'ticker'); this.put(frame, plate, X, y, w, 0); this.put(frame, s, X + plate.after, y, w - plate.after - even(1.2 * u), Math.floor(this.ran / 2) * 2 % s.w, even(1.2 * u), even(3 * u)); y -= gap;
     }
     if (message && this.msg) {
       const s = this.msgGlass ||= (() => { const f = text(2.4 * u), at = []; let one = 0; for (const m of this.words) { at.push(one); one += widthOf(m, f) + 5 * u; } return this.reel(even(one), (c, p, mid) => this.words.forEach((m, i) => c.text(m, p + at[i], mid, f, '#14171b', { middle: true }))); })(), step = W / 1280 * ({ Slow: 2, Normal: 4, Fast: 7 }[speed] || 4);
-      y -= h; this.pane(frame, X, y, w, h, true); this.put(frame, s, X + even(1.6 * u), y, w - 2 * even(1.6 * u), Math.floor(t * step / 2) * 2 % s.w, even(2 * u), even(2 * u));
+      y -= h; this.pane(frame, X, y, w, h, 'message'); this.put(frame, s, X + even(1.6 * u), y, w - 2 * even(1.6 * u), Math.floor(t * step / 2) * 2 % s.w, even(2 * u), even(2 * u));
     }
   }
   // The picture before the list, gone soft: only its colors are left. A bright one is darkened more, so words can be read on it
   haze(f, lift = 0) {
-    const { W, H } = this, S = W * H, gw = 34, gh = 20, side = this.side(lift), out = Buffer.allocUnsafe(S * 1.5), noise = this.noise ||= Float32Array.from({ length: 4099 }, () => Math.random()); let k = 0.56;
+    const { W, H } = this, S = W * H, gw = 34, gh = 20, side = this.side(lift), out = Buffer.allocUnsafe(S * 1.5), noise = this.noise ||= Float32Array.from({ length: 4099 }, () => Math.random()); let k = 0.8;
     [[0, W, H, 1], [S, W / 2, H / 2, 2], [S * 1.25, W / 2, H / 2, 2]].forEach(([base, w, h, d], plane) => {
       let a = new Float32Array(gw * gh), b = new Float32Array(gw * gh); const x0 = side / d, ww = w - 2 * x0, hh = h - lift / d;
       for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { if (!f) { a[j * gw + i] = plane === 0 ? 118 - j * 3 - i : plane === 1 ? 138 + i * 0.4 : 104 + j * 1.2; continue; } let t = 0; for (let v = 0; v < 6; v++) for (let m = 0; m < 6; m++) t += f[base + Math.min(h - 1, (j + v / 6) * hh / gh | 0) * w + Math.min(w - 1, x0 + (i + m / 6) * ww / gw | 0)]; a[j * gw + i] = t / 36; }
       for (let pass = 0; pass < 3; pass++) { for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { let t = 0; for (let q = -2; q <= 2; q++) t += a[j * gw + Math.max(0, Math.min(gw - 1, i + q))]; b[j * gw + i] = t / 5; } for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { let t = 0; for (let q = -2; q <= 2; q++) t += b[Math.max(0, Math.min(gh - 1, j + q)) * gw + i]; a[j * gw + i] = t / 5; } }
-      if (!plane) { let top = 0; for (const v of a) top = Math.max(top, v - 16); k = Math.min(k, 72 / Math.max(1, top)); }
-      for (let i = 0; i < a.length; i++) a[i] = plane ? 128 + Math.max(-60, Math.min(60, (a[i] - 128) * Math.min(1.1, k * 2.3))) : 22 + (a[i] - 16) * k;
+      if (!plane) { let top = 0; for (const v of a) top = Math.max(top, v - 16); k = Math.min(k, 112 / Math.max(1, top)); }
+      for (let i = 0; i < a.length; i++) a[i] = plane ? 128 + Math.max(-60, Math.min(60, (a[i] - 128) * Math.min(1.1, k * 1.5))) : 22 + (a[i] - 16) * k;
       for (let y = 0, n = 0; y < h; y++) { const v = y * (gh - 1) / h, j = v | 0, q = v - j, r = j * gw; for (let x = 0; x < w; x++) { const p = x * (gw - 1) / w, i = p | 0, z = p - i, A = a[r + i] * (1 - q) + a[r + gw + i] * q, B = a[r + i + 1] * (1 - q) + a[r + gw + i + 1] * q; out[base + y * w + x] = A + (B - A) * z + noise[n = n === 4098 ? 0 : n + 1]; } }
     });
     return out;
@@ -225,20 +233,19 @@ class Graphics {
   lineup(rows, pw, ph) { return { rows, pw, ph }; }
   // The sheet and the lines on it, for the room there is above the ticker and message
   sheet(f, haze, cfg) {
-    const { W, H, u } = this, glass = this.isGlass(cfg), n = (cfg.tickerOn && this.tick ? 1 : 0) + (cfg.messageOn && this.msg ? 1 : 0), { h, x: X, foot, gap } = this.g, top = even(8.4 * u), low = glass ? H - foot - n * (h + gap) : H - this.bars(cfg) - even(n ? 1.4 * u : 2.5 * u);
+    const { W, H, u } = this, X = this.g.x, top = even(8.4 * u), low = this.floor(cfg);
     // the rows grow to fill the room, up to a point; when they don't all fit, as many as do and the rest roll by
-    const { rows } = f, room = low - top, fit = Math.max(1, Math.floor(room / (7.7 * u))), long = rows.length > fit, step = Math.floor(Math.min(11.6 * u, room / (long ? fit : Math.max(1, rows.length))) / 2) * 2, view = (long ? fit : Math.max(1, rows.length)) * step, w = W - 2 * X, r = 2.5 * u;
+    const { rows } = f, room = low - top, fit = Math.max(1, Math.floor(room / (7.7 * u))), long = rows.length > fit, step = Math.floor(Math.min(11.6 * u, room / (long ? fit : Math.max(1, rows.length))) / 2) * 2, view = (long ? fit : Math.max(1, rows.length)) * step, w = W - 2 * X;
     const z = Math.max(1, Math.min(1.35, step / (8.2 * u))), ph = Math.min(step - 1.5 * u, 6.3 * u * z), pw = ph * f.pw / f.ph;
-    const c = new Canvas(W, H); c.clear(); c.text('Coming up', X + 1.6 * u, 6 * u, text(4 * u), '#fff'); c.logo(W - X - 1.6 * u, 2.65 * u, 3.9 * u);
-    c.round(X, top, w, view, r, ['rgba(255,255,255,0.20)', 'rgba(255,255,255,0.10)', 'rgba(255,255,255,0.13)'], 'rgba(255,255,255,0.28)', Math.max(1, 0.08 * u));
+    const c = new Canvas(W, H); this.stage(c, 'Coming up', low, view);
     const back = Buffer.from(haze); this.put(back, { ...this.glass(c), w: W }, 0, 0, W, 0);
-    const list = new Canvas(w, rows.length * step || 2), dim = 'rgba(255,255,255,0.86)', q = u * z, big = text(2.6 * q), small = text(1.55 * q), tf = text(2.1 * q), pf = text(1.75 * q), L = 1.6 * u, R = w - 2.2 * u; list.clear();
+    const list = new Canvas(w, rows.length * step || 2), dim = 'rgba(255,255,255,0.92)', shade = 0.08 * u, q = u * z, big = text(2.6 * q), small = text(1.55 * q), tf = text(2.1 * q), pf = text(1.75 * q), L = 1.6 * u, R = w - 2.2 * u; list.clear();
     rows.forEach((o, i) => {
       const y = i * step, mid = y + step / 2, x = L + pw + 1.8 * u, now = o.a === 'On now', aw = now ? widthOf(o.a, pf) + 2.2 * q : widthOf(o.a, tf), side = Math.max(aw, widthOf(o.b, small)), space = R - x - side - 2.5 * u, py = Math.round(mid - ph / 2);
       if (i || long) list.rect('rgba(255,255,255,0.18)', L, y, w - 2 * L, Math.max(1, 0.08 * u));
       if (o.pic) list.card(o.pic, L, py, pw, ph, 0.9 * u, f.pw, f.ph); else { list.round(L, py, pw, ph, 0.9 * u, 'rgba(255,255,255,0.14)'); const a = ph * 0.34, cx = L + pw / 2 - a * 0.2; list.round(cx - a * 0.72, mid - a / 2, a * 1.3, a, a * 0.2, 'rgba(255,255,255,0.86)'); list.round(cx + a * 0.68, mid - a * 0.28, a * 0.42, a * 0.56, a * 0.1, 'rgba(255,255,255,0.86)'); }     // no picture yet: a small camera
-      const m = o.then ? 0 : 1.05 * q; list.text(o.name, x, mid - 1.95 * q + m, small, dim, { max: space }); list.text(o.title, x, mid + 0.75 * q + m, big, '#fff', { max: space }); if (o.then) list.text(o.then, x, mid + 2.85 * q, small, dim, { max: space });
-      if (now) { list.round(R - aw, mid - 2.75 * q, aw, 2.75 * q, 1.375 * q, '#ffffff'); list.text(o.a, R - aw + 1.1 * q, mid - 1.38 * q, pf, '#14171b', { middle: true }); } else list.text(o.a, R - aw, mid - 0.45 * q, tf, '#fff'); list.text(o.b, R - widthOf(o.b, small), mid + 1.95 * q, small, dim);
+      const m = o.then ? 0 : 1.05 * q; list.text(o.name, x, mid - 1.95 * q + m, small, dim, { max: space, shade }); list.text(o.title, x, mid + 0.75 * q + m, big, '#fff', { max: space, shade }); if (o.then) list.text(o.then, x, mid + 2.85 * q, small, dim, { max: space, shade });
+      if (now) { list.round(R - aw, mid - 2.75 * q, aw, 2.75 * q, 1.375 * q, '#ffffff'); list.text(o.a, R - aw + 1.1 * q, mid - 1.38 * q, pf, '#14171b', { middle: true }); } else list.text(o.a, R - aw, mid - 0.45 * q, tf, '#fff', { shade }); list.text(o.b, R - widthOf(o.b, small), mid + 1.95 * q, small, dim, { shade });
     });
     return { back, list: { ...this.glass(list), w }, X, top, view, long };
   }
