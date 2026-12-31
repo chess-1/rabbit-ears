@@ -1,6 +1,7 @@
 'use strict';
 // Your own website, served from one folder on its own port. Reading only: nothing outside that folder and no hidden files.
-const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+// With Local site storage on, the site's own rabbit-ears.js gets every request first, so the site can save things. See helper.js.
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), { Helper, hasHelper, NAME } = require('./helper');
 const TYPES = { html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', json: 'application/json', txt: 'text/plain; charset=utf-8', xml: 'application/xml', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', pdf: 'application/pdf', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', wasm: 'application/wasm' };
 const real = (p) => { try { return fs.realpathSync(p); } catch { return null; } };
 const hasIndex = (dir) => { try { return fs.statSync(path.join(dir, 'index.html')).isFile(); } catch { return false; } };
@@ -12,13 +13,19 @@ function find(dir, url) {
   let p; try { p = decodeURIComponent(url.split(/[?#]/)[0]); } catch { return null; }
   if (!p.startsWith('/') || /[\0\\]/.test(p) || p.split('/').some((x) => x.startsWith('.'))) return null;
   const root = real(dir); if (!root) return null; let f = real(path.join(root, p)); const inside = (x) => x && (x === root || x.startsWith(root + path.sep)) && !path.relative(root, x).split(path.sep).some((n) => n.startsWith('.'));
-  if (!inside(f)) return null;
+  if (!inside(f) || path.relative(root, f).toLowerCase() === NAME) return null;      // the site's own code is not a page
   if (fs.statSync(f).isDirectory()) { if (!p.endsWith('/')) return { redirect: true }; f = real(path.join(f, 'index.html')); if (!inside(f)) return null; }
   const st = fs.statSync(f); return st.isFile() ? { file: f, size: st.size, time: st.mtime } : null;
 }
 class Site {
-  constructor(run) { this.run = run; this.server = null; this.port = 0; this.dir = ''; }
-  handle(req, res) {
+  constructor(run) { this.run = run; this.server = null; this.port = 0; this.dir = ''; this.helper = null; }
+  // Local site storage. The file is never opened while this is off.
+  store(on) { if (this.helper && (!on || this.helper.dir !== this.dir)) { this.helper.close(); this.helper = null; } if (on && !this.helper) this.helper = new Helper(this.dir); }
+  async handle(req, res) {
+    const h = this.helper; if (h && hasHelper(h.dir)) { let took = false; try { took = await h.ask(req, res, { 'X-Rabbit-Ears-Run': this.run }); } catch (e) { console.error(e); } if (took || res.headersSent || res.destroyed) return; }
+    this.page(req, res);
+  }
+  page(req, res) {
     const say = (code, text) => { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Rabbit-Ears-Run': this.run }); res.end(text); };
     if (req.method !== 'GET' && req.method !== 'HEAD') return say(405, 'Reading only');
     let f; try { f = find(this.dir, req.url); } catch { f = null; } if (!f) return say(404, 'Page not found');
@@ -33,6 +40,6 @@ class Site {
   }
   // Opens on a port. The old one keeps going unless the new one works.
   async open(port) { const s = http.createServer((q, r) => this.handle(q, r)); await new Promise((ok, no) => { s.once('error', no); s.listen(port, ok); }); s.removeAllListeners('error'); s.on('error', () => {}); this.close(); this.server = s; this.port = port; }
-  close() { if (this.server) { this.server.close(); this.server.closeAllConnections(); this.server = null; this.port = 0; } }
+  close() { if (this.helper) this.helper.close(); if (this.server) { this.server.close(); this.server.closeAllConnections(); this.server = null; this.port = 0; } }
 }
-module.exports = { Site, hasIndex, tooWide };
+module.exports = { Site, hasIndex, hasHelper, tooWide };
