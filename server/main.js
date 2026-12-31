@@ -2,7 +2,7 @@
 const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), os = require('os');
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
-const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics } = require('./lib/graphics'), { isPicture } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Night, info: macInfo, lockSettings } = require('./lib/night');
+const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics, setBrand } = require('./lib/graphics'), { isPicture, tidy } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Night, info: macInfo, lockSettings } = require('./lib/night');
 const files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
@@ -13,6 +13,7 @@ catch (e) { console.error(e.code === 'ENOENT' ? 'Error: ffmpeg is needed and was
 if (process.argv.includes('--self-test')) { new Graphics(1280, 720).offAir({ look: 'bars', text: 'Test', image: '' }).then((b) => process.exit(b.length === 1280 * 720 * 1.5 ? 0 : 1)); return; }
 
 const S = cfg.server, H = S.height === 1080 ? 1080 : 720, W = H * 16 / 9, fps = 30, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rabbit-ears-'));
+const brandFile = path.join(dataDir, 'brand.png'); try { if (S.brand) setBrand(S.brand, fs.readFileSync(brandFile)); } catch { S.brand = ''; }     // your own logo
 const channels = [], scores = new Scores(() => cfg.preview.clips.on ? [cfg.preview, ...cfg.channels] : cfg.channels, () => channels.forEach((c) => c.drawScores()));
 const own = () => channels.filter((c) => !c.preview), extra = () => channels.find((c) => c.preview);   // the Preview channel, when on, is first
 const open = (c, more = {}) => { const ch = new Channel({ ...more, cfg: c, server: S, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder: encoders.includes('h264_videotoolbox') ? 'h264_videotoolbox' : 'libx264' }); if (more.sources) channels.unshift(ch); else channels.push(ch); return ch; };
@@ -38,6 +39,7 @@ const pub = (n) => path.join(__dirname, 'public', n), fontsDir = (p) => path.joi
 const FONTS = { '400': ['@fontsource/barlow', 'barlow-latin-400-normal.woff2'], '600': ['@fontsource/barlow', 'barlow-latin-600-normal.woff2'], head: ['@fontsource/barlow-condensed', 'barlow-condensed-latin-700-normal.woff2'] };
 const font = (res, n) => Object.hasOwn(FONTS, n) ? file(res, path.join(fontsDir(FONTS[n][0]), FONTS[n][1]), 'font/woff2', 'max-age=86400') : send(res, 404, { error: 'Not found' });
 const ART = { '/icon.svg': 'image/svg+xml', '/logo.svg': 'image/svg+xml', '/icon.png': 'image/png' }, art = (res, p) => file(res, pub(p.slice(1)), ART[p], 'max-age=3600');
+const brandArt = (res) => S.brand ? file(res, brandFile, 'image/png', 'max-age=86400') : send(res, 404, { error: 'Not found' });      // its address changes with the logo
 const readBody = (req, max) => new Promise((ok, no) => { let n = 0; const a = []; req.on('data', (b) => { n += b.length; if (n > max) { no(new Refuse('That is too large.')); req.destroy(); } else a.push(b); }); req.on('end', () => ok(Buffer.concat(a))); req.on('error', no); });
 const byId = (id) => channels.find((c) => c.id === id);
 // This Mac's address on the home network. Skips VPNs and virtual networks.
@@ -121,7 +123,7 @@ function viewer(req, res) {
   const vision = /[?&]for=vision\b/.test(req.url);
   // an Apple TV is shared, so it can have a PIN of its own: until it is entered the app is told nothing
   const tv = /[?&]for=tv\b/.test(req.url) && S.tv.lock.on ? { ask: !mayWatch(S, S.tv, req), each: S.tv.each } : undefined;
-  if (p === '/api/guide') return send(res, 200, { server: S.name, run: RUN, now: Date.now(), tv, channels: tv && tv.ask ? [] : channels.filter((c) => vision || !c.spatial).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true, spatial: c.spatial || undefined } : { id: c.id, name: c.cfg.name, status: c.mixer.status, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] }) });
+  if (p === '/api/guide') return send(res, 200, { server: S.name, brand: S.brand ? `/brand.png?${S.brand}` : undefined, run: RUN, now: Date.now(), tv, channels: tv && tv.ask ? [] : channels.filter((c) => vision || !c.spatial).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true, spatial: c.spatial || undefined } : { id: c.id, name: c.cfg.name, status: c.mixer.status, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] }) });
   if ((m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|thumb\.jpg|s\d+\.ts)$/.exec(p))) {
     const c = byId(m[1]); if (!c) return send(res, 404, { error: 'Not found' }); if (!mayWatch(S, c.cfg, req)) return send(res, 403, { error: 'This channel is locked.' });
     if (m[2] === 'thumb.jpg') return c.thumb().then((b) => b ? (res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=10' }), res.end(b)) : send(res, 404, { error: 'Not found' }), () => send(res, 500, { error: 'No picture' }));
@@ -136,6 +138,7 @@ function viewer(req, res) {
     if (m[2] === 'playing') { c.viewers.set(req.socket.remoteAddress + (req.headers['user-agent'] || ''), Date.now()); const o = c.playing(); if (o.video) { o.video.url = `/ch/${c.id}/v/${keyOf(o.video.name)}${path.extname(o.video.name).toLowerCase()}`; delete o.video.name; } else if (c.mixer.off) { c.offClip(); o.off = `/ch/${c.id}/off.mp4?${c.offKey}`; } return send(res, 200, o); }
     const i = c.playlist.items.find((x) => keyOf(x.name) === m[3]); return i ? original(req, res, path.join(c.videoDir, i.name)) : send(res, 404, { error: 'Not found' });
   }
+  if (p === '/brand.png') return brandArt(res);
   if (!S.web) return send(res, 403, 'Watching in a browser is turned off.', 'text/plain; charset=utf-8');
   if (p === '/') return file(res, pub('watch.html'), 'text/html; charset=utf-8');
   if (p === '/hls.js') return file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400');
@@ -220,7 +223,7 @@ const state = (id) => {
   plan.forEach((x, i) => { if (x.kind === 'video' && (i || p.wait) && !later.has(x.name)) later.set(x.name, x.start); });
   return {
     ch: ch.id, space: c.space, lock: { on: c.lock.on, hasPin: !!c.lock.hash }, upNext: p.wait && { title: p.title(p.wait.name), at: p.wait.until, from: p.wait.from }, tabs: TABS(), between: c.between, full: own().length >= MOST, only: own().length < 2, mac,
-    server: { name: S.name, web: S.web, findable: S.findable, startOnAir: S.startOnAir, autoCheck: S.autoCheck, tv: { on: S.tv.lock.on, hasPin: !!S.tv.lock.hash, each: S.tv.each }, address: here, addressAuto: !S.address, addressState: addressState(), network: a.length > 0, others: a.filter((x) => x !== here), cameras: cameras(), site: { on: S.site.on, folder: S.site.folder.replace(os.homedir() + '/', '~/'), port: S.site.port, host: new URL(here).hostname, url: siteUrl(), state: siteState(), error: siteError, storage: S.site.storage, saves: S.site.saves && fs.existsSync(S.site.saves) ? tilde(S.site.saves) : '', back: !!S.site.kept && fs.existsSync(S.site.kept), keeping, note: siteNote, helper: hasHelper(S.site.folder), helperError: site.helper ? site.helper.error : '' } }, update: updater.state(),
+    server: { name: S.name, brand: S.brand, web: S.web, findable: S.findable, startOnAir: S.startOnAir, autoCheck: S.autoCheck, tv: { on: S.tv.lock.on, hasPin: !!S.tv.lock.hash, each: S.tv.each }, address: here, addressAuto: !S.address, addressState: addressState(), network: a.length > 0, others: a.filter((x) => x !== here), cameras: cameras(), site: { on: S.site.on, folder: S.site.folder.replace(os.homedir() + '/', '~/'), port: S.site.port, host: new URL(here).hostname, url: siteUrl(), state: siteState(), error: siteError, storage: S.site.storage, saves: S.site.saves && fs.existsSync(S.site.saves) ? tilde(S.site.saves) : '', back: !!S.site.kept && fs.existsSync(S.site.kept), keeping, note: siteNote, helper: hasHelper(S.site.folder), helperError: site.helper ? site.helper.error : '' } }, update: updater.state(),
     name: c.name, plays: c.plays, status: m.status, program: m.program === 'videos' ? 'main' : m.program, mix: m.mix, fading: !!m.fade, fadeTo: m.fade ? (m.fade.end ? 'camera' : 'main') : null, fadeSeconds: c.fadeSeconds, notice: m.notice, onAirSeconds: Math.floor(m.onAirFrames / fps), viewers: ch.watching(), late: m.late,
     folder: ch.videoDir, shuffle: c.shuffle.on, playing: p.cur, playingTitle: p.cur && p.title(p.cur), elapsed: p.played / fps, length: cur && p.cur ? cur.seconds : 0, videos: (c.shuffle.on && later.size ? [...p.items].sort((a, b) => { const k = (x) => x.name === p.cur && !p.wait ? 0 : later.get(x.name) || 9e15; return k(a) - k(b); }) : p.items).map(({ name, seconds, bad, rate }) => ({ name, seconds, bad, rate: c.plays === 'spatial' && rate ? Math.round(rate) : undefined, title: p.title(name), named: !!c.titles[name], about: p.about(name), at: later.get(name) })),
     pictures: { ...c.pictures, folders: c.pictures.folders.map((f) => ({ path: f, note: ch.slides.notes[f] || 'Looking for pictures' })), count: ch.slides.files.length, current: ch.slides.cur && path.basename(ch.slides.cur) },
@@ -327,6 +330,7 @@ const actions = {
   testCamera(c, { id }) { const used = channels.find((x) => x.cfg.camera === id); if (used && !used.asleep) { if (!used.onCamera) used.useCamera(id); } else testCamera(id); },
   removeCamera(c, { id }) { const used = channels.filter((x) => x.cfg.camera === id); if (used.some((x) => x.onCamera)) throw new Refuse(`That camera is on air on ${used.find((x) => x.onCamera).cfg.name}. Fade away from it first.`); S.cameras = S.cameras.filter((x) => x.id !== id); used.forEach((x) => x.useCamera(null)); },
   serverName(c, { text }) { S.name = str(text, 60).trim() || 'Rabbit Ears'; announce(); },
+  brandOff() { S.brand = ''; setBrand(); fs.rmSync(brandFile, { force: true }); redraw(); },
   async address(c, { value }) {
     if (!String(value || '').trim()) { S.address = ''; if (port !== WATCH) { await openPort(WATCH); announce(); } }
     else {
@@ -370,7 +374,7 @@ const actions = {
 };
 // what can be pressed while the Preview tab is open: its own settings and the server's
 const TEXT = ['between', 'messageOn', 'speed', 'messageAdd', 'messageUse', 'messageRemove', 'tickerOn', 'tickerSpeed', 'sport', 'sportMove', 'lacrosse'];                            // the preview channel has its own message and ticker
-const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'reset', 'hide', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'siteStorage', 'siteExport', 'siteImport', 'siteImportNo', 'siteBack', 'sitePort', 'siteFolder', 'sitePick', 'web', 'tvOn', 'tvPin', 'tvEach', 'tvAgain', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
+const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'reset', 'hide', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'brandOff', 'address', 'siteOn', 'siteStorage', 'siteExport', 'siteImport', 'siteImportNo', 'siteBack', 'sitePort', 'siteFolder', 'sitePick', 'web', 'tvOn', 'tvPin', 'tvEach', 'tvAgain', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
  // How hard the Mac is working, in the log now and then
 function load() {
   const on = channels.filter((c) => c.mixer.status !== 'off'), up = channels.filter((c) => !c.asleep).length, late = channels.reduce((a, c) => a + c.mixer.late, 0), cpu = process.cpuUsage(load.was), secs = (Date.now() - load.at) / 1000, own_ = (cpu.user + cpu.system) / 1e4 / secs; load.was = process.cpuUsage(); load.at = Date.now();
@@ -395,6 +399,7 @@ function live(req, res, id, of) {
   };
   res.on('close', () => clearTimeout(timer)); res.on('error', () => {}); go();
 }
+const redraw = () => own().forEach((c) => { if (c.playlist && c.playlist.wait) c.playlist.drawCard(); });       // an Up next screen that is showing gets the new logo at once
 const okHosts = new Set([`localhost:${CONTROL}`, `127.0.0.1:${CONTROL}`]);
 const control = http.createServer(async (req, res) => {
   // Refuse other websites open in your browser from pressing these buttons.
@@ -404,6 +409,7 @@ const control = http.createServer(async (req, res) => {
     if (req.method === 'GET') {
       if (p === '/') return file(res, pub('control.html'), 'text/html; charset=utf-8');
       if (Object.hasOwn(ART, p)) return art(res, p);
+      if (p === '/brand.png') return brandArt(res);
       if (p.startsWith('/font/')) return font(res, p.slice(6));
       if (p === '/api/state') return send(res, 200, state(id));
       if (p === '/hls.js') return file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400');
@@ -423,6 +429,10 @@ const control = http.createServer(async (req, res) => {
     if (p === '/api/site-import') {
       if (!S.site.storage || !hasHelper(S.site.folder)) { req.resume(); throw new Refuse('Turn on Local site storage first.'); } const f = path.join(dataDir, `import-${Date.now()}.part`);
       return void await one('check', async () => { try { await pipelineP(req, fs.createWriteStream(f, { mode: 0o600 })); drop(); brought = { id: Date.now().toString(36), ...await keep.check(f, dataDir) }; const { id: i, made, files: n, bytes } = brought; send(res, 200, { ...state('home'), brought: { id: i, made, files: n, size: size(bytes) } }); } finally { fs.rmSync(f, { force: true }); } });
+    }
+    if (p === '/api/brand') {
+      const b = await readBody(req, 15e6); let out; try { out = tidy(b); } catch { throw new Refuse('That logo could not be opened. Use a PNG, JPG, WebP or SVG.'); }
+      const t = brandFile + '.new'; fs.writeFileSync(t, out); fs.renameSync(t, brandFile); S.brand = Date.now().toString(36); setBrand(S.brand, out); redraw(); save(); return send(res, 200, state(id));
     }
     if (p === '/api/image') {
       const b = await readBody(req, 30e6), t = ch.image + '.new'; fs.writeFileSync(t, b);
