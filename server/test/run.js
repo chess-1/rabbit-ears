@@ -56,7 +56,7 @@ const runs = (px) => px.map(name).filter((n, i, a) => n !== a[i - 1]);
     check('fade is gradual, about 2 seconds', up1 - up0 >= 12 && up1 - up0 <= 24, `${(up1 - up0) / 10} s`);
     const seq2 = runs(r.px).filter((x) => x !== 'other'); check('camera, then back to the same video', /red blue red/.test(seq2.join(' ')), seq2.join(' '));
     const s0 = up1 / 10 + 1; check('sound follows the picture', power(r.a, 440, up0 / 10 - 0.6, up0 / 10 - 0.1) > 0.05 && power(r.a, 880, s0, s0 + 2) > 0.05 && power(r.a, 440, s0, s0 + 2) < 0.01, [power(r.a, 440, up0 / 10 - 0.6, up0 / 10 - 0.1), power(r.a, 880, s0, s0 + 2), power(r.a, 440, s0, s0 + 2)].map((x) => x.toFixed(3)).join(' '));
-    const clear = async (sec) => { await wait(3500); return (await record(sec, '1160:48')).px.filter((p) => Math.max(...p) > 235).length; };   // the tag covers this corner, and the red clip and the camera fill it
+    const clear = async (sec) => { await wait(3500); return (await record(sec, '1160:48')).px.filter((p) => Math.max(...p) > 235 && [...p].sort((a, b) => a - b)[1] < 25).length; };   // the red clip and the camera are one pure color, and the glass of the sign lightens it
     await until((s) => s.program === 'main', 5000); const onVideo = await clear(14); await act('fade'); await until((s) => s.program === 'camera', 5000); const onCamera = await clear(1);
     check('the LIVE tag is only for a camera', onVideo >= 20 && onCamera === 0, `${onVideo} ${onCamera}`); cam.cut();
     check('camera dropping out brings the videos back', !!await until((s) => s.program === 'main', 9000)); await cam.back();
