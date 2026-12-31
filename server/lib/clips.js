@@ -58,7 +58,7 @@ class Clips {
     return !x ? '' : x.start <= now ? 'On now' : plays(x.start);
   }
   label() {
-    const c = this.now, title = c.title || c.ch.playlist.title(c.name), when = this.o.next ? this.when(c) : '', only = c.ch.spatial ? ONLY : '', place = this.o.place, side = this.graphics.side(c.bars = this.bars), key = [c.ch.cfg.name, title, when, only, place, side].join('\n');
+    const c = this.now, title = c.title || c.ch.playlist.title(c.name), when = this.o.next ? this.when(c) : '', only = c.ch.spatial ? ONLY : '', place = this.o.place, side = this.graphics.side(c.bars = this.bars), key = [c.ch.cfg.name, title, when, only, place, side, this.graphics.brand].join('\n');
     if (key !== c.key) { c.key = key; c.over = this.graphics.clip({ channel: c.ch.cfg.name, title, when, only, place, side }); }
   }
   // One line for every channel, in guide order: what is on, and what comes after it.
@@ -101,7 +101,7 @@ class Clips {
   }
   next_() {
     const c = this.now; if (c.card) { this.n++; if (this.n % (30 * this.fps) === 0) this.lineup(c); this.last = this.graphics.roll(c.frame, c.haze, this.n / this.fps, this.cfg); return { frame: this.last, sound: null }; }
-    if (this.n && (this.n % (10 * this.fps) === 0 || c.bars !== this.bars)) this.label();
+    if (this.n && (this.n % (10 * this.fps) === 0 || c.bars !== this.bars || c.brand !== this.graphics.brand)) { c.brand = this.graphics.brand; this.label(); }
     if (c.slides) { const r = c.slides.next(); if (r.frame) { this.n++; this.last = r.frame === c.raw && r.frame !== c.slides.buf && this.lift === this.bars ? this.last : this.up_(c.raw = r.frame); } return { frame: this.last, sound: null }; }
     const b = 48000 / this.fps * 4; if (!c.src.ready(b)) return { frame: this.last, sound: null };
     this.last = this.up_(c.src.frame()); this.n++; const s = c.item.audio ? c.src.sound(b) : null, k = Math.min(this.n, c.len - this.n) / 12;
@@ -112,7 +112,7 @@ class Clips {
   get bars() { return this.graphics.bars(this.cfg); }
   up_(f) { this.lift = this.bars; return this.graphics.raise(f, this.lift); }
   // the names, on top of the clip
-  paint(out) { const c = this.now; if (c && c.over && this.n) this.graphics.lay(out, c.over, this.graphics.bars(this.cfg)); }
+  paint(out) { const c = this.now; if (!c || c.card || !this.n) return; if (c.over) this.graphics.lay(out, c.over, this.graphics.bars(this.cfg)); this.graphics.layBadge(out, this.o.place); }
   get about() { const c = this.now; return !c ? null : c.card ? { title: 'Coming up list' } : { channel: c.ch.cfg.name, title: c.title || c.ch.playlist.title(c.name) }; }
   close() { this.reset(); }
 }

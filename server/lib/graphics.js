@@ -1,6 +1,6 @@
 'use strict';
 // Draws everything that sits on the picture: scrolling message, scores, the LIVE tag and the off-air card.
-const fs = require('fs'), { Canvas, widthOf } = require('./canvas');
+const fs = require('fs'), { Canvas, widthOf, markOf } = require('./canvas');
 const text = (size) => ({ size, family: 'Text' }), head = (size) => ({ size, family: 'Head' });
 const even = (n) => Math.round(n / 2) * 2;
 
@@ -32,6 +32,9 @@ function blit(frame, W, H, s, X, Y, w, off) {
 const SPORT = { NFL: ['#2b63d6', '#fff'], NHL: ['#f4f5f6', '#14202e'], MLS: ['#1d7a45', '#fff'], Lacrosse: ['#b4521a', '#fff'] };
 // The one glass everything is made of: what is behind it, a little soft and a little darker. Where that would still be too bright for white words it is held back more.
 const TINT = 0.38, BRIGHT = 108, SHEER = [1 - TINT, 66 * TINT], SMOKE = `rgba(54,58,66,${TINT})`, RIM = 'rgba(255,255,255,0.36)';
+// Your own logo, the same for every channel. Nothing here means Rabbit Ears' own
+const brand = { id: '', mark: null };
+function setBrand(id, bytes) { if (brand.mark) brand.mark.im.delete(); brand.mark = null; brand.id = ''; if (bytes) { brand.mark = markOf(bytes); brand.id = id; } }
 class Graphics {
   constructor(W, H) { this.W = W; this.H = H; this.u = W / 100; this.barM = even(5.6 * this.u); this.barT = even(5.8 * this.u); this.msg = this.tick = null; this.tags = {}; this.ran = 0; this.label = this.box('Scores', '#1f5fae', this.barT, 3.3, 3.4, 1.8); }
   box(words, bg, h, size, padL, padR, dot) {
@@ -85,7 +88,7 @@ class Graphics {
   // base is kept by the caller: all of it but the time left is drawn once, since that changes every minute.
   upNextBase(pic) { const { W, H } = this; let f = null; if (pic) { const c = new Canvas(W, H); c.pixels(pic); const s = toYuv(c); f = Buffer.concat([s.y, s.u, s.v]); } return { pic, haze: this.haze(f) }; }
   upNext({ base, title, channel, at, cfg, now = Date.now() }) {
-    const { W, H, u } = this, low = this.floor(cfg), key = [title, channel, at, low].join('\n'), sf = text(1.95 * u), time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const { W, H, u } = this, low = this.floor(cfg), key = [title, channel, at, low, brand.id].join('\n'), sf = text(1.95 * u), time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     if (base.key !== key) {
       const c = new Canvas(W, H), { X, top, w } = this.stage(c, 'Up next', low), h = low - top, pad = 2 * u, ph = Math.min(h - 2 * pad, (w * 0.56) * 9 / 16), pw = ph * 16 / 9, y = top + (h - ph) / 2, L = X + pad + pw + 3 * u, room = X + w - 2.6 * u - L, o = { shade: 0.1 * u, max: room };
       if (base.pic) c.card(base.pic, X + pad, y, pw, ph, 1.5 * u, W, H); else c.round(X + pad, y, pw, ph, 1.5 * u, 'rgba(255,255,255,0.14)');
@@ -101,8 +104,12 @@ class Graphics {
   // Where the ticker and message begin, or the edge of the screen: a sheet of glass ends here
   floor(cfg) { const n = (cfg.tickerOn && this.tick ? 1 : 0) + (cfg.messageOn && this.msg ? 1 : 0), { h, foot, rest, gap } = this.g; return this.isGlass(cfg) ? this.H - (n ? rest : foot) - n * (h + gap) : this.H - this.bars(cfg) - (n ? gap : foot); }
   // The heading, the logo and the sheet itself, the same on Coming up and Up next
+  get brand() { return brand.id; }
+  // With your own logo, it goes at the top right, and under it who it is powered by
+  get head() { return even((brand.mark ? 9.6 : 8.4) * this.u); }
   stage(c, words, low, view) {
-    const { W, u } = this, X = this.g.x, top = even(8.4 * u), w = W - 2 * X; c.clear(); c.text(words, X + 1.6 * u, 6 * u, text(4 * u), '#fff', { shade: 0.1 * u }); c.logo(W - X - 1.6 * u, 2.65 * u, 3.9 * u);
+    const { W, u } = this, X = this.g.x, top = this.head, w = W - 2 * X, R = W - X - 1.6 * u; c.clear(); c.text(words, X + 1.6 * u, (brand.mark ? 6.8 : 6) * u, text(4 * u), '#fff', { shade: 0.1 * u });
+    if (brand.mark) { const f = text(1.5 * u), h = 1.9 * u; c.mark(brand.mark, R, 1.2 * u, 34 * u, 4.9 * u); c.logo(R, 6.75 * u, h); c.text('Powered by', R - 5.722 * h - 0.7 * u - widthOf('Powered by', f), 6.75 * u + h / 2, f, 'rgba(255,255,255,0.92)', { middle: true, shade: 0.08 * u }); } else c.logo(R, 2.65 * u, 3.9 * u);
     if (view !== 0) c.round(X, top, w, view || low - top, 2.5 * u, SMOKE, RIM, Math.max(1, 0.08 * u)); return { X, top, w };
   }
   // The preview channel: which channel, which video, and when all of it is on. Laid over the clip, fading into it.
@@ -120,7 +127,7 @@ class Graphics {
   line({ channel, title, when, only, place, side }) {
     const { W, u } = this, h = even(9 * u), top = place === 'top', c = new Canvas(W, h), mid = top ? 3.25 * u : h - 3.25 * u, dark = 'rgba(8,10,13,0.86)', none = 'rgba(8,10,13,0)';
     if (top) c.fade(dark, none, h * 0.35, h); else c.fade(none, dark, 0, h * 0.65);
-    const hf = head(2.4 * u), tf = text(2.9 * u), wf = text(2.1 * u), R = W - side - 1.6 * u, right = when ? widthOf(when, wf) : 0; let x = side + 1.6 * u;
+    const hf = head(2.4 * u), tf = text(2.9 * u), wf = text(2.1 * u), R = W - side - 1.6 * u, right = when ? widthOf(when, wf) : 0; let x = Math.max(side + 1.6 * u, top && this.beside ? this.g.x + this.beside + 0.6 * u : 0);
     const tag = (words, bg, ink) => { const w = Math.min(widthOf(words, hf), W * 0.3); c.rect(bg, x, mid - 1.75 * u, w + 2.2 * u, 3.5 * u); c.text(words, x + 1.1 * u, mid + 0.1 * u, hf, ink, { middle: true, max: w }); x += w + 2.2 * u; };
     tag(channel, '#0d5c63', '#fff'); if (only) { x += 0.8 * u; tag(only, '#ffc857', '#14171b'); } x += 1.4 * u;
     const room = R - x - (right ? right + 2.5 * u : 0); let t = title; if (widthOf(t, tf) > room) { while (t.length > 4 && widthOf(t + '…', tf) > room) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
@@ -189,9 +196,16 @@ class Graphics {
   }
   // A white tag with round ends, as on the bars. Gives back how wide it is
   chip(c, words, x, mid, h, size, bg = '#ffffff', max = 1e9) { const u = this.u, f = text(size * u), w = Math.min(max, widthOf(words, f)); c.round(x, mid - h * u / 2, w + 3 * u, h * u, h * u / 2, bg); c.text(words, x + 1.5 * u, mid, f, '#14171b', { middle: true, max: w }); return w + 3 * u; }
+  // Your own logo, on glass at the top left of the clips the whole time. The names go beside it
+  badge() {
+    if (!brand.mark) return null; if (this.badge_ && this.badge_.id === brand.id) return this.badge_; const { u } = this, { h } = this.g, m = brand.mark, lh = 3.8 * u, lw = Math.min(20 * u, m.w * lh / m.h), w = even(lw + 3.2 * u), c = new Canvas(w, h); c.clear(); this.rim(c, w, h); c.mark(m, 1.6 * u + lw, (h - lh) / 2, lw, lh);
+    return this.badge_ = { ...this.glass(c), w, id: brand.id };
+  }
+  get beside() { const b = this.badge(); return b ? b.w + this.g.gap : 0; }
+  layBadge(frame, place) { const b = this.badge(); if (!b) return; const { x, foot, h } = this.g, y = place === 'top' ? even(3.25 * this.u - h / 2) : foot; this.pane(frame, x, y, b.w, h, 'badge'); this.put(frame, b, x, y, b.w, 0); }
   rim(c, w, h) { c.round(0, 0, w, h, h / 2, null, RIM, Math.max(1, 0.08 * this.u)); }
   name({ channel, title, when, only }) {
-    const { W, u } = this, { h, x: X } = this.g, most = W - 2 * X, tf = text(2.4 * u), wf = text(1.9 * u), in_ = 0.85 * u, cf = text(2 * u), chip = (t) => Math.min(widthOf(t, cf), 26 * u) + 3 * u, right = when ? widthOf(when, wf) + 1.4 * u : 0;
+    const { W, u } = this, { h, x: L } = this.g, X = L + this.beside, most = W - L - X, tf = text(2.4 * u), wf = text(1.9 * u), in_ = 0.85 * u, cf = text(2 * u), chip = (t) => Math.min(widthOf(t, cf), 26 * u) + 3 * u, right = when ? widthOf(when, wf) + 1.4 * u : 0;
     const room = most - in_ - chip(channel) - (only ? chip(only) + 0.7 * u : 0) - right - 1.4 * u - 2.4 * u; let t = title; if (widthOf(t, tf) > room) { while (t.length > 4 && widthOf(t + '…', tf) > room) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
     const tw = Math.min(room, widthOf(t, tf)), w = Math.min(most, even(most - room + tw)), c = new Canvas(w, h), mid = h / 2; c.clear(); this.rim(c, w, h);
     let x = in_; x += this.chip(c, channel, x, mid, 3.75, 2, '#ffffff', 26 * u); if (only) { x += 0.7 * u; x += this.chip(c, only, x, mid, 3.75, 2, '#ffd98a', 26 * u); } x += 1.4 * u;
@@ -234,7 +248,7 @@ class Graphics {
   lineup(rows, pw, ph) { return { rows, pw, ph }; }
   // The sheet and the lines on it, for the room there is above the ticker and message
   sheet(f, haze, cfg) {
-    const { W, H, u } = this, X = this.g.x, top = even(8.4 * u), low = this.floor(cfg);
+    const { W, H, u } = this, X = this.g.x, top = this.head, low = this.floor(cfg);
     // the rows grow to fill the room, up to a point; when they don't all fit, as many as do and the rest roll by
     const { rows } = f, room = low - top, fit = Math.max(1, Math.floor(room / (7.7 * u))), long = rows.length > fit, step = Math.floor(Math.min(11.6 * u, room / (long ? fit : Math.max(1, rows.length))) / 2) * 2, view = (long ? fit : Math.max(1, rows.length)) * step, w = W - 2 * X;
     const z = Math.max(1, Math.min(1.35, step / (8.2 * u))), ph = Math.min(step - 1.5 * u, 6.3 * u * z), pw = ph * f.pw / f.ph;
@@ -252,7 +266,7 @@ class Graphics {
   }
   // If there are more channels than fit, the list keeps rolling the same way, and the first one follows the last.
   roll(f, haze, at, cfg) {
-    const { W, H, u } = this, key = [this.isGlass(cfg), cfg.tickerOn && !!this.tick, cfg.messageOn && !!this.msg].join(); if (f.key !== key || f.haze !== haze) { f.key = key; f.haze = haze; f.done = this.sheet(f, haze, cfg); f.still = null; }
+    const { W, H, u } = this, key = [this.isGlass(cfg), cfg.tickerOn && !!this.tick, cfg.messageOn && !!this.msg, brand.id].join(); if (f.key !== key || f.haze !== haze) { f.key = key; f.haze = haze; f.done = this.sheet(f, haze, cfg); f.still = null; }
     const { back, list, X, top, view, long } = f.done; if (!long && f.still) return f.still;
     const out = Buffer.from(back), S = W * H, w = list.w, from = long ? even(Math.max(0, at - 3) * 2.8 * u) % list.h : 0, moving = long && at > 3, soft = moving ? even(1.6 * u) : 0;
     const one = (base, stride, x, y, ww, n, src, k, total, o, s) => { for (let j = 0; j < n; j++) { const m = s ? Math.min(256, (j + 1) * 256 / s | 0, (n - j) * 256 / s | 0) : 256; let q = (o + j) % total * ww, to = base + (y + j) * stride + x; for (let i = 0; i < ww; i++, q++, to++) { const a = k[q]; if (a === 256) continue; out[to] = m === 256 ? src[q] + (out[to] * a >> 8) : (src[q] * m >> 8) + (out[to] * (256 - ((256 - a) * m >> 8)) >> 8); } } };
@@ -274,4 +288,4 @@ function thumb(b) {
   for (let y = 0, k = 0; y < H; y++) for (let i = 0; i < W; i++, k += 4) { const q = (y >> 1) * W / 2 + (i >> 1), Y = 1.164 * (b[y * W + i] - 16), U = b[W * H + q] - 128, V = b[W * H * 1.25 + q] - 128; d[k] = Y + 1.793 * V; d[k + 1] = Y - 0.213 * U - 0.533 * V; d[k + 2] = Y + 2.112 * U; d[k + 3] = 255; }
   c.pixels(d); const j = c.jpeg(80); c.free(); return j;
 }
-module.exports = { Graphics, thumb };
+module.exports = { Graphics, thumb, setBrand };

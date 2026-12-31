@@ -54,6 +54,8 @@ class Canvas {
     for (const [a, turn] of [[74, -20], [126, 20]]) { ear(W, a, 15, 42, turn); ear('#ff9db0', a, 6, 28, turn); } box(W, 38, 88, 124, 80, 20); box(T, 50, 100, 100, 56, 11); shape('M89 111 Q88 111 88 113 V143 Q88 146 91 145 L116 130 Q118 128 116 126 L91 111 Q90 110 89 111 Z'); c.restore();
     if (words) { c.translate(+words[1], +words[2]); c.scale(+words[3], +words[3]); shape(words[4]); } c.restore();
   }
+  // a brand's logo, as big as fits in the box, against its right edge. Gives back how wide it is
+  mark(m, right, y, w, h) { const s = Math.min(w / m.w, h / m.h), a = m.w * s, b = m.h * s; this.c.drawImageRectOptions(m.im, CK.XYWHRect(0, 0, m.w, m.h), CK.XYWHRect(right - a, y + (h - b) / 2, a, b), CK.FilterMode.Linear, CK.MipmapMode.Linear, this.color('#000')); return a; }
   // fills the whole canvas with the picture, cutting off what does not fit
   cover(bytes) {
     const im = picture(bytes), W = this.width, H = this.height, w = im.width(), h = im.height(), s = Math.max(W / w, H / h), small = im.makeCopyWithDefaultMipmaps();
@@ -64,5 +66,17 @@ class Canvas {
   free() { this.paint.delete(); this.surface.delete(); }
 }
 function picture(bytes) { const i = CK.MakeImageFromEncoded(bytes); if (!i) throw new Error('Not a picture'); return i; }
+// Gets a logo ready for a dark screen: the empty edges go, it is made a sensible size, one with no see-through parts gets round corners, and a dark one a white card to stand on
+function tidy(bytes) {
+  const im = picture(bytes), W = im.width(), H = im.height(), draw = (c, sx, sy, sw, sh, x, y, w, h) => { const m = im.makeCopyWithDefaultMipmaps(); c.c.drawImageRectOptions(m, CK.XYWHRect(sx, sy, sw, sh), CK.XYWHRect(x, y, w, h), CK.FilterMode.Linear, CK.MipmapMode.Linear, c.color('#000')); m.delete(); };
+  try {
+    const s = Math.min(1, 800 / Math.max(W, H)), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s)), a = new Canvas(w, h); a.clear(); draw(a, 0, 0, W, H, 0, 0, w, h); const d = a.read(); a.free();
+    let l = w, t = h, r = -1, b = -1, seen = 0, dark = 0, clear = 0; for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { if (d[i + 3] < 24) { clear++; continue; } l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); seen++; if (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114 < 85) dark++; }
+    if (!seen) throw new Error('Empty'); const solid = clear < w * h * 0.005, sx = l / s, sy = t / s, sw = Math.min(W, (r + 1) / s) - sx, sh = Math.min(H, (b + 1) / s) - sy, z = Math.min(1, 1200 / sw, 400 / sh), cw = Math.max(1, Math.round(sw * z)), ch = Math.max(1, Math.round(sh * z)), card = !solid && dark > seen * 0.3, pad = card ? Math.round(Math.min(ch * 0.22, cw * 0.22)) : 0;
+    const c = new Canvas(cw + pad * 2, ch + pad * 2); c.clear(); if (card) c.round(0, 0, c.width, c.height, Math.min(c.width, c.height) * 0.16, '#ffffff'); if (solid) c.c.clipRRect(CK.RRectXY(CK.XYWHRect(0, 0, cw, ch), Math.min(cw, ch) * 0.1, Math.min(cw, ch) * 0.1), CK.ClipOp.Intersect, true); draw(c, sx, sy, sw, sh, pad, pad, cw, ch);
+    const i = c.surface.makeImageSnapshot(), out = Buffer.from(i.encodeToBytes(CK.ImageFormat.PNG, 100)); i.delete(); c.free(); return out;
+  } finally { im.delete(); }
+}
+const markOf = (bytes) => { const i = picture(bytes), im = i.makeCopyWithDefaultMipmaps(), m = { im, w: i.width(), h: i.height() }; i.delete(); return m; };
 const isPicture = (bytes) => { try { picture(bytes).delete(); return true; } catch { return false; } };
-module.exports = { ready, Canvas, widthOf, isPicture };
+module.exports = { ready, Canvas, widthOf, isPicture, tidy, markOf };
