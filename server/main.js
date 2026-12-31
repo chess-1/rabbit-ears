@@ -3,7 +3,7 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics, setBrand, setAlways } = require('./lib/graphics'), { isPicture, tidy, sized } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Accounts, No } = require('./lib/accounts'), { Public } = require('./lib/public'), { Night, info: macInfo, lockSettings } = require('./lib/night');
-const files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
+const { Health } = require('./lib/health'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
@@ -225,6 +225,7 @@ function overview() {
   for (const r of rows) r.out = who.filter((x) => x.ch === r.id).length;
   return { rows, problems, who, inside: rows.reduce((a, r) => a + r.viewers, 0), outside: rows.reduce((a, r) => a + r.out, 0), accounts: accounts.list.length, hide: S.hide, on: own().filter((c) => c.mixer.status === 'live').length, of: own().length, screens: { mac, lock: macInfo.lock, ...S.night },
     facts: [{ id: 'web', name: 'Watch at ' + here.replace(/^https?:\/\//, ''), text: !S.web ? 'Turned off' : st === 'bad' ? 'Not answering' : `Working, ${((n) => n === 1 ? '1 watching' : n + ' watching')(rows.reduce((a, r) => a + r.viewers + r.out, 0))}`, ok: S.web && st !== 'bad' },
+      ...(outside.known() ? [{ id: 'ip', name: outside.ip, text: 'Your public IP address', ok: true }] : []),
       ...(macInfo.power ? [{ name: 'Staying awake', text: macInfo.power === 'plugged' ? 'Plugged in. Leave the lid open.' : 'On battery', ok: macInfo.power === 'plugged' }] : []),
       { name: 'Keeping up', text: late ? `${late.toLocaleString('en-US')} pictures skipped in ten minutes` : 'No skipped pictures', ok: late <= 300 }, { name: `${channels.filter((c) => !c.asleep).length} of ${channels.length} ${channels.length === 1 ? 'channel' : 'channels'} making pictures`, text: 'Channels rest until someone watches', ok: true }, ...(free !== null ? [{ name: `${gb(free)} GB free`, text: 'On the disk with your videos', ok: free > 10e9 }] : []),
       ...(cams.length ? [{ name: 'Cameras', text: `${good} of ${cams.length} connected`, ok: good === cams.length || !cams.some((x) => x.state === 'error') }] : []), ...(tick ? [{ name: 'Sports scores', text: score.state === 'down' ? 'ESPN is not answering' : score.state === 'loading' ? 'Getting scores' : 'Up to date', ok: score.state !== 'down' }] : []),
@@ -340,7 +341,7 @@ const actions = {
   },
   // back to how it was on the first day. The server restarts by itself
   reset(c, { word }) {
-    if (word !== 'RESET') throw new Refuse('Type RESET to go ahead.'); forget(); accounts.forget(); outside.stop(); if (outer) outer.close(); outer = null;
+    if (word !== 'RESET') throw new Refuse('Type RESET to go ahead.'); forget(); accounts.forget(); health.forget(); outside.stop(); if (outer) outer.close(); outer = null;
     setTimeout(() => { const all = channels.splice(0); all.forEach((x) => x.close()); try { files.wipe({ videoDir, dataDir, cfg }); } catch (e) { console.error(e); } quit(75); }, 500);
   },
   hide(c, { value }) { S.hide = !!value; },
@@ -420,6 +421,7 @@ function load() {
   execFile('ps', ['-axo', 'ppid=,pcpu=,rss='], (e, o) => { let c = 0, m = process.memoryUsage().rss / 1048576, n = 0; for (const l of String(o || '').split('\n')) { const [p, x, r] = l.trim().split(/\s+/).map(Number); if (p === process.pid) { c += x; m += r / 1024; n++; } }
     console.log(`${new Date().toLocaleString('en-US')}  load: ${on.length} on air, ${up} working, server ${own_.toFixed(0)}%, ${n} video programs ${c.toFixed(0)}% (100% is one core of ${os.cpus().length}), memory ${(m / 1024).toFixed(1)} GB, skipped pictures ${late}`); });
 }
+const health = new Health({ file: path.join(dataDir, 'health.json'), late: () => [...channels, outer].reduce((a, c) => a + (c && c.mixer ? c.mixer.late : 0), 0) });
 load.at = Date.now(); load.was = process.cpuUsage(); setTimeout(load, 120000).unref(); setInterval(load, 900000).unref();
 // The pictures in the control room, sent as they are made: which one, its size, then the picture. One is left out when the page is behind.
 const MONITORS = ['program', 'videos', 'camera'];
@@ -451,6 +453,7 @@ const control = http.createServer(async (req, res) => {
       if (p === '/brand.png') return brandArt(res, req);
       if (p.startsWith('/font/')) return font(res, p.slice(6));
       if (p === '/api/state') return send(res, 200, state(id));
+      if (p === '/api/health') return send(res, 200, health.state(u.searchParams.get('hours') === '24' ? 24 : 1));
       if (p === '/hls.js') return file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400');
       { const m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|s\d+\.ts)$/.exec(p), c = m && byId(m[1]); if (c) return m[2] === 'live.m3u8' ? stream(c, res) : file(res, path.join(c.dir, m[2]), 'video/mp2t', 'no-store'); }   // the live view on Home. Not counted as someone watching
       if (p === '/api/files') return send(res, 200, { ...files.count(id === 'all' ? files.everything(videoDir, cfg) : files.videosIn(ch.videoDir)), name: ch.cfg.name, folders: ch.cfg.pictures.folders.length, trash: mac });
@@ -502,7 +505,7 @@ function announce() { if (!mac) return; if (bonjour) bonjour.kill(); bonjour = n
 const fail = (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${e.port} is already in use. Is Rabbit Ears already running?` : e.message); quit(1); };
 control.on('error', fail);
 let closing = false;
-function quit(code = 0) { if (closing) return; closing = true; outside.stop(); if (accounts.dirty) accounts.save(); if (outer) outer.close(); channels.forEach((c) => c.close()); if (bonjour) bonjour.kill(); site.close(); drop(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(code); }
+function quit(code = 0) { if (closing) return; closing = true; health.save(); outside.stop(); if (accounts.dirty) accounts.save(); if (outer) outer.close(); channels.forEach((c) => c.close()); if (bonjour) bonjour.kill(); site.close(); drop(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(code); }
 process.on('SIGINT', () => quit()); process.on('SIGTERM', () => quit()); process.on('SIGHUP', () => quit());
 if (process.env.RABBIT_EARS_APP) process.stdin.on('end', () => quit()).on('error', () => quit()).resume();   // the Mac app has gone
 openPort(S.address ? readAddress(S.address).p : WATCH).then(() => control.listen(CONTROL, '127.0.0.1', () => {
