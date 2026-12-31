@@ -1,5 +1,8 @@
 # Changes
 
+## 0.20.1
+- Fixed: videos not playing after an update until Rabbit Ears was reopened. A quicker way of moving pictures, sometimes picked while the Mac was busy, did not always work, so it is gone
+
 ## 0.20.0
 - Lighter glass everywhere: a soft, light tint you can see the picture through. The name, ticker, message, Coming up list and Up next screen are all the same glass
 - The ticker, message and LIVE sign are glass on every channel, not only Channel Previews
