@@ -11,7 +11,7 @@ body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center
 main{width:min(400px,100%);display:flex;flex-direction:column;gap:20px}form{display:flex;flex-direction:column;gap:20px}
 #logo{display:block;max-width:100%;width:auto;height:64px;object-fit:contain;align-self:flex-start;margin-bottom:14px}#logo.own{height:auto;max-height:96px;max-width:min(100%,360px)}
 label{display:flex;flex-direction:column;gap:6px}input{width:100%;height:56px;padding:0 14px;border:1px solid #6b7580;border-radius:6px;background:#0f1113;color:inherit;font:400 18px Barlow,sans-serif}
-button{min-height:56px;padding:0 20px;border:0;border-radius:6px;background:#343a42;color:#f1f3f5;font:600 19px Barlow,sans-serif;cursor:pointer}button.main{background:#f1f3f5;color:#14171b;margin-top:8px}button:hover{filter:brightness(1.1)}button:disabled{opacity:.55;cursor:default}
+button{min-height:56px;padding:0 20px;border:0;border-radius:6px;background:#343a42;color:#f1f3f5;font:600 19px Barlow,sans-serif;cursor:pointer}button.main{background:#f1f3f5;color:#14171b;margin-top:8px}button.plain{background:none;color:#9cc7ff;text-decoration:underline;text-underline-offset:3px;font-size:18px;margin-top:-6px}button:hover{filter:brightness(1.1)}button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid #9cc7ff;outline-offset:2px}h1{margin:0;font-size:26px;line-height:1.25;font-weight:600}p{margin:0}.dim{color:#c6ccd3;font-size:16px}
 #say{padding:12px 14px;border-radius:6px;background:#4a3a12;color:#ffe3a1;font-size:16px}
 ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:1px solid #3a4048}li span{flex:1;min-width:0;overflow-wrap:anywhere}li b{display:block;font-weight:600}li button{flex:none;min-height:48px;font-size:16px;padding:0 16px}
@@ -20,8 +20,11 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:16p
 </head>
 <body>
 <main>
-<img id="logo" class="own" src="/brand.png" alt="" hidden>
+<img id="logo" class="own" src="/brand.png?h=264" alt="" hidden>
 <form id="in"><label for="user">Username<input id="user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" required></label><label for="word">Password<input id="word" name="password" type="password" autocomplete="current-password" maxlength="200" required></label><button class="main" id="go">Sign in</button></form>
+<button id="toAsk" class="plain" type="button" hidden>Request access</button>
+<form id="ask" hidden><div><h1 id="askT" tabindex="-1">Request access</h1><p class="dim" style="margin-top:6px">You can sign in once your request is approved.</p></div><label for="aName">Full name<input id="aName" autocomplete="name" maxlength="60" required></label><label for="aUser">Login name<input id="aUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" required></label><label for="aWord">Password<input id="aWord" type="password" autocomplete="new-password" minlength="10" maxlength="200" aria-describedby="aWordS" required><span class="dim" id="aWordS">At least 10 characters</span></label><label for="aMail">Email address<input id="aMail" type="email" autocomplete="email" autocapitalize="none" maxlength="120" required></label><button class="main" id="askGo">Send request</button><button type="button" id="askX">Cancel</button></form>
+<section id="asked" hidden><h1 id="askedT" tabindex="-1">Your account has been requested</h1><p style="margin:10px 0 24px">You will be notified if it is approved.</p><button id="askedX" style="width:100%">Back to sign in</button></section>
 <section id="full" hidden><h1 id="fullT" tabindex="-1"></h1><p class="dim" style="margin:8px 0 14px">Sign one out to watch here.</p><ul id="list"></ul><button id="back" style="width:100%;margin-top:14px">Cancel</button></section>
 <div id="say" role="alert" hidden></div>
 <div id="by" hidden>Powered by <img src="/logo.svg" alt="Rabbit Ears"></div>
@@ -35,12 +38,16 @@ const when = (t, now) => { if (now) return 'Watching now'; const d = new Date(t)
 function answer(r) {
   if (r.code === 200) return location.replace('/' + location.hash);
   if (r.code === 409) {
-    ticket = r.ticket; say(''); $('word').value = ''; $('in').hidden = true; $('full').hidden = false; $('fullT').textContent = r.most === 1 ? 'You\'re already signed in on another device' : `You're already signed in on ${r.devices.length} devices`;
+    ticket = r.ticket; say(''); $('word').value = ''; $('in').hidden = $('toAsk').hidden = true; $('full').hidden = false; $('fullT').textContent = r.most === 1 ? 'You\'re already signed in on another device' : `You're already signed in on ${r.devices.length} devices`;
     $('list').replaceChildren(...r.devices.map((d) => { const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('b'), t = document.createElement('span'), k = document.createElement('button'); b.textContent = d.name; t.textContent = when(d.used, d.now); t.className = 'dim'; s.append(b, t); k.textContent = 'Sign out'; k.setAttribute('aria-label', 'Sign out ' + d.name); k.onclick = async () => { $('list').querySelectorAll('button').forEach((x) => { x.disabled = true; }); const a = await ask('/api/swap', { ticket, id: d.id }); if (a.code !== 200) home(); answer(a); }; li.append(s, k); return li; })); $('fullT').focus(); return;
   }
   say(r.error || 'Can\'t reach the server. Try again.');
 }
-function home() { ticket = ''; $('full').hidden = true; $('in').hidden = false; $('list').replaceChildren(); say(''); $('word').focus(); } $('back').onclick = home;
+// asking for an account
+let may = false; fetch('/api/up').then((r) => r.json()).then((j) => { may = !!j.ask; $('toAsk').hidden = !may || $('in').hidden; }).catch(() => {});
+$('toAsk').onclick = () => { say(''); $('in').hidden = $('toAsk').hidden = true; $('ask').hidden = false; document.title = 'Request access'; $('askT').focus(); }; $('askX').onclick = $('askedX').onclick = () => { document.title = 'Sign in'; home(); };
+$('ask').onsubmit = async (e) => { e.preventDefault(); say(''); $('askGo').disabled = true; $('askGo').textContent = 'Sending'; const r = await ask('/api/request', { name: $('aName').value, user: $('aUser').value, word: $('aWord').value, email: $('aMail').value }); $('askGo').disabled = false; $('askGo').textContent = 'Send request'; if (r.code !== 200) return say(r.error || 'Can\'t reach the server. Try again.'); $('ask').reset(); $('ask').hidden = true; $('asked').hidden = false; $('askedT').focus(); };
+function home() { ticket = ''; $('ask').hidden = $('asked').hidden = true; $('toAsk').hidden = !may; $('full').hidden = true; $('in').hidden = false; $('list').replaceChildren(); say(''); $('word').focus(); } $('back').onclick = home;
 $('in').onsubmit = async (e) => { e.preventDefault(); say(''); $('go').disabled = true; $('go').textContent = 'Signing in'; const r = await ask('/api/login', { user: $('user').value, word: $('word').value }); $('go').disabled = false; $('go').textContent = 'Sign in'; answer(r); if (r.code !== 200 && r.code !== 409) { $('word').select(); } };
 </script>
 </body>

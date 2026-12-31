@@ -11,7 +11,8 @@
 body{margin:0;background:#0f1113;color:#f1f3f5;font:400 17px/1.4 Barlow,"Helvetica Neue",Arial,sans-serif}
 main{min-height:100vh;min-height:100dvh;padding:24px max(28px,env(safe-area-inset-right)) 24px max(28px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:20px;font-size:clamp(17px,1.15vw,26px)}
 h1{margin:0;font-size:26px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}b{font-weight:600}.dim{color:#c6ccd3}
-#logo{height:40px;align-self:flex-start}[data-view=watch] #logo{display:none}
+#logo{height:40px;align-self:flex-start}
+main{position:relative}#out{position:absolute;z-index:2;right:max(28px,env(safe-area-inset-right));top:max(20px,env(safe-area-inset-top))}[data-view=watch] #out{position:fixed;transition:opacity .25s}.quiet #out{opacity:0;pointer-events:none}.signed #mine{padding-right:120px}#dNote p{margin:0;white-space:pre-line;overflow-wrap:anywhere;font-size:19px;line-height:1.45}#dNote>div{display:flex;flex-direction:column;gap:20px}[data-view=watch] #logo{display:none}
 /* your own logo: at the top of the guide, and at the top left of the show while the buttons are up */
 #mine{display:flex;align-items:center;justify-content:space-between;gap:20px}#mine>img{display:block;height:clamp(48px,6.5vh,84px);max-width:min(46vw,420px);object-fit:contain;object-position:left}#mine>span{display:flex;align-items:center;gap:10px;color:#c6ccd3;font-size:15px;white-space:nowrap}#mine span img{height:24px}
 [data-view=watch] #mine{position:fixed;z-index:1;top:0;left:0;right:0;padding:max(28px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) 70px max(28px,env(safe-area-inset-left));background:linear-gradient(#000b,transparent);pointer-events:none;transition:opacity .25s}[data-view=watch] #mine>span{display:none}.quiet #mine{opacity:0}
@@ -53,10 +54,12 @@ dialog{width:min(420px,calc(100vw - 32px));padding:28px;border:1px solid #4a515a
 <main>
 <img src="/logo.svg" id="logo" alt="Rabbit Ears">
 <div id="mine" hidden><img id="mineI" alt=""><span>Powered by <img src="/logo.svg" alt="Rabbit Ears"></span></div>
+<button class="btn" id="out" hidden>Log out</button>
 <div id="stage" hidden><video id="v" muted autoplay playsinline disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback noplaybackrate"></video><div id="about" hidden><div class="dim" id="aName"></div><h1 id="aNow"></h1><div id="aTimes"></div><p id="aAbout" hidden></p><div class="dim" id="aNext"></div><div class="row" style="margin-top:18px"><button class="btn main" id="back">Watch</button><button class="btn" id="unpick" hidden>Close</button></div></div></div>
 <div id="watch" hidden><button class="btn" id="toGuide">Guide</button><div class="grow" aria-live="polite"><h1 id="name"></h1><div class="dim" id="now"></div></div><div class="row" id="surf" role="group" aria-label="Channel"><button class="btn" id="chUp"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 13l6-6 6 6"/></svg>Channel up</button><button class="btn" id="chDown"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg>Channel down</button></div><button class="btn main" id="sound">Sound on</button><button class="btn" id="full">Full screen</button><button class="btn" id="relock" hidden>Lock on this device</button></div>
-<div id="guide" hidden><div class="row" style="justify-content:space-between;margin-bottom:14px"><h1>Guide</h1><div class="row"><button class="btn" id="sooner">Earlier</button><button class="btn" id="later">Later</button><button class="btn" id="out" hidden>Sign out</button></div></div><div id="grid"></div><div id="small"></div><p class="dim" style="margin:18px 0 0">Pick a show to see when it starts and ends. Pick it again, or pick a channel, to watch what is on that channel now.</p></div>
+<div id="guide" hidden><div class="row" style="justify-content:space-between;margin-bottom:14px"><h1>Guide</h1><div class="row"><button class="btn" id="sooner">Earlier</button><button class="btn" id="later">Later</button></div></div><div id="grid"></div><div id="small"></div><p class="dim" style="margin:18px 0 0">Pick a show to see when it starts and ends. Pick it again, or pick a channel, to watch what is on that channel now.</p></div>
 <dialog id="dPin" aria-labelledby="pinT"><form id="pinF"><h1 id="pinT"></h1><label for="pin" class="dim">Enter the 4-digit PIN. This device will remember it.</label><input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"><div id="pinS" role="status"></div><div class="row"><button type="button" class="btn" id="pinX">Cancel</button><button class="btn main">Unlock</button></div></form></dialog>
+<dialog id="dNote" aria-labelledby="noT"><div><h1 id="noT">A message for you</h1><p id="noS"></p><button class="btn main" id="noX" autofocus>OK</button></div></dialog>
 <div id="lost" class="dim" role="status" hidden>Can't reach the server. Trying again.</div>
 </main>
 <script src="/hls.js"></script>
@@ -144,7 +147,7 @@ addEventListener('keydown', (e) => {
   for (const x of all) { if (x === f) continue; const q = x.getBoundingClientRect(), ahead = d[0] ? (mid(q)[0] - mid(r)[0]) * d[0] : (mid(q)[1] - mid(r)[1]) * d[1], side = d[0] ? over(r.top, r.bottom, q.top, q.bottom) : over(r.left, r.right, q.left, q.right); if (ahead < 4 || d[0] && side) continue; const n = ahead + side * 3 + (d[1] ? Math.abs(q.left - r.left) / 1000 : 0); if (n < score) { score = n; best = x; } }
   if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
 });
-const img = (c) => c.open ? el('img', { src: thumb(c), alt: '' }) : el('span', { className: 'shut' }, icon('locked'));
+const img = (c) => c.open ? el('img', { src: thumb(c), alt: '', onerror: (e) => { e.target.style.visibility = 'hidden'; } }) : el('span', { className: 'shut' }, icon('locked'));
 const label = (c, cls = '') => { const s = el('span', { className: 'who ' + cls }, el('span', { textContent: c.name })); if (c.locked && c.open) { const k = icon('unlocked'); s.append(k); s.title = 'Locked channel, unlocked on this device'; } return s; };
 
 // ---- locked channels: enter the PIN once, and this device remembers
@@ -163,7 +166,7 @@ function quiet() { if (hls) { hls.destroy(); hls = null; } v.removeAttribute('sr
 function draw() {
   if (!G) return; const view = document.body.dataset.view; let me = G.channels.find((c) => c.id === cur); if (me && !me.open) { quiet(); if (view === 'watch') { location.hash = '#/'; ask(me); } me = null; }
   $('stage').hidden = !me; if (!me) { cur = null; if (view === 'watch') { location.hash = '#/'; return; } start(); if (cur) return draw(); }
-  const own = G.brand ? G.server : 'Rabbit Ears'; $('logo').hidden = !!G.brand; $('mine').hidden = !G.brand || view === 'watch' && !!me && !!me.marked; if (G.brand && $('mineI').getAttribute('src') !== G.brand) { $('mineI').src = G.brand; } $('mineI').alt = own;
+  const own = G.brand ? G.server : 'Rabbit Ears'; $('logo').hidden = !!G.brand; $('mine').hidden = !G.brand || view === 'watch' && !!me && !!me.marked; const art = G.brand && G.brand.replace('h=400', 'h=264'); if (art && $('mineI').getAttribute('src') !== art) $('mineI').src = art; $('mineI').alt = own;
   document.title = me && view === 'watch' ? me.name + ' - ' + own : own;
   if (view === 'watch' && me) { $('name').textContent = me.name; $('now').textContent = words(me); $('relock').hidden = !me.locked; $('surf').hidden = reach().length < 2; }
   if (view === 'guide') guide(me);
@@ -186,8 +189,10 @@ function guide(me) {
     const b = chan(c, img(c), t); b.className = 'top'; return el('div', { className: 'chan' }, b, el('div', { className: 'shows' }, ...(a.start && a.kind !== 'next' ? c.items : r).filter((x) => x.kind !== 'next' && x.start).slice(0, 6).map((x) => pick(el('button', {}, el('span', { textContent: x.start <= now ? 'Now' : clock(x.start) }), el('span', { textContent: x.title })), c, x)))); }));
 }
 // outside your home there is an account: when it ends or is signed out elsewhere, back to the sign-in page
+// a message from the server, once on each device
+let noted = ''; const note = (n) => { if (!n || noted === n.id || $('dNote').open) return; noted = n.id; $('noS').textContent = n.text; $('dNote').showModal(); $('dNote').onclose = () => { fetch('/api/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: n.id }) }).catch(() => {}); }; }; $('noX').onclick = () => $('dNote').close();
 const signOut = async () => { await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); location.reload(); }; $('out').onclick = signOut;
-async function load() { const r = await fetch('/api/guide'); if (r.status === 401) { quiet(); location.reload(); await new Promise(() => {}); } if (!r.ok) throw 0; G = await r.json(); G.got = Date.now(); $('out').hidden = !G.me; $('out').title = G.me ? 'Signed in as ' + G.me.name : ''; }
+async function load() { const r = await fetch('/api/guide'); if (r.status === 401) { quiet(); location.reload(); await new Promise(() => {}); } if (!r.ok) throw 0; G = await r.json(); G.got = Date.now(); $('out').hidden = !G.me; document.body.classList.toggle('signed', !!G.me); note(G.notice); $('out').title = G.me ? 'Signed in as ' + G.me.name : ''; }
 async function poll() { try { await load(); $('lost').hidden = true; draw(); } catch { $('lost').hidden = false; } setTimeout(poll, 5000); }
 addEventListener('resize', () => { if (document.body.dataset.view === 'guide') draw(); });
 route(); poll();
