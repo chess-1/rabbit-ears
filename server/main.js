@@ -3,7 +3,7 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics } = require('./lib/graphics'), { isPicture } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Night, info: macInfo, lockSettings } = require('./lib/night');
-const files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
+const files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
@@ -60,7 +60,7 @@ async function openPort(p, exact) {
   for (let i = 0; ; i++, p++) { if (p === CONTROL) continue; try { const s = await listen(p), old = watch; watch = s; port = p; if (old) { old.close(); old.closeAllConnections(); } return; } catch (e) { if (exact || i > 20 || e.code !== 'EADDRINUSE') throw e; } }
 }
 // ---- your own website, from a folder
-const site = new Site(RUN); let siteSeen = { url: '', at: 0, state: 'checking' }, siteError = '';
+const site = new Site(RUN, (dir) => { if (S.site.saves !== dir && okSaves(dir)) { S.site.saves = dir; save(); } }); let siteSeen = { url: '', at: 0, state: 'checking' }, siteError = '';
 const siteUrl = (p = S.site.port) => { const u = new URL(address()); return `http://${u.hostname}:${p}`; };
 async function checkSite() {
   const url = siteUrl(); siteSeen = { url, at: Date.now(), state: siteSeen.url === url ? siteSeen.state : 'checking' }; let ok = false;
@@ -75,10 +75,16 @@ async function openSite(p, free) {
     catch (e) { if (e.code !== 'EADDRINUSE') throw new Refuse('The website could not be opened.'); if (!free || i > 20) throw new Refuse(`Something else on this Mac is using ${p}. Pick another number.`); }
   }
 }
+// What the website has saved: backing it up, bringing a backup in, and going back to what was there before. See lib/keep.js
+const inside = (a, b) => (path.resolve(a) + path.sep).startsWith(path.resolve(b) + path.sep);
+const okSaves = (d) => !!d && path.isAbsolute(d) && !inside(dataDir, d) && !inside(S.site.folder || d + 'x', d) && (path.dirname(path.resolve(d)) === path.join(os.homedir(), keep.SUPPORT) || !tooWide(fs.existsSync(d) ? d : path.dirname(d)));     // never this server's own folder, nor the website itself
+let keeping = '', brought = null; const drop = () => { if (brought) fs.rmSync(brought.work, { recursive: true, force: true }); brought = null; };
+const one = async (what, work) => { if (keeping) throw new Refuse('Wait for the last export or import to finish.'); keeping = what; try { return await work(); } catch (e) { if (e instanceof keep.Bad) throw new Refuse(e.message); if (e.code === 'ENOSPC') throw new Refuse('There is not enough space for that.'); if (['EACCES', 'EPERM', 'EROFS'].includes(e.code)) throw new Refuse('Rabbit Ears may not save in that folder. Pick another one.'); throw e; } finally { keeping = ''; } };
+const needSaves = () => { if (!S.site.saves || !fs.existsSync(S.site.saves)) throw new Refuse('Nothing has been saved yet, or the website has not been used since storage was turned on. Open it once, then try again.'); return S.site.saves; };
 async function siteFolder(f) {
   f = realFolder(f); if (tooWide(f)) throw new Refuse('Pick the folder that holds just your website, not your whole home folder.');
   if (!hasIndex(f)) throw new Refuse('There is no index.html in that folder. Pick the folder it is in.');
-  const first = !S.site.folder; if (f !== S.site.folder) S.site.storage = false; S.site.folder = f; site.dir = f; site.store(S.site.storage); if (first || S.site.on) { await openSite(S.site.port, first); S.site.on = true; }
+  const first = !S.site.folder; if (f !== S.site.folder) { S.site.storage = false; S.site.saves = S.site.kept = ''; } S.site.folder = f; site.dir = f; site.store(S.site.storage); if (first || S.site.on) { await openSite(S.site.port, first); S.site.on = true; }
 }
 function readAddress(v) {
   v = String(v || '').trim(); if (!/^[a-z]+:\/\//i.test(v)) v = 'http://' + v;
@@ -214,7 +220,7 @@ const state = (id) => {
   plan.forEach((x, i) => { if (x.kind === 'video' && (i || p.wait) && !later.has(x.name)) later.set(x.name, x.start); });
   return {
     ch: ch.id, space: c.space, lock: { on: c.lock.on, hasPin: !!c.lock.hash }, upNext: p.wait && { title: p.title(p.wait.name), at: p.wait.until, from: p.wait.from }, tabs: TABS(), between: c.between, full: own().length >= MOST, only: own().length < 2, mac,
-    server: { name: S.name, web: S.web, findable: S.findable, startOnAir: S.startOnAir, autoCheck: S.autoCheck, tv: { on: S.tv.lock.on, hasPin: !!S.tv.lock.hash, each: S.tv.each }, address: here, addressAuto: !S.address, addressState: addressState(), network: a.length > 0, others: a.filter((x) => x !== here), cameras: cameras(), site: { on: S.site.on, folder: S.site.folder.replace(os.homedir() + '/', '~/'), port: S.site.port, host: new URL(here).hostname, url: siteUrl(), state: siteState(), error: siteError, storage: S.site.storage, helper: hasHelper(S.site.folder), helperError: site.helper ? site.helper.error : '' } }, update: updater.state(),
+    server: { name: S.name, web: S.web, findable: S.findable, startOnAir: S.startOnAir, autoCheck: S.autoCheck, tv: { on: S.tv.lock.on, hasPin: !!S.tv.lock.hash, each: S.tv.each }, address: here, addressAuto: !S.address, addressState: addressState(), network: a.length > 0, others: a.filter((x) => x !== here), cameras: cameras(), site: { on: S.site.on, folder: S.site.folder.replace(os.homedir() + '/', '~/'), port: S.site.port, host: new URL(here).hostname, url: siteUrl(), state: siteState(), error: siteError, storage: S.site.storage, saves: S.site.saves && fs.existsSync(S.site.saves) ? tilde(S.site.saves) : '', back: !!S.site.kept && fs.existsSync(S.site.kept), keeping, note: siteNote, helper: hasHelper(S.site.folder), helperError: site.helper ? site.helper.error : '' } }, update: updater.state(),
     name: c.name, plays: c.plays, status: m.status, program: m.program === 'videos' ? 'main' : m.program, mix: m.mix, fading: !!m.fade, fadeTo: m.fade ? (m.fade.end ? 'camera' : 'main') : null, fadeSeconds: c.fadeSeconds, notice: m.notice, onAirSeconds: Math.floor(m.onAirFrames / fps), viewers: ch.watching(), late: m.late,
     folder: ch.videoDir, shuffle: c.shuffle.on, playing: p.cur, playingTitle: p.cur && p.title(p.cur), elapsed: p.played / fps, length: cur && p.cur ? cur.seconds : 0, videos: (c.shuffle.on && later.size ? [...p.items].sort((a, b) => { const k = (x) => x.name === p.cur && !p.wait ? 0 : later.get(x.name) || 9e15; return k(a) - k(b); }) : p.items).map(({ name, seconds, bad, rate }) => ({ name, seconds, bad, rate: c.plays === 'spatial' && rate ? Math.round(rate) : undefined, title: p.title(name), named: !!c.titles[name], about: p.about(name), at: later.get(name) })),
     pictures: { ...c.pictures, folders: c.pictures.folders.map((f) => ({ path: f, note: ch.slides.notes[f] || 'Looking for pictures' })), count: ch.slides.files.length, current: ch.slides.cur && path.basename(ch.slides.cur) },
@@ -224,6 +230,7 @@ const state = (id) => {
 };
 const pick = (v, list) => { if (!list.includes(v)) throw new Refuse('That choice is not available.'); return v; };
 const mainWord = (c) => c.cfg.plays === 'pictures' ? 'pictures' : 'videos';
+const tilde = (f) => f.startsWith(os.homedir() + path.sep) ? '~' + f.slice(os.homedir().length) : f, size = (n) => n < 1e6 ? Math.max(1, Math.round(n / 1000)) + ' KB' : n < 1e9 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB' : (n / 1e9).toFixed(1) + ' GB'; let siteNote = null;
 const realFolder = (f) => {
   f = String(f || '').trim().replace(/^~(?=\/|$)/, os.homedir()); if (f.length > 1) f = f.replace(/\/+$/, '');
   if (!path.isAbsolute(f)) throw new Refuse('Type the whole path, starting with / or ~.'); let st; try { st = fs.statSync(f); } catch { throw new Refuse('That folder was not found.'); } if (!st.isDirectory()) throw new Refuse('That is not a folder.'); return f;
@@ -331,6 +338,19 @@ const actions = {
   },
   async siteOn(c, { value }) { if (!value) { S.site.on = false; site.close(); return; } if (!S.site.folder) throw new Refuse('Browse to your website folder first.'); await openSite(S.site.port); S.site.on = true; },
   siteStorage(c, { value }) { if (value && !hasHelper(S.site.folder)) throw new Refuse('This website has no rabbit-ears.js file, so it has nothing to save with.'); S.site.storage = !!value; site.dir = S.site.folder; site.store(S.site.storage); if (value && S.site.on) return site.helper.get(); },
+  async siteExport(c, { to }) {
+    const dir = needSaves(); if (!to) { [to] = await askFolder('Choose where to put the backup'); if (!to) return; } to = realFolder(to); if ((to + path.sep).startsWith(dir + path.sep)) throw new Refuse('Pick a folder outside the one being backed up.');
+    await one('export', async () => { let work; try { work = await site.quiet(() => keep.snap(dir, dataDir)); const r = await keep.pack(work, dir, to); siteNote = { at: Date.now(), text: `Backup made: ${path.basename(r.file)}, ${r.files} file${r.files === 1 ? '' : 's'}, ${size(r.bytes)}. It is in ${tilde(path.dirname(r.file))}.` }; } finally { if (work) fs.rmSync(work, { recursive: true, force: true }); } });
+  },
+  async siteImport(c, { id }) {
+    if (!brought || brought.id !== id) throw new Refuse('Choose the backup again.'); const dir = S.site.saves || brought.folder && path.join(os.homedir(), brought.folder); if (!okSaves(dir)) throw new Refuse('Open the website once first, so Rabbit Ears knows where it saves.');
+    await one('import', async () => { const kept = await site.quiet(() => keep.swap(brought.data, dir)); S.site.saves = dir; S.site.kept = kept; siteNote = { at: Date.now(), text: 'The backup is in place.' + (kept ? ` What was there before is kept as ${path.basename(kept)}.` : '') }; }); drop();
+  },
+  siteImportNo() { if (!keeping) drop(); },
+  async siteBack() {
+    const { saves, kept } = S.site; if (!kept || !fs.existsSync(kept)) { S.site.kept = ''; throw new Refuse('There is nothing to go back to.'); }
+    await one('import', async () => { S.site.kept = await site.quiet(() => keep.swap(kept, saves)); siteNote = { at: Date.now(), text: 'What was there before the import is back.' + (S.site.kept ? ` The imported one is kept as ${path.basename(S.site.kept)}.` : '') }; });
+  },
   async sitePort(c, { value }) { const p = +value; if (!Number.isInteger(p) || p < 1024 || p > 65535) throw new Refuse('Use a number from 1024 to 65535, like 8090.'); if (S.site.on) await openSite(p); else S.site.port = p; },
   siteFolder(c, { path: f }) { return siteFolder(String(f || '').trim().replace(/\/index\.html?$/i, '')); },
   async sitePick() { const [f] = await askFolder('Choose the folder with your index.html'); if (f) await siteFolder(f); },
@@ -350,7 +370,7 @@ const actions = {
 };
 // what can be pressed while the Preview tab is open: its own settings and the server's
 const TEXT = ['between', 'messageOn', 'speed', 'messageAdd', 'messageUse', 'messageRemove', 'tickerOn', 'tickerSpeed', 'sport', 'sportMove', 'lacrosse'];                            // the preview channel has its own message and ticker
-const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'reset', 'hide', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'siteStorage', 'sitePort', 'siteFolder', 'sitePick', 'web', 'tvOn', 'tvPin', 'tvEach', 'tvAgain', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
+const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'reset', 'hide', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'address', 'siteOn', 'siteStorage', 'siteExport', 'siteImport', 'siteImportNo', 'siteBack', 'sitePort', 'siteFolder', 'sitePick', 'web', 'tvOn', 'tvPin', 'tvEach', 'tvAgain', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
  // How hard the Mac is working, in the log now and then
 function load() {
   const on = channels.filter((c) => c.mixer.status !== 'off'), up = channels.filter((c) => !c.asleep).length, late = channels.reduce((a, c) => a + c.mixer.late, 0), cpu = process.cpuUsage(load.was), secs = (Date.now() - load.at) / 1000, own_ = (cpu.user + cpu.system) / 1e4 / secs; load.was = process.cpuUsage(); load.at = Date.now();
@@ -400,6 +420,10 @@ const control = http.createServer(async (req, res) => {
       const home = b.ch === 'home', pre = b.ch === 'preview' || home; if (pre && !FROM_PREVIEW.has(b.type)) throw new Refuse('Pick a channel first.'); if (b.ch && !pre && !byId(b.ch)) throw new Refuse('That channel was removed.');
       const c = pre && TEXT.includes(b.type) ? extra() || { cfg: cfg.preview, drawMessages() {}, drawScores() {} } : !pre && byId(b.ch) || own()[0]; if (!home && (pre ? extra() : byId(b.ch))) (pre ? extra() : c).touch(); const go = await actions[b.type](c, b); save(); return send(res, 200, state(['addChannel', 'removeChannel'].includes(b.type) ? go : home ? 'home' : pre ? 'preview' : c.id));
     }
+    if (p === '/api/site-import') {
+      if (!S.site.storage || !hasHelper(S.site.folder)) { req.resume(); throw new Refuse('Turn on Local site storage first.'); } const f = path.join(dataDir, `import-${Date.now()}.part`);
+      return void await one('check', async () => { try { await pipelineP(req, fs.createWriteStream(f, { mode: 0o600 })); drop(); brought = { id: Date.now().toString(36), ...await keep.check(f, dataDir) }; const { id: i, made, files: n, bytes } = brought; send(res, 200, { ...state('home'), brought: { id: i, made, files: n, size: size(bytes) } }); } finally { fs.rmSync(f, { force: true }); } });
+    }
     if (p === '/api/image') {
       const b = await readBody(req, 30e6), t = ch.image + '.new'; fs.writeFileSync(t, b);
       if (!isPicture(b)) { fs.unlinkSync(t); throw new Refuse('That image could not be opened. Use a JPG, PNG or WebP.'); }
@@ -428,7 +452,7 @@ function announce() { if (!mac) return; if (bonjour) bonjour.kill(); bonjour = n
 const fail = (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${e.port} is already in use. Is Rabbit Ears already running?` : e.message); quit(1); };
 control.on('error', fail);
 let closing = false;
-function quit(code = 0) { if (closing) return; closing = true; channels.forEach((c) => c.close()); if (bonjour) bonjour.kill(); site.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(code); }
+function quit(code = 0) { if (closing) return; closing = true; channels.forEach((c) => c.close()); if (bonjour) bonjour.kill(); site.close(); drop(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(code); }
 process.on('SIGINT', () => quit()); process.on('SIGTERM', () => quit()); process.on('SIGHUP', () => quit());
 if (process.env.RABBIT_EARS_APP) process.stdin.on('end', () => quit()).on('error', () => quit()).resume();   // the Mac app has gone
 openPort(S.address ? readAddress(S.address).p : WATCH).then(() => control.listen(CONTROL, '127.0.0.1', () => {
