@@ -28,6 +28,9 @@ function blit(frame, W, H, s, X, Y, w, off) {
   plane(s.v, s.w / 2, s.h / 2, S + C, W / 2, X / 2, Y / 2, w / 2, off / 2);
 }
 
+// How many points in a row have nothing on them, up to the end of the line
+function gapsOf(k, w) { const g = new Uint16Array(k.length); for (let i = k.length - 1; i >= 0; i--) if (k[i] === 256) g[i] = i % w === w - 1 ? 1 : Math.min(65535, g[i + 1] + 1); return g; }
+
 // The tag in front of every game: [background, words]
 const SPORT = { NFL: ['#2b63d6', '#fff'], NHL: ['#f4f5f6', '#14202e'], MLS: ['#1d7a45', '#fff'], Lacrosse: ['#b4521a', '#fff'] };
 // The one glass everything is made of: what is behind it, a little soft and a little darker. Where that would still be too bright for white words it is held back more.
@@ -177,19 +180,27 @@ class Graphics {
   // A bar of it with round ends. It works on a few points of the picture, so it keeps up with video. The message is on whiter glass, for dark words
   pane(frame, X, Y, w, h, which) {
     const { W, H } = this, S = W * H, white = which === 'message', dark = which === 'badge'; let keep = white ? 0.34 : SHEER[0];      // the logo stands on darker glass than the words do
-    const grid = this.grid ||= [new Float32Array(4096), new Float32Array(4096)];
+    // where each bar takes its points from never changes, so that is worked out once
+    const plan = (sw, sh, x, y, ww, hh, cell) => {
+      const all = this.plans ||= new Map(), key = `${sw} ${x} ${y} ${ww} ${hh}`; let p = all.get(key); if (p) return p; if (all.size > 60) all.clear();
+      const gw = Math.ceil(ww / cell) + 1, M = 3, gh = Math.ceil(hh / cell) + 1 + 2 * M, q = cell >> 2, half = cell >> 1, cols = new Int32Array(gw * 4), rows = new Int32Array(gh * 4), r = hh / 2, from = new Int32Array(hh), soft = new Float32Array(hh);
+      for (let i = 0; i < gw; i++) for (let m = 0; m < 4; m++) cols[i * 4 + m] = Math.max(0, Math.min(sw - 1, x + i * cell + m * q - half)); for (let j = 0; j < gh; j++) for (let v = 0; v < 4; v++) rows[j * 4 + v] = Math.max(0, Math.min(sh - 1, y + (j - M) * cell + v * q - half)) * sw;
+      for (let j = 0; j < hh; j++) { const e = r - Math.sqrt(Math.max(0, r * r - (r - j - 0.5) ** 2)); from[j] = Math.floor(e); soft[j] = 1 - (e - from[j]); }
+      all.set(key, p = { gw, gh, M, cols, rows, from, soft, a: new Float32Array(gw * gh), b: new Float32Array(gw * gh), line: new Float64Array(gw + 1) }); return p;
+    };
     const one = (base, sw, sh, x, y, ww, hh, cell, luma) => {
-      const gw = Math.ceil(ww / cell) + 1, M = 3, gh = Math.ceil(hh / cell) + 1 + 2 * M; let [a, b] = grid; if (a.length < gw * gh) { this.grid = [a, b] = [new Float32Array(gw * gh), new Float32Array(gw * gh)]; }
-      const q = cell >> 2, half = cell >> 1; for (let j = 0, k = 0; j < gh; j++) for (let i = 0; i < gw; i++, k++) { let t = 0; for (let v = 0; v < 4; v++) { const r = base + Math.max(0, Math.min(sh - 1, y + (j - M) * cell + v * q - half)) * sw; for (let m = 0; m < 4; m++) t += frame[r + Math.max(0, Math.min(sw - 1, x + i * cell + m * q - half))]; } a[k] = t / 16; }
-      for (let pass = 0; pass < 1; pass++) {
-        for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) b[j * gw + i] = (a[j * gw + Math.max(0, i - 1)] + a[j * gw + i] * 2 + a[j * gw + Math.min(gw - 1, i + 1)]) / 4;
-        for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) a[j * gw + i] = (b[Math.max(0, j - 1) * gw + i] + b[j * gw + i] * 2 + b[Math.min(gh - 1, j + 1) * gw + i]) / 4;
-      }
-      if (dark) keep = 0.26; else if (luma && !white) { const seen = []; for (let k = 0; k < gw * gh; k += 3) seen.push(a[k]); keep = this.hold(which, seen); }
-      for (let k = 0; k < gw * gh; k++) a[k] = luma ? a[k] * keep + (white ? 152 : dark ? 13 : SHEER[1]) : 128 + (a[k] - 128) * Math.min(1, keep * 1.12);
-      const r = hh / 2; for (let j = 0; j < hh; j++) {
-        const e = r - Math.sqrt(Math.max(0, r * r - (r - j - 0.5) ** 2)), i0 = Math.floor(e), c0 = 1 - (e - i0), v = j / cell + M, gj = v | 0, f = v - gj, row = gj * gw, nx = row + gw, to = base + (y + j) * sw + x;
-        for (let i = i0, end = ww - i0, cx = 0; i < end; i++) { const p = i / cell, gi = p | 0, k = p - gi, A = a[row + gi] * (1 - f) + a[nx + gi] * f, B = a[row + gi + 1] * (1 - f) + a[nx + gi + 1] * f, z = A + (B - A) * k + 0.5; frame[to + i] = i === i0 || i === end - 1 ? frame[to + i] * (1 - c0) + z * c0 : z; }
+      const { gw, gh, M, cols, rows, from, soft, a, b, line } = plan(sw, sh, x, y, ww, hh, cell), n = gw * gh;
+      for (let j = 0, k = 0; j < gh; j++) { const r0 = base + rows[j * 4], r1 = base + rows[j * 4 + 1], r2 = base + rows[j * 4 + 2], r3 = base + rows[j * 4 + 3]; for (let i = 0, c = 0; i < gw; i++, k++, c += 4) { const p = cols[c], q = cols[c + 1], r = cols[c + 2], s = cols[c + 3]; a[k] = (frame[r0 + p] + frame[r0 + q] + frame[r0 + r] + frame[r0 + s] + frame[r1 + p] + frame[r1 + q] + frame[r1 + r] + frame[r1 + s] + frame[r2 + p] + frame[r2 + q] + frame[r2 + r] + frame[r2 + s] + frame[r3 + p] + frame[r3 + q] + frame[r3 + r] + frame[r3 + s]) / 16; } }
+      for (let j = 0; j < gh; j++) { const r = j * gw, z = r + gw - 1; b[r] = (a[r] * 3 + a[r + 1]) / 4; for (let k = r + 1; k < z; k++) b[k] = (a[k - 1] + a[k] * 2 + a[k + 1]) / 4; b[z] = (a[z - 1] + a[z] * 3) / 4; }
+      for (let j = 0; j < gh; j++) { const r = j * gw, up = j ? r - gw : r, dn = j < gh - 1 ? r + gw : r; for (let i = 0; i < gw; i++) a[r + i] = (b[up + i] + b[r + i] * 2 + b[dn + i]) / 4; }
+      if (dark) keep = 0.26; else if (luma && !white) { const seen = []; for (let k = 0; k < n; k += 3) seen.push(a[k]); keep = this.hold(which, seen); }
+      if (luma) { const add = white ? 152 : dark ? 13 : SHEER[1]; for (let k = 0; k < n; k++) a[k] = a[k] * keep + add; } else { const m = Math.min(1, keep * 1.12); for (let k = 0; k < n; k++) a[k] = 128 + (a[k] - 128) * m; }
+      const by = 1 / cell; for (let j = 0; j < hh; j++) {
+        const i0 = from[j], end = ww - i0, v = j / cell + M, gj = v | 0, f = v - gj, row = gj * gw, to = base + (y + j) * sw + x, left = frame[to + i0], right = frame[to + end - 1], c0 = soft[j];
+        for (let i = 0; i < gw; i++) line[i] = a[row + i] * (1 - f) + a[row + gw + i] * f + 0.5; line[gw] = line[gw - 1];
+        // from one point of the glass to the next in even steps
+        for (let g = i0 / cell | 0, i = i0; i < end; g++) { const z = Math.min(end, (g + 1) * cell), d = (line[g + 1] - line[g]) * by; let t = line[g] + (i - g * cell) * d; for (; i < z; i++) { frame[to + i] = t; t += d; } }
+        const L = line[i0 / cell | 0], Rr = line[(end - 1) / cell | 0]; frame[to + i0] = left * (1 - c0) + L * c0; frame[to + end - 1] = right * (1 - c0) + Rr * c0;
       }
     };
     one(0, W, H, X, Y, w, h, 8, true); for (let p = 0; p < 2; p++) one(S + p * S / 4, W / 2, H / 2, X / 2, Y / 2, w / 2, h / 2, 4, false);
@@ -203,8 +214,16 @@ class Graphics {
   put(frame, s, X, Y, w, off, softL = 0, softR = 0) {
     const { W, H } = this, S = W * H, sw = s.w, cw = sw / 2, h = s.h;
     const edge = (i, n, l, r) => Math.min(256, l ? i * 256 / l | 0 : 256, r ? (n - 1 - i) * 256 / r | 0 : 256);
-    const one = (base, stride, x, y, ww, hh, src, k, kw, o, l, r) => { for (let j = 0; j < hh; j++) { let q = j * kw + o, to = base + (y + j) * stride + x; const stop = (j + 1) * kw; for (let i = 0; i < ww; i++, q++, to++) { if (q === stop) q -= kw; const a = k[q]; if (a === 256) continue; if ((l && i < l) || (r && i >= ww - r)) { const m = edge(i, ww, l, r); frame[to] = (src[q] * m >> 8) + (frame[to] * (256 - ((256 - a) * m >> 8)) >> 8); } else frame[to] = src[q] + (frame[to] * a >> 8); } } };
-    one(0, W, X, Y, w, h, s.y, s.ky, sw, off, softL, softR); for (let p = 0; p < 2; p++) one(S + p * S / 4, W / 2, X / 2, Y / 2, w / 2, h / 2, s.uv[p], s.kc, cw, off / 2, softL / 2, softR / 2);
+    const gaps = s.gaps ||= [gapsOf(s.ky, sw), gapsOf(s.kc, cw)];
+    const one = (base, stride, x, y, ww, hh, src, k, kw, o, l, r, gap) => {
+      const inR = ww - r; for (let j = 0; j < hh; j++) {
+        const row = j * kw, at = base + (y + j) * stride + x; for (let i = 0, q = o; i < ww;) {
+          if (q >= kw) q -= kw; const g = gap[row + q]; if (g) { i += g; q += g; continue; }        // nothing here: on to where there is something
+          const a = k[row + q], to = at + i; if (l && i < l || r && i >= inR) { const m = edge(i, ww, l, r); frame[to] = (src[row + q] * m >> 8) + (frame[to] * (256 - ((256 - a) * m >> 8)) >> 8); } else frame[to] = src[row + q] + (frame[to] * a >> 8); i++; q++;
+        }
+      }
+    };
+    one(0, W, X, Y, w, h, s.y, s.ky, sw, off, softL, softR, gaps[0]); for (let p = 0; p < 2; p++) one(S + p * S / 4, W / 2, X / 2, Y / 2, w / 2, h / 2, s.uv[p], s.kc, cw, off / 2, softL / 2, softR / 2, gaps[1]);
   }
   // A white tag with round ends, as on the bars. Gives back how wide it is
   chip(c, words, x, mid, h, size, bg = '#ffffff', max = 1e9) { const u = this.u, f = text(size * u), w = Math.min(max, widthOf(words, f)); c.round(x, mid - h * u / 2, w + 3 * u, h * u, h * u / 2, bg); c.text(words, x + 1.5 * u, mid, f, '#14171b', { middle: true, max: w }); return w + 3 * u; }
