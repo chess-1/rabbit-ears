@@ -1,5 +1,10 @@
 # Changes
 
+## 0.14.0
+- A PIN for Apple TV, since everyone shares it. Turn on Require a PIN on Apple TV in Server settings, and choose whether each Apple TV asks once or every time the app opens. Phones, the headset and the web page are not asked
+- Channel Previews can show clips from a spatial channel. Tick it in Channel Previews. The clips are flat, and carry an Only on Apple Vision Pro tag
+- Fixed: a spatial channel that is off now shows its color bars or image, in the control room and on Apple Vision Pro
+
 ## 0.13.1
 - Fixed: a spatial channel now shows its running order and the place to drop or choose videos. That side of the page was blank
 
