@@ -1,5 +1,9 @@
 # Changes
 
+## 0.29.0
+- 1080p on Macs with 8 cores or more, now that the server does about a third of the work it did for it: less than 720p used to take. Your own choice under Picture in Server settings still counts
+- The glass bars are drawn three times as fast and look the same. Pictures are read straight into place and used again, instead of a new one being made thirty times a second
+
 ## 0.28.0
 - Commercials: pick one folder of short videos in Server settings, then turn them on in any channel's settings, for up to 1 to 5 minutes a break. They play only during the Up next screen, which shows before and after them, and the next video still starts on time
 - They come in a random order. Every one gets a turn before any comes back, and then the ones that played longest ago go first
