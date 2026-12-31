@@ -1,5 +1,8 @@
 # Changes
 
+## 0.17.0
+- Channel Previews: choose where the channel and video name go. Large is how it was; Top and Bottom are one thin line that covers much less of the picture
+
 ## 0.16.1
 - The pictures in the control room move at full speed and are twice as sharp, on every channel
 - Fixed: a spatial channel's picture in the control room changed only once every 10 seconds
