@@ -80,7 +80,7 @@ class Channel {
   // Small pictures for the control room, as they are made. `of` is program, videos or camera
   look(of) {
     if (this.spatial) { if (of === 'camera') return null; const card = this.card(); if (card) return card; const f = (this.peek ||= new Peek(this)).frame(); return f && { f, w: 640, h: 360, id: this.peek.n + ':' + this.peek.key }; }
-    const m = this.mixer, f = of === 'program' ? m.out : of === 'camera' ? m.camera && m.camera.ready && m.camera.last : m.main.last; return f ? { f, w: this.W, h: this.H, id: of === 'program' ? m.t : f } : null;
+    const m = this.mixer, f = of === 'program' ? m.out : of === 'camera' ? m.camera && m.camera.ready && m.camera.last : m.main.last; return f ? { f, w: this.W, h: this.H, id: of === 'program' ? m.t : f.n || f } : null;
   }
   // Between its videos a spatial channel shows Up next like the others. Nothing is made for it unless someone looks
   card() { const p = this.playlist; if (this.mixer.status !== 'live' || !p.wait) { p.card = null; return null; } p.drawCard(p.wait.name, p.wait.until, true); const c = p.card; return c && c.frame ? { f: c.frame, w: this.W, h: this.H, id: 'next ' + c.key } : null; }
