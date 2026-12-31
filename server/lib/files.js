@@ -16,6 +16,6 @@ const everything = (videoDir, cfg) => folders(videoDir, cfg).flatMap(videosIn);
 function wipe({ videoDir, dataDir, cfg }) {
   const all = folders(videoDir, cfg); for (const f of all.flatMap(videosIn)) fs.rmSync(f, { force: true });
   for (const d of all) { try { for (const n of fs.readdirSync(d)) if (/^\..*\.part$/.test(n)) fs.rmSync(path.join(d, n), { force: true }); } catch {} if (path.resolve(d) !== path.resolve(videoDir)) tidy(d); }
-  for (const n of fs.readdirSync(dataDir)) if (/^(settings\.json|config\.json)|^off-air-|^brand\.png|^accounts\.json|^public$|^update-/.test(n)) fs.rmSync(path.join(dataDir, n), { recursive: true, force: true });
+  for (const n of fs.readdirSync(dataDir)) if (/^(settings\.json|config\.json)|^off-air-|^brand\.png|^accounts\.json|^(health|ads)\.json|^public$|^update-/.test(n)) fs.rmSync(path.join(dataDir, n), { recursive: true, force: true });
 }
 module.exports = { videosIn, count, tidy, takeAway, everything, wipe };

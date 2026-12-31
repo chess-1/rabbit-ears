@@ -13,12 +13,12 @@ async function grab(file, at) {
 const LINGER = +process.env.LINGER || 20000, AWAKE = process.env.AWAKE === '1';                 // how long a channel keeps going after the last viewer
 
 class Channel {
-  constructor({ cfg, server, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder, sources, onWake }) {
+  constructor({ cfg, server, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder, sources, onWake, ads }) {
     Object.assign(this, { cfg, server, scores, save, W, H, fps, encoder, id: cfg.id, viewers: new Map(), preview: !!sources, asleep: true, touched: 0, since: performance.now(), onWake });
     this.image = path.join(dataDir, 'off-air-' + cfg.id); this.dir = path.join(tmp, cfg.id); fs.mkdirSync(this.dir, { recursive: true });
     this.graphics = new Graphics(W, H);
     if (sources) this.clips = new Clips({ cfg, sources, w: W, h: H, fps, graphics: this.graphics });
-    else { this.videoDir = path.join(videoDir, cfg.folder); fs.mkdirSync(this.videoDir, { recursive: true }); this.playlist = new Playlist({ dir: this.videoDir, cfg, save, w: W, h: H, fps, graphics: this.graphics }); this.slides = new Slides({ cfg, w: W, h: H, fps }); }
+    else { this.videoDir = path.join(videoDir, cfg.folder); fs.mkdirSync(this.videoDir, { recursive: true }); this.playlist = new Playlist({ dir: this.videoDir, cfg, save, w: W, h: H, fps, graphics: this.graphics }); this.playlist.ads = ads; this.slides = new Slides({ cfg, w: W, h: H, fps }); }
     this.mixer = new Mixer({ W, H, fps, main: this.main, graphics: this.graphics, cfg, dir: this.dir, encoder });
     this.drawMessages(); this.drawScores(); this.ready = this.drawOff(); if (this.playlist) this.playlist.asleep = true; this.useCamera(cfg.camera); this.timer = setInterval(() => this.mind(), 500); if (AWAKE) this.touch();
   }

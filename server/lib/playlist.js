@@ -18,12 +18,25 @@ function still(file, seconds, w, h) {
   });
 }
 
+const LEAD = +process.env.ADS_LEAD || 10000;   // the Up next screen shows at least this long before and after the commercials
 const BACK = 75;   // pictures made at once when a channel starts again: two and a half seconds
 class Playlist {
   constructor({ dir, cfg, save, w, h, fps, graphics }) {
     Object.assign(this, { dir, cfg, save, w, h, fps, graphics, wait: null, card: null, items: [], cur: null, dec: null, pre: null, played: 0, sizes: new Map(), last: null });
     this.scan(); this.timer = setInterval(() => this.scan(), 2000);
   }
+  // ---- commercials: only while the Up next screen is up. It shows first, then they play for up to the minutes you picked, then it is back until the next video. They never move a start time.
+  adTime() { const a = this.cfg.ads, w = this.wait; if (!w || !a || !a.on || !this.ads || !this.ads.good.length) return null; const from = Math.max(w.from + LEAD, w.woke || 0), to = Math.min(w.from + LEAD + a.minutes * 60000, w.until - LEAD); return to - from >= 5000 ? { from, to } : null; }
+  adOpen(i, to) { return { ...i, to, dec: new Decoder({ input: ['-i', i.file], w: this.w, h: this.h, fps: this.fps, audio: i.audio, big: i.big }), n: 0 }; }
+  adStop() { for (const k of ['ad', 'adNext']) { const a = this[k]; this[k] = null; if (a) a.dec.stop(); } }
+  adPlay(now = Date.now()) {
+    const t = this.adTime(); if (!t || now < t.from || now >= t.to) { if (this.ad) { this.adStop(); this.scene++; } return null; }
+    let a = this.ad; if (a && (a.dec.done || a.dec.stuck)) { if (!a.n) { const i = this.ads.items.get(a.file); if (i) i.bad = true; } a.dec.stop(); a = this.ad = this.adNext; this.adNext = null; this.scene++; }
+    if (!a) { if (this.wait.full || !this.card || !this.card.frame) return null; const i = this.ads.pick((t.to - now) / 1000, !this.wait.ads); if (!i) { this.wait.full = true; return null; } this.wait.ads = (this.wait.ads || 0) + 1; a = this.ad = this.adOpen(i, t.to); this.scene++; }
+    const left = this.adLeft, room = (t.to - now) / 1000 - left; if (left < 2 && !this.adNext && !this.wait.full) { const i = room >= 5 && this.ads.pick(room - 0.5); if (i) this.adNext = this.adOpen(i, t.to); else this.wait.full = true; }
+    const n = 48000 / this.fps * 4; if (!a.dec.ready(n)) return { frame: this.last, sound: null }; const f = a.dec.frame(); a.n++; this.last = f; return { frame: f, sound: a.audio ? a.dec.sound(n) : null };
+  }
+  get adLeft() { const a = this.ad; return a ? Math.min(a.seconds - a.n / this.fps, (a.to - Date.now()) / 1000) : 99; }
   title(name) { return this.cfg.titles[name] || path.parse(name).name; }
   about(name) { return this.cfg.about[name] || ''; }
   async scan() {
@@ -73,14 +86,14 @@ class Playlist {
     const item = this.playable.find((i) => i.name === name) || (this.random ? this.after(this.mix.last) : this.playable[0]);
     if (item) this.use(this.openItem(item, item.name === name && at < item.seconds - 5 ? at : 0));
   }
-  use(o) { if (this.random) { const m = this.mix, s = this.cfg.shuffle; if (m.last !== o.name) { this.mark(m, o.name); s.round = m.round; s.done = [...m.done]; this.save(); } } this.cur = o.name; this.item = o.item; this.dec = o.dec; this.played = Math.round((o.at || 0) * this.fps); this.began = false; this.wait = null; this.card = null; this.scene = (this.scene || 0) + 1; }
-  get left() { return this.wait ? 99 : this.item ? this.item.seconds - this.played / this.fps : 99; }   // seconds, for fading the sound out
-  reset() { if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = this.wait = this.card = null; this.cur = null; this.played = 0; this.last = null; }
+  use(o) { this.adStop(); if (this.random) { const m = this.mix, s = this.cfg.shuffle; if (m.last !== o.name) { this.mark(m, o.name); s.round = m.round; s.done = [...m.done]; this.save(); } } this.cur = o.name; this.item = o.item; this.dec = o.dec; this.played = Math.round((o.at || 0) * this.fps); this.began = false; this.wait = null; this.card = null; this.scene = (this.scene || 0) + 1; }
+  get left() { return this.wait ? this.adLeft : this.item ? this.item.seconds - this.played / this.fps : 99; }   // seconds, for fading the sound out
+  reset() { this.adStop(); if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = this.wait = this.card = null; this.cur = null; this.played = 0; this.last = null; }
   get minutes() { return this.cfg.space.on ? this.cfg.space.minutes : 0; }
   // The video after this one, even if this one was removed while its "Up next" screen is showing.
   nextUp() { const p = this.playable; return this.wait && !p.some((i) => i.name === this.cur) ? p.find((i) => i.name === this.wait.name) || p[0] : this.after(this.cur); }
   // Between videos: a screen saying what is next, until the clock reaches its start time.
-  hold(name, until) { if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = null; this.scene = (this.scene || 0) + 1; this.wait = { name, until, from: Date.now() }; this.drawCard(); }
+  hold(name, until) { this.adStop(); if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = null; this.scene = (this.scene || 0) + 1; this.wait = { name, until, from: Date.now() }; this.drawCard(); }
   // After a restart in the middle of an "Up next" screen.
   playAfter(name) { this.reset(); const nx = this.after(name), at = slot(Date.now(), this.minutes); if (!nx) return; if (at <= Date.now()) return this.play(nx.name); this.cur = name; this.hold(nx.name, at); }
   respace() { if (this.wait) { this.wait.until = slot(Date.now(), this.minutes); this.drawCard(); } }
@@ -97,7 +110,7 @@ class Playlist {
   // Nobody is watching: no pictures are made, but the clock runs on, so the guide stays true and a viewer joins at the right moment.
   get canRest() { return this.playable.every((i) => i.seconds > 0); }
   get hungry() { return !this.wait && !!this.dec && !this.dec.done && this.dec.frames.length < 2; }
-  rest() { this.asleep = true; if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = this.card = this.last = null; }
+  rest() { this.asleep = true; this.adStop(); if (this.dec) this.dec.stop(); if (this.pre) this.pre.dec.stop(); this.dec = this.pre = this.card = this.last = null; }
   coast(n, now = Date.now()) {
     if (!this.cur) { if (this.playable.length) this.play(); return; }
     for (let i = 0; i < 2000; i++) {
@@ -108,17 +121,17 @@ class Playlist {
     }
   }
   // Someone is watching again. Starts a moment back, so there is something to send right away. Says how many pictures back.
-  unrest() { this.asleep = false; if (!this.cur || this.wait) return BACK; const back = Math.min(BACK, this.played); this.played -= back; this.dec = this.openItem(this.item, this.played / this.fps).dec; this.began = true; return back; }
+  unrest() { this.asleep = false; if (this.wait) { this.wait.woke = Date.now() + 5000; this.wait.full = false; this.wait.ads = 0; } if (!this.cur || this.wait) return BACK; const back = Math.min(BACK, this.played); this.played -= back; this.dec = this.openItem(this.item, this.played / this.fps).dec; this.began = true; return back; }
   waiting() {
     const w = this.wait, nx = this.nextUp(), now = Date.now(); if (!nx) { this.reset(); return true; }
     if (nx.name !== w.name) { w.name = nx.name; if (this.pre) this.pre.dec.stop(); this.pre = null; }
     this.drawCard();
     if (w.until - now < 3000 && !this.pre) this.pre = this.openItem(nx);
-    if (now < w.until) { if (this.card && this.card.frame) this.last = this.card.frame; return true; }
+    if (now < w.until) { const a = this.adPlay(now); if (a) return a; if (this.card && this.card.frame) this.last = this.card.frame; return true; }
     const o = this.pre || this.openItem(nx); this.pre = null; this.use(o); return false;
   }
   next() {
-    if (this.wait && this.waiting()) return { frame: this.last, sound: null };
+    if (this.wait) { const a = this.waiting(); if (a) return a === true ? { frame: this.last, sound: null } : a; }
     if (!this.dec) { if (!this.playable.length) return { frame: null, sound: null }; this.play(); }
     const left = this.item.seconds - this.played / this.fps, nx = this.after(this.cur);
     // open the next video early so there is no gap

@@ -75,7 +75,7 @@ class Mixer {
     const out = this.pool.pop() || Buffer.allocUnsafe(this.frameBytes);
     frame.copy(out);
     if (live && this.mix <= 0 && this.main.paint) this.main.paint(out);
-    else if (live && this.graphics.always && !this.main.clips && (this.mix > 0 || !this.main.wait && frame !== this.off)) this.graphics.layBadge(out);      // your logo on every channel, if you want it. Up next has it already
+    else if (live && this.graphics.always && !this.main.clips && (this.mix > 0 || (!this.main.wait || this.main.ad) && frame !== this.off)) this.graphics.layBadge(out);      // your logo on every channel, if you want it. Up next has it already
     if (live) this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tickerSpeed: this.cfg.tickerSpeed, tag, glass: this.graphics.isGlass(this.cfg) });
     this.out = out;
     const p = this.enc; if (!p || !this.into.writable || p.exitCode !== null) return;
