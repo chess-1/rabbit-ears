@@ -1,5 +1,12 @@
 # Changes
 
+## 0.23.0
+- Public access, in Server settings: people with an account can watch your public channels from outside your home, in a web browser. It is off until you turn it on, and needs a port forwarded on your router
+- Accounts, a new page: a name, username and password for each person, how long access lasts, and how many devices can be signed in at once, from 1 to 5. At the limit they pick a device to sign out. Disabling an account stops it at once
+- Each channel has a Public channel switch, off to begin with. A channel with a camera asks you first
+- An external preview, made only from public channels, beside the internal one
+- Home shows how many people are signed in on each channel. Click to see who, on which device and what they are watching
+
 ## 0.22.0
 - Branding, in Server settings: give the server a name and add your own logo. It shows at the top left while watching when the buttons are up, at the top left of the preview clips, at the top of the guide, and at the top right of Coming up and Up next with "Powered by Rabbit Ears" under it. Without a logo, everything stays as it was
 - A dark logo gets a white card behind it, so it shows on any picture
