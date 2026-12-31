@@ -1,5 +1,8 @@
 # Changes
 
+## 0.21.0
+- Export and Import for Local site storage, in Server settings: one file with everything your website has saved, to keep or to move to another Mac. A backup is checked before it is used, and you can go back to what was there before
+
 ## 0.20.1
 - Fixed: videos not playing after an update until Rabbit Ears was reopened. A quicker way of moving pictures, sometimes picked while the Mac was busy, did not always work, so it is gone
 
