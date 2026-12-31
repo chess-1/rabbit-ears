@@ -55,7 +55,7 @@ class Channel {
   get showing() { const m = this.mixer; return this.spatial ? 'videos' : m.mix >= 1 || m.fade && m.fade.end === 1 ? 'camera' : this.cfg.plays; }
   // What the guide shows: now and the next few hours, worked out from the running order.
   guide(now = Date.now(), hours = 5) {
-    const m = this.mixer, base = { id: this.id, name: this.cfg.name, status: m.status }, whole = (kind, title) => ({ ...base, items: [{ kind, title }] });
+    const m = this.mixer, base = { id: this.id, name: this.cfg.name, status: m.status, marked: this.marked || undefined }, whole = (kind, title) => ({ ...base, items: [{ kind, title }] });
     if (m.status === 'off') return whole('off', 'Off air');
     if (m.status === 'paused') return whole('off', this.cfg.offText || 'Paused');
     if (this.clips) { const c = this.clips.about; return { ...base, items: [{ kind: 'preview', title: this.cfg.clips.title || 'Clips from every channel', now: c ? c.channel ? `${c.title} on ${c.channel}` : c.title : '' }] }; }
@@ -79,10 +79,12 @@ class Channel {
   }
   // Small pictures for the control room, as they are made. `of` is program, videos or camera
   look(of) {
-    if (this.spatial) { if (of === 'camera') return null; const f = (this.peek ||= new Peek(this)).frame(); return f && { f, w: 640, h: 360, id: this.peek.n + ':' + this.peek.key }; }
+    if (this.spatial) { if (of === 'camera') return null; const card = this.card(); if (card) return card; const f = (this.peek ||= new Peek(this)).frame(); return f && { f, w: 640, h: 360, id: this.peek.n + ':' + this.peek.key }; }
     const m = this.mixer, f = of === 'program' ? m.out : of === 'camera' ? m.camera && m.camera.ready && m.camera.last : m.main.last; return f ? { f, w: this.W, h: this.H, id: of === 'program' ? m.t : f } : null;
   }
-  async raw() { if (this.mixer.status !== 'live') return this.mixer.off && this.mixer.small(this.mixer.off); const p = this.playlist, n = p.wait ? p.wait.name : p.cur, i = n && p.items.find((x) => x.name === n); if (!i) return null; if (this.rawAt && Date.now() - this.rawAt < 10000) return this.rawPic; this.rawAt = Date.now(); return this.rawPic = await grab(path.join(p.dir, n), p.wait ? i.seconds / 4 : p.played / this.fps); }
+  // Between its videos a spatial channel shows Up next like the others. Nothing is made for it unless someone looks
+  card() { const p = this.playlist; if (this.mixer.status !== 'live' || !p.wait) { p.card = null; return null; } p.drawCard(p.wait.name, p.wait.until, true); const c = p.card; return c && c.frame ? { f: c.frame, w: this.W, h: this.H, id: 'next ' + c.key } : null; }
+  async raw() { if (this.mixer.status !== 'live') return this.mixer.off && this.mixer.small(this.mixer.off); const p = this.playlist, card = this.card(); if (card) return this.mixer.small(card.f); const n = p.wait ? p.wait.name : p.cur, i = n && p.items.find((x) => x.name === n); if (!i) return null; if (this.rawAt && Date.now() - this.rawAt < 10000) return this.rawPic; this.rawAt = Date.now(); return this.rawPic = await grab(path.join(p.dir, n), p.wait ? i.seconds / 4 : p.played / this.fps); }
   async thumb() {
     if (this.picFor !== this.mixer.status) { this.pic = null; this.picFor = this.mixer.status; }
     if (this.asleep) {
@@ -96,6 +98,9 @@ class Channel {
     if (this.pic && Date.now() - this.picAt < 5000) return this.pic; const b = this.mixer.preview('program'); if (!b) return null;
     this.picAt = Date.now(); return this.pic = await thumb(b);
   }
+  get inside() { this.watching(); let n = 0; for (const k of this.viewers.keys()) if (!k.startsWith('out ')) n++; return n; }     // at home, not from outside
+  // Your logo is in the picture itself, so the viewers don't lay theirs over it
+  get marked() { const m = this.mixer; return !this.spatial && m.status === 'live' && !!this.graphics.brand && (!!this.clips || this.graphics.always); }
   watching() { const t = Date.now(); for (const [k, v] of this.viewers) if (t - v > 12000) this.viewers.delete(k); return this.viewers.size; }
   resume() { return this.clips ? { on: true } : { on: this.mixer.status !== 'off', name: this.playlist.cur, wait: !!this.playlist.wait, at: this.playlist.wait ? 0 : Math.max(0, this.playlist.played / this.fps) }; }
   close() { this.closed = true; clearInterval(this.timer); if (this.peek) this.peek.close(); this.mixer.close(); for (const m of [this.clips, this.playlist, this.slides]) if (m) m.close(); fs.rmSync(this.dir, { recursive: true, force: true }); }

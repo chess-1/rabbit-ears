@@ -33,7 +33,8 @@ const SPORT = { NFL: ['#2b63d6', '#fff'], NHL: ['#f4f5f6', '#14202e'], MLS: ['#1
 // The one glass everything is made of: what is behind it, a little soft and a little darker. Where that would still be too bright for white words it is held back more.
 const TINT = 0.38, BRIGHT = 108, SHEER = [1 - TINT, 66 * TINT], SMOKE = `rgba(54,58,66,${TINT})`, RIM = 'rgba(255,255,255,0.36)';
 // Your own logo, the same for every channel. Nothing here means Rabbit Ears' own
-const brand = { id: '', mark: null };
+const brand = { id: '', mark: null, always: false };
+const setAlways = (v) => { brand.always = !!v; };      // on top of every channel all the time, not only the preview clips
 function setBrand(id, bytes) { if (brand.mark) brand.mark.im.delete(); brand.mark = null; brand.id = ''; if (bytes) { brand.mark = markOf(bytes); brand.id = id; } }
 class Graphics {
   constructor(W, H) { this.W = W; this.H = H; this.u = W / 100; this.barM = even(5.6 * this.u); this.barT = even(5.8 * this.u); this.msg = this.tick = null; this.tags = {}; this.ran = 0; this.label = this.box('Scores', '#1f5fae', this.barT, 3.3, 3.4, 1.8); }
@@ -102,14 +103,20 @@ class Graphics {
     const out = Buffer.from(base.frame), t = base.left, c = new Canvas(t.w, even(3.4 * u)); c.clear(); c.text(left, 0, 2 * u, sf, '#ffe3a6', { shade: 0.1 * u, max: t.w }); this.put(out, { ...this.glass(c), w: t.w }, t.x, t.y, t.w, 0); return out;
   }
   // Where the ticker and message begin, or the edge of the screen: a sheet of glass ends here
-  floor(cfg) { const n = (cfg.tickerOn && this.tick ? 1 : 0) + (cfg.messageOn && this.msg ? 1 : 0), { h, foot, rest, gap } = this.g; return this.isGlass(cfg) ? this.H - (n ? rest : foot) - n * (h + gap) : this.H - this.bars(cfg) - (n ? gap : foot); }
+  floor(cfg) { const n = (cfg.tickerOn && this.tick ? 1 : 0) + (cfg.messageOn && this.msg ? 1 : 0), { h, foot, rest, gap } = this.g; if (cfg.plays === 'spatial') return this.H - foot; return this.isGlass(cfg) ? this.H - (n ? rest : foot) - n * (h + gap) : this.H - this.bars(cfg) - (n ? gap : foot); }
   // The heading, the logo and the sheet itself, the same on Coming up and Up next
   get brand() { return brand.id; }
-  // With your own logo, it goes at the top right, and under it who it is powered by
-  get head() { return even((brand.mark ? 9.6 : 8.4) * this.u); }
+  get always() { return brand.always && !!brand.mark; }
+  // With your own logo, it goes at the top right, and under it, never wider, who it is powered by: on one line if that can be read, or on two
+  get head() { return even((brand.mark ? 11.4 : 8.4) * this.u); }
+  by(c, right, y, w) {
+    const u = this.u, R = 5.722, one = Math.min(1.7 * u, w / 10.1), words = 'Powered by';
+    if (one >= 1.15 * u) { const f = text(one * 0.82), a = widthOf(words, f), all = a + one * 0.4 + R * one, x = right - w + (w - all) / 2; c.text(words, x, y + one / 2, f, '#fff', { middle: true, shade: 0.08 * u }); c.logo(x + all, y, one); return; }
+    const h = Math.min(1.5 * u, w / R), f0 = text(h * 0.86), f = text(h * 0.86 * Math.min(1, w / widthOf(words, f0))), mid = right - w / 2; c.text(words, mid - widthOf(words, f) / 2, y + h * 0.42, f, '#fff', { middle: true, shade: 0.06 * u }); c.logo(mid + R * h / 2, y + h * 1.02, h);
+  }
   stage(c, words, low, view) {
-    const { W, u } = this, X = this.g.x, top = this.head, w = W - 2 * X, R = W - X - 1.6 * u; c.clear(); c.text(words, X + 1.6 * u, (brand.mark ? 6.8 : 6) * u, text(4 * u), '#fff', { shade: 0.1 * u });
-    if (brand.mark) { const f = text(1.5 * u), h = 1.9 * u; c.mark(brand.mark, R, 1.2 * u, 34 * u, 4.9 * u); c.logo(R, 6.75 * u, h); c.text('Powered by', R - 5.722 * h - 0.7 * u - widthOf('Powered by', f), 6.75 * u + h / 2, f, 'rgba(255,255,255,0.92)', { middle: true, shade: 0.08 * u }); } else c.logo(R, 2.65 * u, 3.9 * u);
+    const { W, u } = this, X = this.g.x, top = this.head, w = W - 2 * X, R = W - X - 1.6 * u; c.clear(); c.text(words, X + 1.6 * u, (brand.mark ? 7.4 : 6) * u, text(4 * u), '#fff', { shade: 0.1 * u });
+    if (brand.mark) { const w = c.mark(brand.mark, R, 1 * u, 40 * u, 6.4 * u), m = brand.mark, h = Math.min(6.4 * u, 40 * u * m.h / m.w); this.by(c, R, 1 * u + (6.4 * u + h) / 2 + 0.55 * u, w); } else c.logo(R, 2.65 * u, 3.9 * u);
     if (view !== 0) c.round(X, top, w, view || low - top, 2.5 * u, SMOKE, RIM, Math.max(1, 0.08 * u)); return { X, top, w };
   }
   // The preview channel: which channel, which video, and when all of it is on. Laid over the clip, fading into it.
@@ -140,7 +147,11 @@ class Graphics {
     const d = c.read(), cw = W / 2, y = new Uint8Array(W * h), ky = new Uint16Array(W * h), uv = [new Uint8Array(cw * h / 2), new Uint8Array(cw * h / 2)], kc = new Uint16Array(cw * h / 2).fill(256); ky.fill(256); c.free();
     for (let j = 0, i = 0; j < h; j++) for (let x = 0; x < W; x++, i++) {
       const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], a = d[i * 4 + 3] / 255; if (!a) continue; ky[i] = 256 - a * 256; y[i] = (16 + 0.1826 * r + 0.6142 * g + 0.0620 * b) * a + 0.5;
-      if (!(j & 1) && !(x & 1)) { const k = (j >> 1) * cw + (x >> 1); kc[k] = 256 - a * 256; uv[0][k] = (128 - 0.1006 * r - 0.3386 * g + 0.4392 * b) * a + 0.5; uv[1][k] = (128 + 0.4392 * r - 0.3989 * g - 0.0403 * b) * a + 0.5; }
+    }
+    // the color of four points at once, each counting for as much as it is there. Taking one of the four makes a logo look pale and rough
+    for (let j = 0, k = 0; j < h; j += 2) for (let x = 0; x < W; x += 2, k++) {
+      const q = (j * W + x) * 4; let r = 0, g = 0, b = 0, a = 0; for (const e of [q, q + 4, q + W * 4, q + W * 4 + 4]) { const v = d[e + 3]; if (!v) continue; r += d[e] * v; g += d[e + 1] * v; b += d[e + 2] * v; a += v; } if (!a) continue;
+      r /= a; g /= a; b /= a; a /= 1020; kc[k] = 256 - a * 256; uv[0][k] = (128 - 0.1006 * r - 0.3386 * g + 0.4392 * b) * a + 0.5; uv[1][k] = (128 + 0.4392 * r - 0.3989 * g - 0.0403 * b) * a + 0.5;
     }
     return { h, y, ky, uv, kc };
   }
@@ -165,7 +176,8 @@ class Graphics {
   get g() { const u = this.u; return this.g_ ||= { h: even(5.2 * u), x: even(1.9 * u), foot: even(1.2 * u), rest: even(0.2 * u), gap: even(0.7 * u) }; }
   // A bar of it with round ends. It works on a few points of the picture, so it keeps up with video. The message is on whiter glass, for dark words
   pane(frame, X, Y, w, h, which) {
-    const { W, H } = this, S = W * H, white = which === 'message'; let keep = white ? 0.34 : SHEER[0]; const grid = this.grid ||= [new Float32Array(4096), new Float32Array(4096)];
+    const { W, H } = this, S = W * H, white = which === 'message', dark = which === 'badge'; let keep = white ? 0.34 : SHEER[0];      // the logo stands on darker glass than the words do
+    const grid = this.grid ||= [new Float32Array(4096), new Float32Array(4096)];
     const one = (base, sw, sh, x, y, ww, hh, cell, luma) => {
       const gw = Math.ceil(ww / cell) + 1, M = 3, gh = Math.ceil(hh / cell) + 1 + 2 * M; let [a, b] = grid; if (a.length < gw * gh) { this.grid = [a, b] = [new Float32Array(gw * gh), new Float32Array(gw * gh)]; }
       const q = cell >> 2, half = cell >> 1; for (let j = 0, k = 0; j < gh; j++) for (let i = 0; i < gw; i++, k++) { let t = 0; for (let v = 0; v < 4; v++) { const r = base + Math.max(0, Math.min(sh - 1, y + (j - M) * cell + v * q - half)) * sw; for (let m = 0; m < 4; m++) t += frame[r + Math.max(0, Math.min(sw - 1, x + i * cell + m * q - half))]; } a[k] = t / 16; }
@@ -173,8 +185,8 @@ class Graphics {
         for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) b[j * gw + i] = (a[j * gw + Math.max(0, i - 1)] + a[j * gw + i] * 2 + a[j * gw + Math.min(gw - 1, i + 1)]) / 4;
         for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) a[j * gw + i] = (b[Math.max(0, j - 1) * gw + i] + b[j * gw + i] * 2 + b[Math.min(gh - 1, j + 1) * gw + i]) / 4;
       }
-      if (luma && !white) { const seen = []; for (let k = 0; k < gw * gh; k += 3) seen.push(a[k]); keep = this.hold(which, seen); }
-      for (let k = 0; k < gw * gh; k++) a[k] = luma ? a[k] * keep + (white ? 152 : SHEER[1]) : 128 + (a[k] - 128) * Math.min(1, keep * 1.12);
+      if (dark) keep = 0.26; else if (luma && !white) { const seen = []; for (let k = 0; k < gw * gh; k += 3) seen.push(a[k]); keep = this.hold(which, seen); }
+      for (let k = 0; k < gw * gh; k++) a[k] = luma ? a[k] * keep + (white ? 152 : dark ? 13 : SHEER[1]) : 128 + (a[k] - 128) * Math.min(1, keep * 1.12);
       const r = hh / 2; for (let j = 0; j < hh; j++) {
         const e = r - Math.sqrt(Math.max(0, r * r - (r - j - 0.5) ** 2)), i0 = Math.floor(e), c0 = 1 - (e - i0), v = j / cell + M, gj = v | 0, f = v - gj, row = gj * gw, nx = row + gw, to = base + (y + j) * sw + x;
         for (let i = i0, end = ww - i0, cx = 0; i < end; i++) { const p = i / cell, gi = p | 0, k = p - gi, A = a[row + gi] * (1 - f) + a[nx + gi] * f, B = a[row + gi + 1] * (1 - f) + a[nx + gi + 1] * f, z = A + (B - A) * k + 0.5; frame[to + i] = i === i0 || i === end - 1 ? frame[to + i] * (1 - c0) + z * c0 : z; }
@@ -288,4 +300,4 @@ function thumb(b) {
   for (let y = 0, k = 0; y < H; y++) for (let i = 0; i < W; i++, k += 4) { const q = (y >> 1) * W / 2 + (i >> 1), Y = 1.164 * (b[y * W + i] - 16), U = b[W * H + q] - 128, V = b[W * H * 1.25 + q] - 128; d[k] = Y + 1.793 * V; d[k + 1] = Y - 0.213 * U - 0.533 * V; d[k + 2] = Y + 2.112 * U; d[k + 3] = 255; }
   c.pixels(d); const j = c.jpeg(80); c.free(); return j;
 }
-module.exports = { Graphics, thumb, setBrand };
+module.exports = { Graphics, thumb, setBrand, setAlways };

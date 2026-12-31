@@ -10,7 +10,7 @@ class Decoder {
     this.frames = []; this.part = null; this.partLen = 0;
     this.audio = []; this.audioLen = 0;
     this.maxFrames = 20; this.maxAudio = 48000 * 4 * 2;
-    this.live = live; this.hasAudio = audio; this.ended = false; this.err = ''; this.lastFrameAt = 0; this.got = 0;
+    this.live = live; this.hasAudio = audio; this.ended = false; this.err = ''; this.lastFrameAt = 0; this.got = 0; this.starve = 0;
     // extra pictures are dropped first, so they are never resized
     const vf = `fps=${fps},scale=${w}:${h}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad=${w}:${h}:-1:-1:black,setsar=1,format=yuv420p`;
     this.open = (chip) => {
@@ -35,7 +35,7 @@ class Decoder {
       if (!this.part) { this.part = Buffer.allocUnsafe(this.frameBytes); this.partLen = 0; }
       const n = Math.min(b.length - o, this.frameBytes - this.partLen);
       b.copy(this.part, this.partLen, o, o + n); this.partLen += n; o += n;
-      if (this.partLen === this.frameBytes) { this.frames.push(this.part); this.part = null; this.got++; this.lastFrameAt = Date.now(); }
+      if (this.partLen === this.frameBytes) { this.frames.push(this.part); this.part = null; this.got++; this.starve = 0; this.lastFrameAt = Date.now(); }
     }
     this.flow();
   }
@@ -44,14 +44,17 @@ class Decoder {
     if (this.live) return;
     const v = this.v, a = this.p.stdio[3];
     const vFull = this.frames.length >= this.maxFrames, aFull = this.audioLen >= this.maxAudio;
-    const aHungry = this.hasAudio && this.audioLen < 19200, vHungry = this.frames.length < 3;
+    const aHungry = this.hasAudio && !this.soundOver && this.audioLen < 19200 && this.frames.length < 90,         // the sound of a video can end long before its picture: don't pile up pictures waiting for it
+      vHungry = this.frames.length < 3;
     if (vFull && !aHungry) v.pause(); else if (v.isPaused()) v.resume();
     if (aFull && !vHungry) a.pause(); else if (a.isPaused()) a.resume();
   }
+  // Asked this many times in a row with nothing to give: the program behind it hangs, or can't get at the file. Counted, not timed, so a sleeping Mac doesn't matter
+  get stuck() { return !this.ended && this.starve > (this.got ? 150 : 360); }
   get done() { return this.ended && !this.frames.length; }
   // A picture and its sound must leave together, or they drift apart. Wait briefly for late sound.
   ready(bytes) {
-    if (!this.frames.length) return false;
+    if (!this.frames.length) { this.starve++; return false; }
     if (!this.hasAudio || this.soundOver || this.ended || this.audioLen >= bytes) { this.waited = 0; return true; }
     this.waited = (this.waited || 0) + 1; this.flow();
     return this.waited > 30;

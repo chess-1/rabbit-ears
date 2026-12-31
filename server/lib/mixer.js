@@ -13,7 +13,8 @@ class Mixer {
     this.asleep = true; this.warm = 0; this.burst = 0; this.enc = null;            // nothing runs until someone watches: see Channel
     this.t0 = performance.now(); this.n = 0; this.loop();
   }
-  startEncoder() {
+  // again: carrying on after it stopped or hung. The players are told that a new piece begins
+  startEncoder(again) {
     const { W, H, fps, dir } = this, big = H > 720;
     const v = this.encoder === 'h264_videotoolbox'
       ? ['-c:v', 'h264_videotoolbox', '-realtime', '1', '-allow_sw', '1', '-profile:v', 'high', '-b:v', big ? '8M' : '5M']
@@ -24,12 +25,12 @@ class Mixer {
       ...v, '-g', String(fps), '-keyint_min', String(fps), '-sc_threshold', '0', '-bf', '0', '-pix_fmt', 'yuv420p',
       '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '160k',
       '-f', 'hls', '-hls_time', '1', '-hls_list_size', '12', '-hls_delete_threshold', '6', '-hls_start_number_source', 'epoch',
-      '-hls_flags', 'delete_segments+independent_segments+omit_endlist+temp_file', '-hls_segment_filename', path.join(dir, 's%d.ts'), path.join(dir, 'live.m3u8')];
+      '-hls_flags', 'delete_segments+independent_segments+omit_endlist+temp_file' + (again ? '+append_list+discont_start' : ''), '-hls_segment_filename', path.join(dir, 's%d.ts'), path.join(dir, 'live.m3u8')];
     const p = this.enc = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe', 'pipe'] }), v_ = this.into = p.stdin;
     let err = ''; p.stderr.on('data', (b) => { err = (err + b).slice(-1000); });
     v_.on('error', () => {}); p.stdio[3].on('error', () => {}); p.on('error', (e) => { err = e.message; });
-    this.waiting = 0; this.pool = [];
-    p.on('close', () => { v_.destroy(); if (this.closed || this.enc !== p) return; console.error('The encoder stopped, restarting it. ' + err.trim()); setTimeout(() => { if (!this.closed && this.enc === p) this.startEncoder(); }, 1000); });
+    this.waiting = 0; this.pool = []; this.fed = this.t;
+    p.on('close', () => { v_.destroy(); if (this.closed || this.enc !== p) return; console.error('The encoder stopped, restarting it. ' + err.trim()); setTimeout(() => { if (!this.closed && this.enc === p) this.startEncoder(true); }, 1000); });
   }
   clear() { try { for (const f of fs.readdirSync(this.dir)) fs.rmSync(path.join(this.dir, f), { force: true }); } catch {} }
   sleep() { this.asleep = true; const p = this.enc; this.enc = null; if (p) try { p.kill('SIGKILL'); this.into.destroy(); } catch {} this.clear(); this.out = this.shown = this.change = null; this.pool = []; if (this.music) this.music.close(); this.music = null; }
@@ -69,15 +70,17 @@ class Mixer {
     }                                                                  // paused looks the same as off air to viewers, and picks up where it was
     if (!frame) return;
     if (this.warm) { this.warm = 0; if (this.back) { this.n -= this.back; this.burst = performance.now() + 2500; } }
+    if (this.waiting > this.fps && this.t - this.fed > this.fps * 4) { console.error('The encoder hung, starting it again.'); const p = this.enc, v = this.into; this.startEncoder(true); try { p.kill('SIGKILL'); v.destroy(); } catch {} return; }
     if (this.waiting > this.fps) { this.late++; return; }               // encoder is behind: skip picture and sound together
     const out = this.pool.pop() || Buffer.allocUnsafe(this.frameBytes);
     frame.copy(out);
     if (live && this.mix <= 0 && this.main.paint) this.main.paint(out);
+    else if (live && this.graphics.always && !this.main.clips && (this.mix > 0 || !this.main.wait && frame !== this.off)) this.graphics.layBadge(out);      // your logo on every channel, if you want it. Up next has it already
     if (live) this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tickerSpeed: this.cfg.tickerSpeed, tag, glass: this.graphics.isGlass(this.cfg) });
     this.out = out;
     const p = this.enc; if (!p || !this.into.writable || p.exitCode !== null) return;
     this.waiting++;
-    this.into.write(out, () => { if (this.enc !== p) return; this.waiting--; if (this.pool.length < 6 && out !== this.out) this.pool.push(out); });
+    this.into.write(out, () => { if (this.enc !== p) return; this.waiting--; this.fed = this.t; if (this.pool.length < 6 && out !== this.out) this.pool.push(out); });
     p.stdio[3].write(sound);
   }
   // From one video to the next. The last picture of the old one gives way to the new one as it starts, so start times don't move.

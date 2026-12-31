@@ -67,7 +67,7 @@ class Playlist {
     const by = new Map(p.map((i) => [i.name, i])), m = { ...this.mix, done: new Set(this.mix.done) }; for (let n = by.has(first.name) ? first.name : this.then(m, first.name); ; n = this.then(m, n)) { this.mark(m, n); yield by.get(n); }
   }
   after(name) { const p = this.playable; if (!p.length) return null; if (this.random) { const n = this.then(this.mix, name); return p.find((i) => i.name === n); } return p[(p.findIndex((i) => i.name === name) + 1) % p.length]; }
-  openItem(item, at = 0) { return { name: item.name, item, at, dec: this.asleep ? null : new Decoder({ input: [...(at ? ['-ss', String(at)] : []), '-i', path.join(this.dir, item.name)], w: this.w, h: this.h, fps: this.fps, audio: item.audio, big: item.big }) }; }
+  openItem(item, at = 0, plain) { return { name: item.name, item, at, dec: this.asleep ? null : new Decoder({ input: [...(at ? ['-ss', String(at)] : []), '-i', path.join(this.dir, item.name)], w: this.w, h: this.h, fps: this.fps, audio: item.audio, big: item.big && !plain }) }; }
   play(name, at = 0) {
     this.reset();
     const item = this.playable.find((i) => i.name === name) || (this.random ? this.after(this.mix.last) : this.playable[0]);
@@ -85,14 +85,14 @@ class Playlist {
   playAfter(name) { this.reset(); const nx = this.after(name), at = slot(Date.now(), this.minutes); if (!nx) return; if (at <= Date.now()) return this.play(nx.name); this.cur = name; this.hold(nx.name, at); }
   respace() { if (this.wait) { this.wait.until = slot(Date.now(), this.minutes); this.drawCard(); } }
   // Got ready a little early, so it is there the moment the video ends.
-  drawCard(name = this.wait.name, until = this.wait.until) {
-    if (this.asleep) return;
+  drawCard(name = this.wait.name, until = this.wait.until, anyway) {
+    if (this.asleep && !anyway) return;
     const key = [name, until, this.title(name), this.cfg.name, this.graphics.floor(this.cfg), this.graphics.brand, Math.ceil((until - Date.now()) / 60000)].join('\n'), item = this.items.find((i) => i.name === name), was = this.card; if (!item || was && was.key === key) return;
     const draw = (c) => { c.frame = this.graphics.upNext({ base: c.base, title: this.title(name), channel: this.cfg.name, at: until, cfg: this.cfg }); };
     if (was && was.name === name && was.base) { was.key = key; try { draw(was); } catch (e) { console.error('The up next screen could not be drawn: ' + e.message); } return; }      // the same picture, a minute later
     if (was && was.name === name && !was.failed) return;                                                                                                     // its picture is on the way
     const c = this.card = { key, name, frame: null };
-    still(path.join(this.dir, name), item.seconds, this.w, this.h).then((pic) => { if (this.card !== c) return; c.base = this.graphics.upNextBase(pic); c.key = ''; if (this.wait) this.drawCard(); else draw(c); }).catch((e) => { c.failed = true; console.error('The up next screen could not be drawn: ' + e.message); });
+    still(path.join(this.dir, name), item.seconds, this.w, this.h).then((pic) => { if (this.card !== c) return; c.base = this.graphics.upNextBase(pic); c.key = ''; if (this.wait) this.drawCard(undefined, undefined, anyway); else draw(c); }).catch((e) => { c.failed = true; console.error('The up next screen could not be drawn: ' + e.message); });
   }
   // Nobody is watching: no pictures are made, but the clock runs on, so the guide stays true and a viewer joins at the right moment.
   get canRest() { return this.playable.every((i) => i.seconds > 0); }
@@ -126,6 +126,8 @@ class Playlist {
     if (nx && left < 25 && this.minutes && at > over) this.drawCard(nx.name, at);
     if (nx && left < 3 && at <= over && !this.pre) this.pre = this.openItem(nx);
     if (this.pre && (!nx || this.pre.name !== nx.name)) { this.pre.dec.stop(); this.pre = null; }
+    // It stopped giving pictures: open it again at the same place, without the video chip. If that hangs too, go on to the next video
+    if (this.dec.stuck) { const h = this.hung, again = !!h && h.scene === this.scene && this.played - h.played < 10 * this.fps; console.error(again ? 'A video hung twice, going on to the next one.' : 'A video hung, opening it again.'); this.dec.stop(); if (!again) { this.hung = { scene: this.scene, played: this.played }; this.dec = this.openItem(this.item, this.played / this.fps, true).dec; } else this.began = true; }
     if (this.dec.done) {
       if (!this.began) this.item.bad = true;   // could not be played at all: skip it from now on
       this.dec.stop();

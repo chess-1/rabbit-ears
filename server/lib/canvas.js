@@ -55,7 +55,13 @@ class Canvas {
     if (words) { c.translate(+words[1], +words[2]); c.scale(+words[3], +words[3]); shape(words[4]); } c.restore();
   }
   // a brand's logo, as big as fits in the box, against its right edge. Gives back how wide it is
-  mark(m, right, y, w, h) { const s = Math.min(w / m.w, h / m.h), a = m.w * s, b = m.h * s; this.c.drawImageRectOptions(m.im, CK.XYWHRect(0, 0, m.w, m.h), CK.XYWHRect(right - a, y + (h - b) / 2, a, b), CK.FilterMode.Linear, CK.MipmapMode.Linear, this.color('#000')); return a; }
+  mark(m, right, y, w, h) { const s = Math.min(w / m.w, h / m.h), a = m.w * s, b = m.h * s; this.sharp(m.im, m.w, m.h, right - a, y + (h - b) / 2, a, b); return a; }
+  // brings a large picture down without the haze a single step gives it: from the full one, by a filter that keeps edges
+  sharp(im, iw, ih, x, y, w, h) {
+    const box = CK.XYWHRect(x, y, w, h), k = Math.min(4, iw / w); if (k <= 1.05) { this.c.drawImageRectCubic(im, CK.XYWHRect(0, 0, iw, ih), box, 1 / 3, 1 / 3, this.color('#000')); return; }
+    const n = k > 2 ? 2 : 1.5, W = Math.ceil(w * n), H = Math.ceil(h * n), t = CK.MakeSurface(W, H), p = new CK.Paint(); t.getCanvas().clear(CK.TRANSPARENT); t.getCanvas().drawImageRectOptions(im, CK.XYWHRect(0, 0, iw, ih), CK.XYWHRect(0, 0, W, H), CK.FilterMode.Linear, CK.MipmapMode.Nearest, p);
+    const i = t.makeImageSnapshot(); this.c.drawImageRectCubic(i, CK.XYWHRect(0, 0, W, H), box, 0, 0.5, this.color('#000')); i.delete(); t.delete(); p.delete();
+  }
   // fills the whole canvas with the picture, cutting off what does not fit
   cover(bytes) {
     const im = picture(bytes), W = this.width, H = this.height, w = im.width(), h = im.height(), s = Math.max(W / w, H / h), small = im.makeCopyWithDefaultMipmaps();
@@ -72,7 +78,7 @@ function tidy(bytes) {
   try {
     const s = Math.min(1, 800 / Math.max(W, H)), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s)), a = new Canvas(w, h); a.clear(); draw(a, 0, 0, W, H, 0, 0, w, h); const d = a.read(); a.free();
     let l = w, t = h, r = -1, b = -1, seen = 0, dark = 0, clear = 0; for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { if (d[i + 3] < 24) { clear++; continue; } l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); seen++; if (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114 < 85) dark++; }
-    if (!seen) throw new Error('Empty'); const solid = clear < w * h * 0.005, sx = l / s, sy = t / s, sw = Math.min(W, (r + 1) / s) - sx, sh = Math.min(H, (b + 1) / s) - sy, z = Math.min(1, 1200 / sw, 400 / sh), cw = Math.max(1, Math.round(sw * z)), ch = Math.max(1, Math.round(sh * z)), card = !solid && dark > seen * 0.3, pad = card ? Math.round(Math.min(ch * 0.22, cw * 0.22)) : 0;
+    if (!seen) throw new Error('Empty'); const solid = clear < w * h * 0.005, sx = l / s, sy = t / s, sw = Math.min(W, (r + 1) / s) - sx, sh = Math.min(H, (b + 1) / s) - sy, z = Math.min(1, 2400 / sw, 1000 / sh), cw = Math.max(1, Math.round(sw * z)), ch = Math.max(1, Math.round(sh * z)), card = !solid && dark > seen * 0.3, pad = card ? Math.round(Math.min(ch * 0.22, cw * 0.22)) : 0;
     const c = new Canvas(cw + pad * 2, ch + pad * 2); c.clear(); if (card) c.round(0, 0, c.width, c.height, Math.min(c.width, c.height) * 0.16, '#ffffff'); if (solid) c.c.clipRRect(CK.RRectXY(CK.XYWHRect(0, 0, cw, ch), Math.min(cw, ch) * 0.1, Math.min(cw, ch) * 0.1), CK.ClipOp.Intersect, true); draw(c, sx, sy, sw, sh, pad, pad, cw, ch);
     const i = c.surface.makeImageSnapshot(), out = Buffer.from(i.encodeToBytes(CK.ImageFormat.PNG, 100)); i.delete(); c.free(); return out;
   } finally { im.delete(); }

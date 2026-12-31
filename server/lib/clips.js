@@ -63,7 +63,7 @@ class Clips {
   }
   // One line for every channel, in guide order: what is on, and what comes after it.
   lineup(c) {
-    const now = Date.now(), W = Math.round(this.w * 0.14 / 2) * 2, H = Math.round(W * 9 / 32) * 2;
+    const now = Date.now(), W = Math.round(this.w * 0.28 / 2) * 2, H = Math.round(W * 9 / 32) * 2;
     const rows = this.used().map((ch) => {
       const name = ch.cfg.name + (ch.spatial ? ', only on Apple Vision Pro' : ''); if (ch.showing !== 'videos') return { name, title: ch.guide().items[0].title, a: 'On now', b: ch.showing === 'pictures' ? 'All day' : 'Live', then: '', own: ch.id };
       const p = ch.playlist, [x, y] = p.schedule(now, now + 60 * 864e5, 6).filter((i) => i.kind === 'video'); if (!x) return null; const on = x.start <= now;
@@ -89,7 +89,7 @@ class Clips {
     const c = this.now, left = c ? c.len - this.n : 0;
     if (!this.up && left < 5 * this.fps) { this.up = this.open(this.choose()); if (!this.up && !c) { this.last = null; this.rest = this.fps; return { frame: null, sound: null }; } }
     // the channel was stopped, locked or left out: leave it at once
-    const lost = c && c.ch && this.n % this.fps === 0 && !this.used().includes(c.ch), over = c && (c.src && c.src.done || c.failed); if (over && !this.n) this.rest = this.fps;
+    const lost = c && c.ch && this.n % this.fps === 0 && !this.used().includes(c.ch), over = c && (c.src && (c.src.done || c.src.starve > 45) || c.failed); if (over && !this.n) this.rest = this.fps;
     if (!c || left <= 0 || over || lost) {
       const u = this.up; if (lost && !u) { this.up = this.open(this.choose()); if (!this.up) this.reset(); return { frame: this.last, sound: null }; }
       if (!u) { if (c) { this.drop(c); this.now = null; } return none; }

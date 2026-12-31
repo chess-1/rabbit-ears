@@ -10,13 +10,14 @@ const device = (ua) => { ua = String(ua || ''); const m = /^RabbitEars\/[\d.]+ \
 // A smaller copy of a channel's stream, made only while someone outside watches it
 const SIZES = { small: ['scale=-2:480', '1000k', '96k'], normal: ['scale=-2:720', '2200k', '128k'] };
 class Smaller {
-  constructor(ch, dir, size) { Object.assign(this, { ch, dir, size, at: Date.now() }); fs.mkdirSync(dir, { recursive: true }); this.timer = setInterval(() => { if (Date.now() - this.at > 25000) this.stop(); }, 5000); }
+  constructor(ch, dir, size) { Object.assign(this, { ch, dir, size, at: Date.now() }); fs.mkdirSync(dir, { recursive: true }); this.timer = setInterval(() => { if (Date.now() - this.at > 25000) return this.stop(); if (!this.p) return;
+    const old = (d) => { try { return Date.now() - fs.statSync(path.join(d, 'live.m3u8')).mtimeMs; } catch { return Infinity; } }; if (Date.now() - this.born > 15000 && old(this.ch.dir) < 5000 && old(this.dir) > 12000) { console.error('The smaller stream hung, starting it again.'); this.stop(); this.want(); } }, 5000); }
   async want() {
     this.at = Date.now(); if (this.p || this.starting) return; this.starting = true;
     try { const from = path.join(this.ch.dir, 'live.m3u8'); for (let i = 0; i < 200; i++) { this.ch.touch(); try { if (fs.readFileSync(from, 'utf8').split('#EXTINF').length > 2) break; } catch {} await wait(40); } if (this.closed) return; this.clear();
       const [vf, v, a] = SIZES[this.size], enc = this.ch.encoder === 'h264_videotoolbox' ? ['-c:v', 'h264_videotoolbox', '-realtime', '1', '-allow_sw', '1', '-profile:v', 'high'] : ['-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency'];
       const p = this.p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-live_start_index', '-3', '-i', from, '-vf', vf, ...enc, '-b:v', v, '-maxrate', v, '-bufsize', v, '-g', '30', '-keyint_min', '30', '-sc_threshold', '0', '-bf', '0', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', a, '-f', 'hls', '-hls_time', '1', '-hls_list_size', '12', '-hls_delete_threshold', '6', '-hls_start_number_source', 'epoch', '-hls_flags', 'delete_segments+independent_segments+omit_endlist+temp_file', '-hls_segment_filename', path.join(this.dir, 's%d.ts'), path.join(this.dir, 'live.m3u8')], { stdio: ['ignore', 'ignore', 'pipe'] });
-      let err = ''; p.stderr.on('data', (b) => { err = (err + b).slice(-400); }); p.on('error', () => {}); p.on('close', (c) => { if (this.p === p) { this.p = null; if (c && !this.closed) console.error('The smaller stream stopped. ' + err.trim()); } });
+      this.born = Date.now(); let err = ''; p.stderr.on('data', (b) => { err = (err + b).slice(-400); }); p.on('error', () => {}); p.on('close', (c) => { if (this.p === p) { this.p = null; if (c && !this.closed) console.error('The smaller stream stopped. ' + err.trim()); } });
     } finally { this.starting = false; }
   }
   clear() { try { for (const f of fs.readdirSync(this.dir)) fs.rmSync(path.join(this.dir, f), { force: true }); } catch {} }
