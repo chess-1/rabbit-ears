@@ -1,5 +1,10 @@
 # Changes
 
+## 0.18.0
+- Channel Previews: a new Coming up list on a sheet of glass, over the colors of the clip that just played. It grows to fill the screen, and makes room when the ticker or a message is on
+- Channel Previews: Glass, a new choice for the channel and video name. The name, ticker and message become rounded glass bars that float over a full-size picture
+- The Coming up list shows a picture for photo and camera channels too
+
 ## 0.17.0
 - Channel Previews: choose where the channel and video name go. Large is how it was; Top and Bottom are one thin line that covers much less of the picture
 
