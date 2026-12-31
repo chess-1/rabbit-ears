@@ -30,8 +30,8 @@ function blit(frame, W, H, s, X, Y, w, off) {
 
 // The tag in front of every game: [background, words]
 const SPORT = { NFL: ['#2b63d6', '#fff'], NHL: ['#f4f5f6', '#14202e'], MLS: ['#1d7a45', '#fff'], Lacrosse: ['#b4521a', '#fff'] };
-// The one glass everything is made of: what is behind it, a little soft, with a light white tint. Where that would be too bright for white words it is held back.
-const TINT = 0.155, BRIGHT = 150, SHEER = [1 - TINT, 235 * TINT], RIM = 'rgba(255,255,255,0.36)';
+// The one glass everything is made of: what is behind it, a little soft and a little darker. Where that would still be too bright for white words it is held back more.
+const TINT = 0.38, BRIGHT = 108, SHEER = [1 - TINT, 66 * TINT], SMOKE = `rgba(54,58,66,${TINT})`, RIM = 'rgba(255,255,255,0.36)';
 class Graphics {
   constructor(W, H) { this.W = W; this.H = H; this.u = W / 100; this.barM = even(5.6 * this.u); this.barT = even(5.8 * this.u); this.msg = this.tick = null; this.tags = {}; this.ran = 0; this.label = this.box('Scores', '#1f5fae', this.barT, 3.3, 3.4, 1.8); }
   box(words, bg, h, size, padL, padR, dot) {
@@ -99,11 +99,11 @@ class Graphics {
     const out = Buffer.from(base.frame), t = base.left, c = new Canvas(t.w, even(3.4 * u)); c.clear(); c.text(left, 0, 2 * u, sf, '#ffe3a6', { shade: 0.1 * u, max: t.w }); this.put(out, { ...this.glass(c), w: t.w }, t.x, t.y, t.w, 0); return out;
   }
   // Where the ticker and message begin, or the edge of the screen: a sheet of glass ends here
-  floor(cfg) { const n = (cfg.tickerOn && this.tick ? 1 : 0) + (cfg.messageOn && this.msg ? 1 : 0), { h, foot, gap } = this.g; return this.isGlass(cfg) ? this.H - foot - n * (h + gap) : this.H - this.bars(cfg) - (n ? gap : foot); }
+  floor(cfg) { const n = (cfg.tickerOn && this.tick ? 1 : 0) + (cfg.messageOn && this.msg ? 1 : 0), { h, foot, rest, gap } = this.g; return this.isGlass(cfg) ? this.H - (n ? rest : foot) - n * (h + gap) : this.H - this.bars(cfg) - (n ? gap : foot); }
   // The heading, the logo and the sheet itself, the same on Coming up and Up next
   stage(c, words, low, view) {
     const { W, u } = this, X = this.g.x, top = even(8.4 * u), w = W - 2 * X; c.clear(); c.text(words, X + 1.6 * u, 6 * u, text(4 * u), '#fff', { shade: 0.1 * u }); c.logo(W - X - 1.6 * u, 2.65 * u, 3.9 * u);
-    if (view !== 0) c.round(X, top, w, view || low - top, 2.5 * u, `rgba(255,255,255,${TINT})`, RIM, Math.max(1, 0.08 * u)); return { X, top, w };
+    if (view !== 0) c.round(X, top, w, view || low - top, 2.5 * u, SMOKE, RIM, Math.max(1, 0.08 * u)); return { X, top, w };
   }
   // The preview channel: which channel, which video, and when all of it is on. Laid over the clip, fading into it.
   // Large is two lines at the bottom. Top and bottom are one thin line, as wide as the picture: side is the black beside it.
@@ -155,7 +155,7 @@ class Graphics {
   }
   // ---- Glass: rounded bars over the moving picture, and the Coming up list on a sheet of it
   isGlass(cfg) { return cfg.plays !== 'preview' || !!cfg.clips && cfg.clips.place === 'glass'; }
-  get g() { const u = this.u; return this.g_ ||= { h: even(5.2 * u), x: even(1.9 * u), foot: even(1.2 * u), gap: even(0.7 * u) }; }
+  get g() { const u = this.u; return this.g_ ||= { h: even(5.2 * u), x: even(1.9 * u), foot: even(1.2 * u), rest: even(0.2 * u), gap: even(0.7 * u) }; }
   // A bar of it with round ends. It works on a few points of the picture, so it keeps up with video. The message is on whiter glass, for dark words
   pane(frame, X, Y, w, h, which) {
     const { W, H } = this, S = W * H, white = which === 'message'; let keep = white ? 0.34 : SHEER[0]; const grid = this.grid ||= [new Float32Array(4096), new Float32Array(4096)];
@@ -204,7 +204,8 @@ class Graphics {
   sign(words) { return this.signs ||= {}, this.signs[words] ||= (() => { const u = this.u, h = even(4.2 * u), f = head(2.5 * u), w = even(widthOf(words, f) + 5.6 * u), c = new Canvas(w, h); c.clear(); this.rim(c, w, h); c.dot('#ff4b3e', 2.1 * u, h / 2, 0.7 * u); c.text(words, 3.6 * u, h / 2 + 0.1 * u, f, '#fff', { middle: true, shade: 0.09 * u }); return { ...this.glass(c), w }; })(); }
   floating(frame, t, { message, ticker, speed, tickerSpeed, tag }) {
     if (tag) { const s = this.sign(tag), x = this.W - this.g.x - s.w; this.pane(frame, x, this.g.foot, s.w, s.h, 'tag'); this.put(frame, s, x, this.g.foot, s.w, 0); }
-    const { W, H, u } = this, { h, x: X, foot, gap } = this.g, w = W - 2 * X, plate = this.plate ||= (() => { const c = new Canvas(w, h); c.clear(); this.rim(c, w, h); const in_ = 0.85 * u, k = this.chip(c, 'Scores', in_, h / 2, 3.75, 2); return { ...this.glass(c), w, after: even(in_ + k + 0.7 * u) }; })(); let y = H - foot;
+    const { W, H, u } = this, { h, x: X, rest, gap } = this.g, w = W - 2 * X, plate = this.plate ||= (() => { const c = new Canvas(w, h); c.clear(); this.rim(c, w, h); const in_ = 0.85 * u, k = this.chip(c, 'Scores', in_, h / 2, 3.75, 2); return { ...this.glass(c), w, after: even(in_ + k + 0.7 * u) }; })(); let y = H - rest;     // as low as it goes
+   
     if (ticker && this.tick) {
       const s = this.tickGlass ||= (() => {
         const f = text(2.4 * u), hf = head(2.2 * u), games = this.groups.flatMap((g) => g.games.map((m) => { const k = widthOf(g.name, hf) + 1.6 * u, a = widthOf(m.away, f), b = widthOf(m.home, f); return { g: g.name, m, k, a, b, w: k + a + b + widthOf(m.when, f) + 2.7 * u + 3.2 * u }; })), one = even(games.reduce((n, x) => n + x.w, 0));
