@@ -289,7 +289,7 @@ const actions = {
   // channels: the order of the tabs is the order of the guide
   moveChannel(c, { to }) { const l = cfg.channels, i = l.indexOf(c.cfg); to = Math.max(0, Math.min(l.length - 1, Math.round(+to) || 0)); l.splice(to, 0, ...l.splice(i, 1)); channels.sort((a, b) => l.indexOf(a.cfg) - l.indexOf(b.cfg)); },   // Preview is not in the list, so it stays first
   preview(c, { key, value, id }) {
-    const o = cfg.preview.clips; if (key === 'seconds') o.seconds = pick(value, [30, 60, 120, 180]); else if (key === 'list') o.list = pick(value, [60, 120, 180, 300]); else if (key === 'place') { o.place = pick(value, ['large', 'top', 'bottom']); if (extra() && extra().clips.now && extra().clips.now.ch) extra().clips.label(); } else if (key === 'guide') cfg.preview.name = str(value, 60).trim() || 'Preview'; else if (key === 'title') o.title = str(value, 100).trim();
+    const o = cfg.preview.clips; if (key === 'seconds') o.seconds = pick(value, [30, 60, 120, 180]); else if (key === 'list') o.list = pick(value, [60, 120, 180, 300]); else if (key === 'place') { o.place = pick(value, ['large', 'top', 'bottom', 'glass']); if (extra() && extra().clips.now && extra().clips.now.ch) extra().clips.label(); } else if (key === 'guide') cfg.preview.name = str(value, 60).trim() || 'Preview'; else if (key === 'title') o.title = str(value, 100).trim();
     else if (key === 'from') { if (own().some((x) => x.id === id)) o.pick[id] = !!value; }
     else { o[pick(key, ['on', 'next', 'lineup'])] = !!value; if (key === 'on') runPreview(o.on); else if (key === 'next' && extra() && extra().clips.now && extra().clips.now.ch) extra().clips.label(); }
   },
