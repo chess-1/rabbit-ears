@@ -1,19 +1,26 @@
 name: Speed on a Mac
-# How quickly pictures move between programs on a real Mac. Only timings of a test picture, nothing else
+# How hard the server works on a real Mac, before and after a change. It plays a made-up test film, nothing else
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['server/tools/**', '.github/workflows/speed.yml']
+    branches: [speed]
 permissions:
   contents: read
+concurrency:
+  group: speed
+  cancel-in-progress: true
 jobs:
   time:
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: brew install ffmpeg >/dev/null 2>&1; ffmpeg -version | head -1; node -v
       - name: Timings
         run: |
-          cd server && npm ci >/dev/null 2>&1; for t in tools/*.js; do echo "== $t"; for n in 1 2; do node $t 1080 $n 8; done; node $t 720 2 8; done
+          (cd server && npm ci >/dev/null 2>&1); git worktree add -q ../before a358958e74257f311d9cbc88f346d800c44b8b0b; cp -R server/node_modules ../before/server/
+          for v in ../before/server server; do echo "== $v"; for a in "720 1" "1080 1" "1080 2" "1080 3" "1080 1 15 1"; do set -- $a; SERVER="$PWD/$v" node server/tools/whole.js $1 $2 15 ${4:-0}; done; done
+      - name: Tests
+        run: cd server && for t in hang run ads locks; do echo "== $t"; node test/$t.js | grep -v PASS || true; done
