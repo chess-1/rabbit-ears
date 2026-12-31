@@ -1,5 +1,9 @@
 # Changes
 
+## 0.28.0
+- Commercials: pick one folder of short videos in Server settings, then turn them on in any channel's settings, for up to 1 to 5 minutes a break. They play only during the Up next screen, which shows before and after them, and the next video still starts on time
+- They come in a random order. Every one gets a turn before any comes back, and then the ones that played longest ago go first
+
 ## 0.27.0
 - The web page on a phone, held either way: your logo and Log out share one line, the picture goes from edge to edge, and each channel in the guide shows what is on, how long it lasts and what comes next. More on this channel opens the rest
 - Your logo is centered on the sign-in page
