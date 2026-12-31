@@ -14,6 +14,7 @@ It needs Node 20+ and ffmpeg (`brew install node ffmpeg`). The control room open
 - **Guide names:** the pencil beside a video gives it a name and a description. Without a name, the guide shows the file name.
 - **Guide order:** drag the tabs, or use Channel settings > Place in the guide.
 - **Home:** every channel at a glance, what needs a look, and Screens off.
+- **Spatial channels:** only the Vision Pro app shows them. It gets your original files, kept in step with the schedule, so they cost the Mac almost nothing to run.
 - **Removing and resetting:** removing a channel moves its videos to the Trash. Reset, in Server settings, deletes the videos in the Rabbit Ears folder for good, with every channel and setting. Picture folders, the website folder and other files are never touched.
 - **Channel Previews:** the tab after Home. Turn it on for a channel of random clips from the others. Locked channels are left out unless you tick them. Its sound can come from an internet radio station, found through the free Radio Browser directory. Stations can have ads and talk, and are for use at home.
 - **Pictures:** Channel settings > Pictures, then choose folders. JPG, PNG, WebP, GIF, BMP, TIFF, and HEIC on a Mac. The guide shows one title for the whole channel.
