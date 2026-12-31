@@ -18,10 +18,13 @@ function find(dir, url) {
   const st = fs.statSync(f); return st.isFile() ? { file: f, size: st.size, time: st.mtime } : null;
 }
 class Site {
-  constructor(run) { this.run = run; this.server = null; this.port = 0; this.dir = ''; this.helper = null; }
+  constructor(run, onSaves) { this.run = run; this.onSaves = onSaves; this.hold = null; this.server = null; this.port = 0; this.dir = ''; this.helper = null; }
   // Local site storage. The file is never opened while this is off.
-  store(on) { if (this.helper && (!on || this.helper.dir !== this.dir)) { this.helper.close(); this.helper = null; } if (on && !this.helper) this.helper = new Helper(this.dir); }
+  store(on) { if (this.helper && (!on || this.helper.dir !== this.dir)) { this.helper.close(); this.helper = null; } if (on && !this.helper) this.helper = new Helper(this.dir, this.onSaves); }
+  // Does something while the site's own file is not running. Anyone using the website waits a moment
+  async quiet(work) { while (this.hold) await this.hold; let go; this.hold = new Promise((ok) => { go = ok; }); try { if (this.helper) await this.helper.stop(); return await work(); } finally { this.hold = null; go(); } }
   async handle(req, res) {
+    while (this.hold) await this.hold;
     const h = this.helper; if (h && hasHelper(h.dir)) { let took = false; try { took = await h.ask(req, res, { 'X-Rabbit-Ears-Run': this.run }); } catch (e) { console.error(e); } if (took || res.headersSent || res.destroyed) return; }
     this.page(req, res);
   }

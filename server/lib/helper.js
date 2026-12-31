@@ -7,7 +7,7 @@ const stamp = (dir) => { try { const s = fs.statSync(path.join(dir, NAME)); retu
 const hasHelper = (dir) => !!dir && !!stamp(dir);
 
 class Helper {
-  constructor(dir) { this.dir = dir; this.error = ''; this.now = null; }
+  constructor(dir, onSaves) { this.dir = dir; this.onSaves = onSaves; this.error = ''; this.now = null; }
   // The running copy. It is started again when the file has changed, or after it stopped by itself.
   get() {
     const key = stamp(this.dir), n = this.now; if (n && n.key === key && (!n.over || n.broken || Date.now() - n.at < 1000)) return n.ready;
@@ -15,7 +15,7 @@ class Helper {
     const p = me.p = spawn(process.execPath, [__filename, path.join(this.dir, NAME), me.sock], { cwd: this.dir, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
     const problem = (t) => { if (this.now === me && t) { this.error = String(t).slice(0, 200); console.error(`The website's ${NAME} had a problem: ${this.error}`); } };
     me.ready = new Promise((ok) => {
-      p.on('message', (m) => { if (m.ok) { if (this.now === me) this.error = ''; ok(me); } else { me.broken = !!m.load; problem(m.error); } });
+      p.on('message', (m) => { if (m.saves) { if (this.now === me && this.onSaves) this.onSaves(m.saves); } else if (m.ok) { if (this.now === me) this.error = ''; ok(me); } else { me.broken = !!m.load; problem(m.error); } });
       p.on('error', (e) => { me.over = true; problem(e.message); ok(null); }); p.on('exit', () => { me.over = true; fs.rm(tmp, { recursive: true, force: true }, () => {}); ok(null); });
       setTimeout(() => { if (!me.over && !p.connected) return; ok(null); }, 10000).unref();
     });
@@ -23,6 +23,8 @@ class Helper {
   }
   let(n) { if (!n.over && n.p.connected) n.p.disconnect(); }          // it finishes what it is doing, then stops
   close() { if (this.now) this.let(this.now); this.now = null; }
+  // Resolves once it has finished what it was doing and is gone
+  stop() { const n = this.now; this.close(); return !n || n.over ? Promise.resolve() : new Promise((ok) => { n.p.once('exit', ok); setTimeout(() => { n.p.kill('SIGKILL'); }, 11000).unref(); }); }
   // Resolves to true when the file answered the request, or false when the page should be served as usual.
   async ask(req, res, extra) {
     const h = await this.get(), fail = (code, text) => { if (!res.headersSent) { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...extra }); res.end(text); } else res.destroy(); }; if (!h) return false;
@@ -43,10 +45,22 @@ class Helper {
 }
 
 // ---- the other side: this file, started as a program of its own
+// Which folder the site saves in. The file can say so itself, with  module.exports.storage = '/a/folder'.  If it doesn't,
+// it is noticed from the files it uses: a folder of its own in Application Support, or one inside the website's folder.
+function notice(site, say) {
+  const lib = path.join(os.homedir(), 'Library', 'Application Support') + path.sep, mine = process.env.RABBIT_EARS_HOME || ''; let told = '';
+  const tell = (d) => { if (d !== told) { told = d; say({ saves: d }); } }, see = (p, write) => {
+    if (told || typeof p !== 'string' && !(p instanceof URL)) return; try { p = path.resolve(p instanceof URL ? require('url').fileURLToPath(p) : p); } catch { return; }
+    if (p.startsWith(lib)) { const d = lib + p.slice(lib.length).split(path.sep)[0]; if (d !== mine && p !== d + path.sep) tell(d); }
+    else if (write && p.startsWith(site + path.sep)) { const x = p.slice(site.length + 1).split(path.sep); if (x.length > 1 || write === 'dir') tell(path.join(site, x[0])); } };
+  const wrap = (o, names, how) => { for (const n of names) if (typeof o[n] === 'function') { const f = o[n]; o[n] = Object.assign(function (...a) { see(a[0], how); return f.apply(this, a); }, f); } };
+  const reads = ['readFile', 'readdir', 'stat', 'access', 'open'], writes = ['writeFile', 'appendFile', 'rename', 'copyFile']; for (const o of [fs, fs.promises]) { wrap(o, reads, ''); wrap(o, writes, 'file'); wrap(o, ['mkdir'], 'dir'); }
+  wrap(fs, [...reads.map((n) => n + 'Sync'), 'existsSync', 'createReadStream'], ''); wrap(fs, [...writes.map((n) => n + 'Sync'), 'createWriteStream'], 'file'); wrap(fs, ['mkdirSync'], 'dir'); require('module').syncBuiltinESMExports(); return tell;
+}
 async function host(file, sock) {
   const say = (m, then) => process.connected ? process.send(m, () => then && then()) : then && then(), text = (e) => e && e.message || String(e); let loaded = false;
   const over = (e) => { say({ error: text(e), load: !loaded }, () => process.exit(1)); setTimeout(() => process.exit(1), 500); }; process.on('uncaughtException', over); process.on('unhandledRejection', over);
-  let f = await import(require('url').pathToFileURL(file)); for (let i = 0; i < 2 && typeof f !== 'function'; i++) f = f && f.default; if (typeof f !== 'function') throw new Error('It has to export a function.');
+  const tell = notice(path.dirname(file), say); let f = await import(require('url').pathToFileURL(file)); for (let i = 0; i < 2 && typeof f !== 'function'; i++) f = f && f.default; if (typeof f !== 'function') throw new Error('It has to export a function.'); if (typeof f.storage === 'string' && path.isAbsolute(f.storage)) tell(path.resolve(f.storage));
   const server = http.createServer(async (req, res) => {
     const from = req.headers[FROM]; delete req.headers[FROM]; const i = req.rawHeaders.findIndex((x, k) => !(k & 1) && x.toLowerCase() === FROM); if (i >= 0) req.rawHeaders.splice(i, 2); Object.defineProperty(req.socket, 'remoteAddress', { value: from, configurable: true });
     try { if (await f(req, res) === true || res.headersSent) return; for (const n of res.getHeaderNames()) res.removeHeader(n); res.writeHead(204, { [PASS]: '1' }); res.end(); }
