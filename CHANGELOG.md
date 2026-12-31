@@ -1,5 +1,8 @@
 # Changes
 
+## 0.15.0
+- Random order: pick Random above a channel's running order. Every video plays once before any repeats, then the list is mixed again. The order is worked out ahead of time, so the guide and start times stay right
+
 ## 0.14.2
 - The Coming up list in Channel Previews has the Rabbit Ears logo
 
