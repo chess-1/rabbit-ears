@@ -20,7 +20,7 @@ function find(dir, url) {
 class Site {
   constructor(run, onSaves) { this.run = run; this.onSaves = onSaves; this.hold = null; this.server = null; this.port = 0; this.dir = ''; this.helper = null; }
   // Local site storage. The file is never opened while this is off.
-  store(on) { if (this.helper && (!on || this.helper.dir !== this.dir)) { this.helper.close(); this.helper = null; } if (on && !this.helper) this.helper = new Helper(this.dir, this.onSaves); }
+  store(on) { if (this.helper && (!on || this.helper.dir !== this.dir)) { this.helper.close(); this.helper = null; } if (on && !this.helper) { this.helper = new Helper(this.dir, this.onSaves); if (hasHelper(this.dir)) this.helper.get().catch(() => {}); } }
   // Does something while the site's own file is not running. Anyone using the website waits a moment
   async quiet(work) { while (this.hold) await this.hold; let go; this.hold = new Promise((ok) => { go = ok; }); try { if (this.helper) await this.helper.stop(); return await work(); } finally { this.hold = null; go(); } }
   async handle(req, res) {
@@ -42,7 +42,7 @@ class Site {
     const r = fs.createReadStream(f.file, { start: a, end: z }); r.on('error', () => res.destroy()); res.on('close', () => r.destroy()); r.pipe(res);
   }
   // Opens on a port. The old one keeps going unless the new one works.
-  async open(port) { const s = http.createServer((q, r) => this.handle(q, r)); await new Promise((ok, no) => { s.once('error', no); s.listen(port, ok); }); s.removeAllListeners('error'); s.on('error', () => {}); this.close(); this.server = s; this.port = port; }
+  async open(port) { const s = http.createServer((q, r) => this.handle(q, r)); await new Promise((ok, no) => { s.once('error', no); s.listen(port, ok); }); s.removeAllListeners('error'); s.on('error', () => {}); this.close(); this.server = s; this.port = port; if (this.helper && hasHelper(this.dir)) this.helper.get().catch(() => {}); }
   close() { if (this.helper) this.helper.close(); if (this.server) { this.server.close(); this.server.closeAllConnections(); this.server = null; this.port = 0; } }
 }
 module.exports = { Site, hasIndex, hasHelper, tooWide };

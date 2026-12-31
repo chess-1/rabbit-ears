@@ -46,16 +46,19 @@ class Helper {
 
 // ---- the other side: this file, started as a program of its own
 // Which folder the site saves in. The file can say so itself, with  module.exports.storage = '/a/folder'.  If it doesn't,
-// it is noticed from the files it uses: a folder of its own in Application Support, or one inside the website's folder.
+// it is noticed: as it puts the name of the folder together, which is when it starts, or from the files it uses. A folder of
+// its own in Application Support, or one inside the website's folder.
 function notice(site, say) {
   const lib = path.join(os.homedir(), 'Library', 'Application Support') + path.sep, mine = process.env.RABBIT_EARS_HOME || ''; let told = '';
-  const tell = (d) => { if (d !== told) { told = d; say({ saves: d }); } }, see = (p, write) => {
-    if (told || typeof p !== 'string' && !(p instanceof URL)) return; try { p = path.resolve(p instanceof URL ? require('url').fileURLToPath(p) : p); } catch { return; }
+  const exists = fs.existsSync.bind(fs), full = path.resolve.bind(path), tell = (d) => { if (d !== told) { told = d; say({ saves: d }); } }, see = (p, write) => {
+    if (told || typeof p !== 'string' && !(p instanceof URL)) return; try { p = full(p instanceof URL ? require('url').fileURLToPath(p) : p); } catch { return; }
     if (p.startsWith(lib)) { const d = lib + p.slice(lib.length).split(path.sep)[0]; if (d !== mine && p !== d + path.sep) tell(d); }
     else if (write && p.startsWith(site + path.sep)) { const x = p.slice(site.length + 1).split(path.sep); if (x.length > 1 || write === 'dir') tell(path.join(site, x[0])); } };
   const wrap = (o, names, how) => { for (const n of names) if (typeof o[n] === 'function') { const f = o[n]; o[n] = Object.assign(function (...a) { see(a[0], how); return f.apply(this, a); }, f); } };
   const reads = ['readFile', 'readdir', 'stat', 'access', 'open'], writes = ['writeFile', 'appendFile', 'rename', 'copyFile']; for (const o of [fs, fs.promises]) { wrap(o, reads, ''); wrap(o, writes, 'file'); wrap(o, ['mkdir'], 'dir'); }
-  wrap(fs, [...reads.map((n) => n + 'Sync'), 'existsSync', 'createReadStream'], ''); wrap(fs, [...writes.map((n) => n + 'Sync'), 'createWriteStream'], 'file'); wrap(fs, ['mkdirSync'], 'dir'); require('module').syncBuiltinESMExports(); return tell;
+  wrap(fs, [...reads.map((n) => n + 'Sync'), 'existsSync', 'createReadStream'], ''); wrap(fs, [...writes.map((n) => n + 'Sync'), 'createWriteStream'], 'file'); wrap(fs, ['mkdirSync'], 'dir'); 
+  for (const n of ['join', 'resolve']) { const f = path[n]; path[n] = function (...a) { const r = f.apply(this, a); if (!told && r.startsWith(lib) && exists(lib + r.slice(lib.length).split(path.sep)[0])) see(r, ''); return r; }; }
+  require('module').syncBuiltinESMExports(); return tell;
 }
 async function host(file, sock) {
   const say = (m, then) => process.connected ? process.send(m, () => then && then()) : then && then(), text = (e) => e && e.message || String(e); let loaded = false;
