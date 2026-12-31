@@ -120,7 +120,7 @@ class Graphics {
     for (let p = 0; p < 2; p++) { const s = o.uv[p], b = S + p * S / 4 + H * W / 4 - s.length; for (let i = 0, n = s.length; i < n; i++) frame[b + i] = s[i] + (frame[b + i] * o.kc[i] >> 8); }
   }
   lineup(rows, pw, ph) {
-    const { W, H, u } = this, L = 5 * u, R = W - 5 * u, top = even(13.2 * u), step = 10.6 * u, c = new Canvas(W, H); c.rect('#0d5c63', 0, 0, W, H); c.text('Coming up', L, 9.6 * u, text(5.4 * u), '#fff'); const rf = head(3.2 * u); c.text('Rabbit Ears', R - widthOf('Rabbit Ears', rf), 9 * u, rf, '#cfe6e8'); const s = toYuv(c);
+    const { W, H, u } = this, L = 5 * u, R = W - 5 * u, top = even(13.2 * u), step = 10.6 * u, c = new Canvas(W, H); c.rect('#0d5c63', 0, 0, W, H); c.text('Coming up', L, 9.6 * u, text(5.4 * u), '#fff'); c.logo(R, 4.96 * u, 5.8 * u); const s = toYuv(c);
     const list = new Canvas(W, even(rows.length * step + 1.5 * u)), big = text(3 * u), small = text(1.8 * u); list.rect('#0d5c63', 0, 0, W, list.height);
     rows.forEach((r, i) => {
       const y = i * step, x = L + pw + 2 * u, side = Math.max(widthOf(r.a, big), widthOf(r.b, small)), py = y + (step - ph) / 2; list.rect('#3f8389', L, y, R - L, Math.max(1, 0.1 * u));
