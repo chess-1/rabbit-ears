@@ -40,10 +40,29 @@ Apps for iPhone, iPad, Apple TV and Apple Vision Pro are being tested. They are 
 
 ## Quickstart
 
-You need a Mac and [Homebrew](https://brew.sh). There is no ready-made Mac app to download yet, so you start Rabbit Ears from Terminal.
+You need a Mac with macOS 13 or newer.
 
-1. **[Download Rabbit Ears](https://github.com/chess-1/rabbit-ears/archive/refs/heads/main.zip)**. If your Mac does not unzip it by itself, double-click it.
-2. Open Terminal and install the two things it needs:
+1. Download the app:
+   - **[Apple silicon (M1 or newer)](https://github.com/chess-1/rabbit-ears/releases/latest/download/Rabbit-Ears.dmg)**
+   - **[Intel](https://github.com/chess-1/rabbit-ears/releases/latest/download/Rabbit-Ears-Intel.dmg)**
+
+   Not sure which? Open the Apple menu, then About This Mac.
+2. Open the download and drag **Rabbit Ears** to **Applications**.
+3. Open Rabbit Ears from Applications. The first time, your Mac says it can't check the app, because it is not registered with Apple yet. Press **Done**. Then open **System Settings**, **Privacy & Security**, scroll down and press **Open Anyway**.
+4. Drop in some videos. MP4, MOV, MKV, AVI and most others work. Copy-protected ones, such as iTunes purchases, do not.
+5. To watch, open the address next to **Watch at**, on Home, on any phone, computer or TV browser on your Wi-Fi.
+
+If the Mac asks about local network access or a folder, allow it. Closing the window leaves your channels on air. Quitting stops them.
+
+Every version is on the [Releases page](https://github.com/chess-1/rabbit-ears/releases).
+
+<details>
+<summary>Start it from Terminal instead</summary>
+
+You need [Homebrew](https://brew.sh).
+
+1. [Download the project](https://github.com/chess-1/rabbit-ears/archive/refs/heads/main.zip). If your Mac does not unzip it by itself, double-click it.
+2. In Terminal, install the two things it needs:
 
    ```
    brew install node ffmpeg
@@ -56,10 +75,10 @@ You need a Mac and [Homebrew](https://brew.sh). There is no ready-made Mac app t
    ```
 
 4. Open the control room on that Mac: <http://localhost:8081>
-5. Drop in some videos. MP4, MOV, MKV, AVI and most others work. Copy-protected ones, such as iTunes purchases, do not.
-6. To watch, open the address after **Watch** in Terminal on any phone, computer or TV browser on your Wi-Fi.
 
-If the Mac asks about local network access or a folder, allow it. Leave Terminal open while you broadcast. Press Control-C to stop.
+Leave Terminal open while you broadcast. Press Control-C to stop.
+
+</details>
 
 ## How to use it
 
@@ -107,4 +126,4 @@ Only share videos you have the right to share.
 | `brand/` | The logo and app icon |
 | `design/` | Early drawings of the screens |
 
-To publish an update, raise `version` in `server/package.json`, add a section with that number to `CHANGELOG.md`, and push to `main`. Servers that check for updates see it within a day.
+To publish an update, raise `version` in `server/package.json`, add a section with that number to `CHANGELOG.md`, and push to `main`. Servers that check for updates see it within a day. GitHub then builds the Mac app, tries the Intel one, and puts both on the Releases page.
