@@ -42,6 +42,7 @@ class Public {
     if (p === '/api/request') { if (this.cfg.ask === false) return send(res, 403, { error: 'Requests are turned off.' }); const b = await body(); try { await accounts.request({ ...b, from }); } catch (e) { if (!(e instanceof No)) throw e; return send(res, e.code === 429 ? 429 : 400, { error: e.message }); } return send(res, 200, { ok: true }); }
     const pass = cookie(req, PASS), me = accounts.check(pass); if (p === '/') return this.page(res, me ? 'watch.html' : 'login.html');
     if (!me) return send(res, 401, { error: 'Sign in first.', login: true }); if (p === '/api/logout') { accounts.leave(pass); res.setHeader('Set-Cookie', keepPass('', 0)); return send(res, 200, { ok: true }); }
+    if (!post && this.stations.route(send, res, p)) return;
     if (p === '/api/away') return send(res, 200, { ...this.away(), home: this.home() }); if (p === '/hls.js') return this.hls(res); if (p === '/api/guide') return send(res, 200, { ...this.guide(req, (id) => accounts.may(me.a, id)), notice: this.notice(me.d), me: { name: me.a.name, until: me.a.until || undefined } });
     if (p === '/api/seen') { const b = await body(); if (/^[a-z0-9]{1,20}$/.test(b.id || '')) { me.d.notice = b.id; accounts.dirty = 1; } return send(res, 200, { ok: true }); }
     if (p === '/api/unlock' || p === '/api/lock') return this.unlock(req, res, p === '/api/lock', `out ${me.a.id}`, (id) => accounts.may(me.a, id));
