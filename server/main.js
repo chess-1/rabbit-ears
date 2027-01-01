@@ -307,7 +307,7 @@ const actions = {
   pictures(c, { key, value }) { const o = c.cfg.pictures; if (key === 'seconds') o.seconds = pick(value, [5, 10, 30, 60]); else if (key === 'title') o.title = str(value, 100).trim(); else { o[pick(key, ['inside', 'shuffle'])] = !!value; if (key === 'shuffle') c.slides.queue = []; else return c.slides.scan(); } },
   folderAdd(c, { path: f }) { addFolder(c, f); return c.slides.scan(); }, folderRemove(c, { path: f }) { c.cfg.pictures.folders = c.cfg.pictures.folders.filter((x) => x !== f); return c.slides.scan(); },
   async folderPick(c) { for (const f of await askFolder('Choose one or more picture folders')) addFolder(c, f); return c.slides.scan(); },
-  ads(c, { key, value }) { if (pick(key, ['on', 'minutes']) === 'on') c.cfg.ads.on = !!value; else c.cfg.ads.minutes = pick(value, [1, 2, 3, 4, 5]); if (c.playlist.wait) c.playlist.wait.full = false; },
+  ads(c, { key, value }) { if (pick(key, ['on', 'minutes', 'every']) === 'on') c.cfg.ads.on = !!value; else if (key === 'every') c.cfg.ads.every = pick(value, [0, 1, 2, 3, 5, 10, 15]); else c.cfg.ads.minutes = pick(value, [1, 2, 3, 4, 5]); if (c.playlist.wait) c.playlist.wait.full = false; },
   adsFolder(c, { path: f }) { return adsFolder(String(f || '')); }, async adsPick() { const [f] = await askFolder('Choose the folder with your commercials'); if (f) adsFolder(f); }, adsOff() { S.ads = ''; ads.use(''); channels.forEach((c) => c.playlist && c.playlist.adStop()); },
   async space(c, { key, value }) { if (pick(key, ['on', 'minutes']) === 'on') c.cfg.space.on = !!value; else c.cfg.space.minutes = pick(value, [5, 10, 15, 30, 60]); c.playlist.respace(); },
   shuffle(c, { value }) { c.playlist.shuffle(value); },
