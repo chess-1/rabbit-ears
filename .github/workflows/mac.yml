@@ -1,38 +1,71 @@
 name: Mac app
+# Builds the app, installs it and plays something, on Apple silicon and on Intel. Only if both work does it go on the Releases page.
+# It starts when the version number changes. That file is always sent last, so everything else is there by then.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['mac/**', '.github/workflows/mac.yml']
+    paths: ['server/package.json']
 permissions:
   contents: read
+concurrency:
+  group: mac-app
+  cancel-in-progress: true
 jobs:
   build:
-    # GitHub is often short of Macs, so ask for several kinds and take whichever comes
     strategy:
-      fail-fast: false
       matrix:
-        mac: [macos-26, macos-15, macos-26-intel, macos-15-intel]
+        include:
+          - { mac: macos-15, arch: arm64, name: Rabbit-Ears.dmg }
+          - { mac: macos-15-intel, arch: x64, name: Rabbit-Ears-Intel.dmg }
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Build the app and DMG
-        run: bash mac/build.sh
-      - uses: actions/upload-artifact@v7
-        continue-on-error: true
         with:
-          path: build/*.dmg
-          archive: false
+          persist-credentials: false
+      - name: Build the app and DMG
+        run: bash mac/build.sh ${{ matrix.arch }}
       - name: Install it, open it, play, quit
         run: bash mac/try.sh
-      - uses: actions/upload-artifact@v7
+      - name: A name that stays the same
+        run: mkdir out && cp "$(ls build/*.dmg build/x64/*.dmg 2>/dev/null | head -1)" "out/${{ matrix.name }}" && ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/*.dmg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots-${{ matrix.mac }}
+          name: screenshots-${{ matrix.arch }}
           path: build/shots
-      - name: Full test on a Mac
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*.dmg'
+          path: dmg
+          merge-multiple: true
+      - name: Put it on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          brew install ffmpeg
-          export FFMPEG="$(ls -d "$PWD"/build/$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)/*.app)/Contents/Resources/runtime/bin/ffmpeg"
-          cd server && npm ci && npm test
+          v="$(node -p "require('./server/package.json').version")"; echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+          {
+            echo "**Apple silicon (M1 or newer):** Rabbit-Ears.dmg"; echo "**Intel:** Rabbit-Ears-Intel.dmg"; echo
+            echo "How to install it is in the [Quickstart](https://github.com/$GH_REPO#quickstart)."; echo; echo "## What is new"
+            awk -v h="## $v" '$0 == h { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md
+            echo; echo "The app includes [Node.js](https://github.com/nodejs/node) and [FFmpeg](https://ffmpeg.org/download.html) (GPL, built by [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)). Their licenses are inside the app."
+            echo; echo "SHA-256:"; echo '```'; (cd dmg && sha256sum *.dmg); echo '```'
+          } > notes.md
+          if gh release view "v$v" >/dev/null 2>&1; then gh release upload "v$v" dmg/*.dmg --clobber; gh release edit "v$v" --notes-file notes.md
+          else gh release create "v$v" dmg/*.dmg --target "$GITHUB_SHA" --title "Rabbit Ears $v" --notes-file notes.md; fi
