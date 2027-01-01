@@ -1,5 +1,6 @@
 name: Mac app
-# Builds the app, installs it and plays something, on Apple silicon and on Intel. Only if both work does it go on the Releases page.
+# Builds the app for Apple silicon and for Intel, installs the Intel one, plays something, and puts both on the Releases page.
+# Both are made on an Intel Mac: GitHub is often out of Apple silicon ones, and a build that waits for one is cancelled.
 # It starts when the version number changes. That file is always sent last, so everything else is there by then.
 on:
   workflow_dispatch:
@@ -13,32 +14,31 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    strategy:
-      matrix:
-        include:
-          - { mac: macos-15, arch: arm64, name: Rabbit-Ears.dmg }
-          - { mac: macos-15-intel, arch: x64, name: Rabbit-Ears-Intel.dmg }
-    runs-on: ${{ matrix.mac }}
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build the app and DMG
-        run: bash mac/build.sh ${{ matrix.arch }}
-      - name: Install it, open it, play, quit
+      - name: Build both apps and DMGs
+        run: bash mac/build.sh
+      - name: Look at the Apple silicon one
+        run: |
+          app="build/arm64/Rabbit Ears.app"; codesign --verify --deep --strict --verbose=2 "$app"
+          for f in "MacOS/Rabbit Ears" Resources/runtime/bin/node Resources/runtime/bin/ffmpeg; do lipo -archs "$app/Contents/$f" | grep -qx arm64; codesign --verify --strict "$app/Contents/$f"; echo "fine: $f"; done
+      - name: Install the Intel one, open it, play, quit
         run: bash mac/try.sh
-      - name: A name that stays the same
-        run: mkdir out && cp "$(ls build/*.dmg build/x64/*.dmg 2>/dev/null | head -1)" "out/${{ matrix.name }}" && ls -l out
+      - name: Names that stay the same
+        run: mkdir out && cp build/*.dmg out/Rabbit-Ears.dmg && cp build/x64/*.dmg out/Rabbit-Ears-Intel.dmg && ls -l out
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}
+          name: downloads
           path: out/*.dmg
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots-${{ matrix.arch }}
+          name: screenshots
           path: build/shots
   release:
     needs: build
@@ -51,9 +51,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          pattern: '*.dmg'
+          name: downloads
           path: dmg
-          merge-multiple: true
       - name: Put it on the Releases page
         env:
           GH_TOKEN: ${{ github.token }}
