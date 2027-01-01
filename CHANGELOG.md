@@ -1,5 +1,8 @@
 # Changes
 
+## 0.30.0
+- 18+: a switch in each channel's settings for channels that are for adults only. The guide shows 18+ beside the channel name, also while it is locked. Clips of it stay off Channel Previews, inside and outside, unless you tick it there. It is a label: use a PIN to keep children out
+
 ## 0.29.1
 - Fixed: the server stopped after about a hundred changes to the scores ticker, which a day full of games gets to. Every drawing kept its memory until there was none left. Now it is given back
 - If something can't be drawn, what was there stays. If the server ever does stop, it starts itself again with every channel where it was, and Home says when that was
