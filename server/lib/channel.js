@@ -56,7 +56,7 @@ class Channel {
   get showing() { const m = this.mixer; return this.spatial ? 'videos' : m.mix >= 1 || m.fade && m.fade.end === 1 ? 'camera' : this.cfg.plays; }
   // What the guide shows: now and the next few hours, worked out from the running order.
   guide(now = Date.now(), hours = 5) {
-    const m = this.mixer, base = { id: this.id, name: this.cfg.name, status: m.status, marked: this.marked || undefined }, whole = (kind, title) => ({ ...base, items: [{ kind, title }] });
+    const m = this.mixer, base = { id: this.id, name: this.cfg.name, status: m.status, marked: this.marked || undefined, adult: this.cfg.adult || undefined }, whole = (kind, title) => ({ ...base, items: [{ kind, title }] });
     if (m.status === 'off') return whole('off', 'Off air');
     if (m.status === 'paused') return whole('off', this.cfg.offText || 'Paused');
     if (this.clips) { const c = this.clips.about; return { ...base, items: [{ kind: 'preview', title: this.cfg.clips.title || 'Clips from every channel', now: c ? c.channel ? `${c.title} on ${c.channel}` : c.title : '' }] }; }
