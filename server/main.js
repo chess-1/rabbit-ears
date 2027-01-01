@@ -3,7 +3,7 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics, setBrand, setAlways } = require('./lib/graphics'), { isPicture, tidy, sized } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Accounts, No } = require('./lib/accounts'), { Public } = require('./lib/public'), { Night, info: macInfo, lockSettings } = require('./lib/night');
-const { Ads } = require('./lib/ads'), { Health } = require('./lib/health'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
+const { Stations } = require('./lib/stations'), { Ads } = require('./lib/ads'), { Health } = require('./lib/health'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
@@ -130,6 +130,7 @@ async function stream(c, res) {
   while (Date.now() < end && !gone && !c.closed) { try { n = fs.readFileSync(f, 'utf8').split('#EXTINF').length - 1; } catch { n = 0; } if (n > 1) break; await new Promise((r) => setTimeout(r, 40)); }
   if (cold) console.log(`${new Date().toLocaleString('en-US')}  a resting channel was ready in ${((Date.now() - t) / 1000).toFixed(1)} s`); if (!gone) file(res, f, 'application/vnd.apple.mpegurl', 'no-store');
 }
+const others = new Stations();      // other people's, from the list on GitHub
 // ---- what viewers can reach: the page, the guide and the streams, nothing else
 function viewer(req, res) {
   const p = req.url.split('?')[0]; let m;
@@ -157,6 +158,7 @@ function viewer(req, res) {
   }
   if (p === '/api/away') return send(res, 200, outside.away((/[?&]n=([0-9a-f]+)/.exec(req.url) || [])[1]));      // for the apps at home: how to get here from outside
   if (p === '/brand.png') return brandArt(res, req);
+  if (others.route(send, res, p)) return;
   if (!S.web) return send(res, 403, 'Watching in a browser is turned off.', 'text/plain; charset=utf-8');
   if (p === '/') return file(res, pub('watch.html'), 'text/html; charset=utf-8');
   if (p === '/hls.js') return file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400');
@@ -165,7 +167,7 @@ function viewer(req, res) {
   send(res, 404, { error: 'Not found' });
 }
 
-const outside = new Public({ home: address, cfg: S.public, accounts, tmp, dataDir, send, file, art, font, pub, brand: brandArt, isArt: (p) => Object.hasOwn(ART, p), hls: (res) => file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400'),
+const outside = new Public({ stations: others, home: address, cfg: S.public, accounts, tmp, dataDir, send, file, art, font, pub, brand: brandArt, isArt: (p) => Object.hasOwn(ART, p), hls: (res) => file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400'),
   get: (id) => id === 'preview' ? outer : own().find((c) => c.id === id && isPublic(c)), may: (c, req) => c === outer || mayWatch(S, c.cfg, req), unlock: (req, res, forget, who, may) => unlock(req, res, forget, who, (c) => isPublic(c) && may(c.id)), notice: (d) => { const n = S.public.notice; return n.on && n.text && (!n.until || Date.now() < n.until) && d.notice !== n.id ? { id: n.id, text: n.text } : undefined; },
   guide: (req, may) => ({ server: S.name, brand: S.brand ? `/brand.png?${S.brand}&h=400` : undefined, run: RUN, now: Date.now(), channels: [...(outer && may('preview') ? [{ ...outer.guide(), id: 'preview', locked: false, open: true }] : []), ...own().filter((c) => isPublic(c) && may(c.id)).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true } : { id: c.id, name: c.cfg.name, status: c.mixer.status, adult: c.cfg.adult || undefined, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] })] }) });
 const sure = (ok, text) => { if (!ok) throw Object.assign(new Refuse(text), { ask: true }); };
