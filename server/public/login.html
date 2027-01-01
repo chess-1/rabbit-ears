@@ -34,7 +34,11 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:16p
 const $ = (i) => document.getElementById(i), say = (t) => { $('say').textContent = t || ''; $('say').hidden = !t; }; let ticket = '';
 // your own logo, or Rabbit Ears' when there is none
 const L = $('logo'); L.onload = () => { L.hidden = false; $('by').hidden = !L.classList.contains('own'); }; L.onerror = () => { L.onerror = null; L.className = ''; L.alt = 'Rabbit Ears'; L.src = '/logo.svg'; }; if (L.complete) { if (L.naturalWidth) L.onload(); else L.onerror(); }
-async function ask(path, body) { try { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { code: r.status, ...(await r.json().catch(() => ({}))) }; } catch { return { code: 0 }; } }
+// at home the page is not encrypted, so what is typed is scrambled first, with a lock the server gives out once
+const b64 = (a) => btoa(String.fromCharCode(...a)), un64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+const script = location.protocol === 'https:' ? null : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/nacl.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+async function seal(body) { if (!script) return body; await script; const k = await (await fetch('/api/key')).json(), mine = nacl.box.keyPair(), nonce = nacl.randomBytes(24); return { n: k.n, pub: b64(mine.publicKey), nonce: b64(nonce), sealed: b64(nacl.box(new TextEncoder().encode(JSON.stringify(body)), nonce, un64(k.box), mine.secretKey)) }; }
+async function ask(path, body) { try { if (path !== '/api/swap') body = await seal(body); const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { code: r.status, ...(await r.json().catch(() => ({}))) }; } catch { return { code: 0 }; } }
 const when = (t, now) => { if (now) return 'Watching now'; const d = new Date(t), m = Math.round((Date.now() - t) / 60000); return m < 5 ? 'Used just now' : d.toDateString() === new Date().toDateString() ? 'Last used today at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Last used ' + d.toLocaleDateString([], { month: 'long', day: 'numeric' }); };
 function answer(r) {
   if (r.code === 200) return location.reload();        // the same address now gives the guide. Going to it instead does nothing when a channel is on the end of it
