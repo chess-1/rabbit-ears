@@ -232,6 +232,7 @@ function overview() {
   return { rows, problems, who, inside: rows.reduce((a, r) => a + r.viewers, 0), outside: rows.reduce((a, r) => a + r.out, 0), accounts: accounts.list.length, hide: S.hide, on: own().filter((c) => c.mixer.status === 'live').length, of: own().length, screens: { mac, lock: macInfo.lock, ...S.night },
     facts: [{ id: 'web', name: 'Watch at ' + here.replace(/^https?:\/\//, ''), text: !S.web ? 'Turned off' : st === 'bad' ? 'Not answering' : `Working, ${((n) => n === 1 ? '1 watching' : n + ' watching')(rows.reduce((a, r) => a + r.viewers + r.out, 0))}`, ok: S.web && st !== 'bad' },
       ...(outside.known() ? [{ id: 'ip', name: outside.ip, text: 'Your public IP address', ok: true }] : []),
+      ...(crashes().slice(-1).filter((t) => Date.now() - t < 86400000).map((t) => ({ name: 'Started itself again', text: 'After a problem, ' + new Date(t).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' }), ok: false }))),
       ...(macInfo.power ? [{ name: 'Staying awake', text: macInfo.power === 'plugged' ? 'Plugged in. Leave the lid open.' : 'On battery', ok: macInfo.power === 'plugged' }] : []),
       { name: 'Keeping up', text: late ? `${late.toLocaleString('en-US')} pictures skipped in ten minutes` : 'No skipped pictures', ok: late <= 300 }, { name: `${channels.filter((c) => !c.asleep).length} of ${channels.length} ${channels.length === 1 ? 'channel' : 'channels'} making pictures`, text: 'Channels rest until someone watches', ok: true }, ...(free !== null ? [{ name: `${gb(free)} GB free`, text: 'On the disk with your videos', ok: free > 10e9 }] : []),
       ...(cams.length ? [{ name: 'Cameras', text: `${good} of ${cams.length} connected`, ok: good === cams.length || !cams.some((x) => x.state === 'error') }] : []), ...(tick ? [{ name: 'Sports scores', text: score.state === 'down' ? 'ESPN is not answering' : score.state === 'loading' ? 'Getting scores' : 'Up to date', ok: score.state !== 'down' }] : []),
@@ -515,6 +516,15 @@ control.on('error', fail);
 let closing = false;
 function quit(code = 0) { if (closing) return; closing = true; health.save(); outside.stop(); if (accounts.dirty) accounts.save(); if (outer) outer.close(); channels.forEach((c) => c.close()); if (bonjour) bonjour.kill(); site.close(); drop(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(code); }
 process.on('SIGINT', () => quit()); process.on('SIGTERM', () => quit()); process.on('SIGHUP', () => quit());
+// Something nobody thought of went wrong: write it down, and start again with every channel where it was. Not without end, and not for a new version that never worked: start.sh puts the old one back then
+const crashFile = path.join(dataDir, 'crashes.json'), crashes = () => { try { return JSON.parse(fs.readFileSync(crashFile, 'utf8')).filter(Number.isFinite); } catch { return []; } };
+const crashed = (e) => {
+  if (closing) return; console.error(new Date().toLocaleString('en-US') + '  Something went wrong:', e); const now = Date.now(), list = [...crashes(), now].slice(-20), often = list.filter((t) => now - t < 600000).length > 5;
+  const code = often || fs.existsSync(path.join(__dirname, '.update-pending')) ? 1 : 75; setTimeout(() => process.exit(code), 4000); try { fs.writeFileSync(crashFile, JSON.stringify(list)); } catch {}
+  try { cfg.resume = Object.fromEntries(channels.map((c) => [c.id, c.resume()])); save(); } catch {} try { quit(code); } catch { process.exit(code); }
+};
+process.on('uncaughtException', crashed); process.on('unhandledRejection', crashed);
+if (process.env.BREAK) setTimeout(() => { if (!crashes().length) throw new Error('A test of what happens'); }, +process.env.BREAK);
 if (process.env.RABBIT_EARS_APP) process.stdin.on('end', () => quit()).on('error', () => quit()).resume();   // the Mac app has gone
 openPort(S.address ? readAddress(S.address).p : WATCH).then(() => control.listen(CONTROL, '127.0.0.1', () => {
   announce(); runOuter(); if (S.public.on) outside.start(); if (S.site.on) openSite(S.site.port).catch((e) => { siteError = e.message; });

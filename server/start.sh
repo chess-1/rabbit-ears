@@ -12,7 +12,7 @@ main() {
     exit 1
   fi
   if [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then echo "Node 20 or newer is needed. Run:  brew upgrade node"; exit 1; fi
-  export HC_LAUNCHER=1
+  export HC_LAUNCHER=1; local fell=0
   while true; do
     cd "$app" || exit 1
     if [ ! -d node_modules/hls.js ] || [ ! -d node_modules/canvaskit-wasm ]; then
@@ -27,9 +27,11 @@ main() {
       export NO_OPEN=1
       continue
     fi
+    # 134 to 139: it was stopped by a fault of its own. Start again, a few times at most
+    if [ $code -ge 134 ] && [ $code -le 139 ] && [ $fell -lt 5 ]; then fell=$((fell + 1)); export NO_OPEN=1; echo "The server stopped by itself ($code). Starting it again..."; sleep 2; continue; fi
     [ $code -eq 75 ] || exit $code
     export NO_OPEN=1
-    echo "Restarting with the new version..."
+    echo "Starting again..."
   done
 }
 main "$@"; exit
