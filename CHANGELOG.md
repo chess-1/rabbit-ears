@@ -1,5 +1,11 @@
 # Changes
 
+## 0.36.0
+- A new look for the control room, with see-through panels. Accounts and Server settings are at the top beside the logo, and the channels have a row of their own
+- Server settings and Channel settings are pages now, with a menu on the left and one part at a time. Signing in at home is under Server settings > At home
+- On Home, click a channel to watch it in a floating window. Move it, make it bigger, and have up to four open. Open channel closes the window and goes to the channel
+- Metrics on Home: how many people watch at home and from outside, and which channels are watched the most, for the past 7, 30 or 90 days, 6 months or a year. The arrow hides them. Counting starts with this version, and the numbers stay on your Mac
+
 ## 0.35.0
 - Ask people to sign in at home too, on the Accounts page. It uses the same accounts as outside, and each person sees only the channels you pick for them. Every channel at home is a tick of its own, for you and your family. Off until you turn it on
 - People can request an account at home as well. Home shows who is watching, and on which device

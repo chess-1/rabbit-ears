@@ -10,9 +10,9 @@ Your own live TV channels at home, from a Mac.
 
 Have Rabbit Ears running? Put your station on the public list, and people can find it under **Stations** in the guide. New here? Do the [Quickstart](#quickstart) first.
 
-1. In the control room, open **Server settings** and turn on **Public access**.
+1. In the control room, open **Server settings**, **Away from home**, and turn on **Public access**.
 2. On your router, forward the port shown there to your Mac.
-3. In **Channel settings**, turn on **Public channel** for each channel you want to share. All channels are private until you do.
+3. In **Channel settings**, **Who can watch**, turn on **Public channel** for each channel you want to share. All channels are private until you do.
 4. On a phone with Wi-Fi off, open the address shown under Public access. The browser warns you the first time, because your Mac makes its own certificate. You should then see your sign-in page.
 5. **[Fill in the form](https://github.com/chess-1/rabbit-ears-stations/issues/new?template=station.yml)** with your station's name, its address with the port, and what is on. You need a free GitHub account.
 
@@ -49,7 +49,7 @@ You need a Mac with macOS 13 or newer.
    Not sure which? Open the Apple menu, then About This Mac.
 2. Open the download and drag **Rabbit Ears** to **Applications**.
 3. Open Rabbit Ears from Applications. The first time, your Mac says it can't check the app, because it is not registered with Apple yet. Press **Done**. Then open **System Settings**, **Privacy & Security**, scroll down and press **Open Anyway**.
-4. In the control room, open **Server settings** and press **Check for updates**. The download is not always the newest version, and this brings it up to date. You do not need to download the app again.
+4. In the control room, open **Server settings**, **Updates and reset**, and press **Check for updates**. The download is not always the newest version, and this brings it up to date. You do not need to download the app again.
 5. Drop in some videos. MP4, MOV, MKV, AVI and most others work. Copy-protected ones, such as iTunes purchases, do not.
 6. To watch, open the address next to **Watch at**, on Home, on any phone, computer or TV browser on your Wi-Fi.
 
@@ -89,17 +89,19 @@ Everything is run from the control room, which only opens on the Mac itself.
 |---|---|
 | Add a channel, name it, or move it in the guide | The tabs, and **Channel settings** |
 | Play videos in a random order | **Random**, above the running order |
-| Start shows on the hour or half hour | **Channel settings**, Line up start times |
+| Start shows on the hour or half hour | **Channel settings**, Start times |
 | Play commercials between shows | Pick a folder in **Server settings**, then turn them on in **Channel settings** |
-| Show pictures instead of videos | **Channel settings**, Pictures |
-| Add a UniFi camera | **Server settings**, Add a camera |
-| Lock a channel with a PIN | **Channel settings**, Lock this channel |
-| Mark a channel as adults only | **Channel settings**, 18+. This is a label, so add a PIN to keep children out |
-| Use your own name and logo | **Server settings**, Branding |
-| Ask people to sign in at home too | **Accounts** |
-| Let only the app play your channels | **Server settings**, Turn off web viewing |
-| Choose 720p or 1080p | **Server settings**, Picture |
-| Get a new version | **Server settings**, Check for updates. Your videos and settings stay as they are |
+| Show pictures instead of videos | **Channel settings**, Basics |
+| Add a UniFi camera | **Server settings**, Cameras |
+| Lock a channel with a PIN | **Channel settings**, Who can watch |
+| Mark a channel as adults only | **Channel settings**, Who can watch. This is a label, so add a PIN to keep children out |
+| Use your own name and logo | **Server settings**, General |
+| Ask people to sign in at home too | **Server settings**, At home |
+| See how many people watch, and which channels they watch most | **Home**, Metrics |
+| Watch a few channels at once on the Mac | **Home**, then click each channel |
+| Let only the app play your channels | **Server settings**, At home, Apps only |
+| Choose 720p or 1080p | **Server settings**, General |
+| Get a new version | **Server settings**, Updates and reset. Your videos and settings stay as they are |
 
 More on each of these is in the [server guide](server/README.md). What is new is in the [changelog](CHANGELOG.md).
 
@@ -117,7 +119,7 @@ Only share videos you have the right to share.
 ## Staying safe
 
 - The connection from outside is encrypted. On your home network it is not.
-- Anyone on your home network can watch the channels you have not locked, unless you ask people to sign in at home too, on the Accounts page. A PIN is for keeping family and guests out of a channel. It is not strong security.
+- Anyone on your home network can watch the channels you have not locked, unless you ask people to sign in at home too, in Server settings. A PIN is for keeping family and guests out of a channel. It is not strong security.
 - To help protect your videos, turn off web viewing, so only the apps work. They go black when someone records or shares the screen. Nothing can stop someone filming a screen with another camera.
 - An update is code that runs on your Mac. By default it comes from this project.
 
