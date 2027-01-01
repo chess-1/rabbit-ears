@@ -1,5 +1,9 @@
 # Changes
 
+## 0.29.1
+- Fixed: the server stopped after about a hundred changes to the scores ticker, which a day full of games gets to. Every drawing kept its memory until there was none left. Now it is given back
+- If something can't be drawn, what was there stays. If the server ever does stop, it starts itself again with every channel where it was, and Home says when that was
+
 ## 0.29.0
 - 1080p on Macs with 8 cores or more, now that the server does about a third of the work it did for it: less than 720p used to take. Your own choice under Picture in Server settings still counts
 - The glass bars are drawn three times as fast and look the same. Pictures are read straight into place and used again, instead of a new one being made thirty times a second
