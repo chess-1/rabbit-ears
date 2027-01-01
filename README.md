@@ -49,12 +49,13 @@ You need a Mac with macOS 13 or newer.
    Not sure which? Open the Apple menu, then About This Mac.
 2. Open the download and drag **Rabbit Ears** to **Applications**.
 3. Open Rabbit Ears from Applications. The first time, your Mac says it can't check the app, because it is not registered with Apple yet. Press **Done**. Then open **System Settings**, **Privacy & Security**, scroll down and press **Open Anyway**.
-4. Drop in some videos. MP4, MOV, MKV, AVI and most others work. Copy-protected ones, such as iTunes purchases, do not.
-5. To watch, open the address next to **Watch at**, on Home, on any phone, computer or TV browser on your Wi-Fi.
+4. In the control room, open **Server settings** and press **Check for updates**. The download is not always the newest version, and this brings it up to date. You do not need to download the app again.
+5. Drop in some videos. MP4, MOV, MKV, AVI and most others work. Copy-protected ones, such as iTunes purchases, do not.
+6. To watch, open the address next to **Watch at**, on Home, on any phone, computer or TV browser on your Wi-Fi.
 
 If the Mac asks about local network access or a folder, allow it. Closing the window leaves your channels on air. Quitting stops them.
 
-Every version is on the [Releases page](https://github.com/chess-1/rabbit-ears/releases).
+Downloads are on the [Releases page](https://github.com/chess-1/rabbit-ears/releases).
 
 <details>
 <summary>Start it from Terminal instead</summary>
@@ -126,4 +127,4 @@ Only share videos you have the right to share.
 | `brand/` | The logo and app icon |
 | `design/` | Early drawings of the screens |
 
-To publish an update, raise `version` in `server/package.json`, add a section with that number to `CHANGELOG.md`, and push to `main`. Servers that check for updates see it within a day. GitHub then builds the Mac app, tries the Intel one, and puts both on the Releases page.
+To publish an update, raise `version` in `server/package.json`, add a section with that number to `CHANGELOG.md`, and push to `main`. Servers that check for updates see it within a day. Installed apps do not need a new download for this. To make a new download, for example after a change in `mac/`, go to Actions, Mac app, and press Run workflow.

@@ -1,5 +1,8 @@
 # Changes
 
+## 0.33.0
+- More than one commercial break in a long wait: pick how long Up next shows before the commercials play again, from 1 to 15 minutes, in the channel's settings. It starts at 5 minutes. Pick The rest for one break only, as before. The next video still starts on time
+
 ## 0.32.1
 - Fixed: clicking a spatial channel on Home now shows it live there, like the others, instead of opening its page. The picture is flat and has no sound
 
