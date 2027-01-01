@@ -96,6 +96,7 @@ Everything is run from the control room, which only opens on the Mac itself.
 | Lock a channel with a PIN | **Channel settings**, Lock this channel |
 | Mark a channel as adults only | **Channel settings**, 18+. This is a label, so add a PIN to keep children out |
 | Use your own name and logo | **Server settings**, Branding |
+| Ask people to sign in at home too | **Accounts** |
 | Let only the app play your channels | **Server settings**, Turn off web viewing |
 | Choose 720p or 1080p | **Server settings**, Picture |
 | Get a new version | **Server settings**, Check for updates. Your videos and settings stay as they are |
@@ -116,7 +117,7 @@ Only share videos you have the right to share.
 ## Staying safe
 
 - The connection from outside is encrypted. On your home network it is not.
-- Anyone on your home network can watch the channels you have not locked. A PIN is for keeping family and guests out of a channel. It is not strong security.
+- Anyone on your home network can watch the channels you have not locked, unless you ask people to sign in at home too, on the Accounts page. A PIN is for keeping family and guests out of a channel. It is not strong security.
 - To help protect your videos, turn off web viewing, so only the apps work. They go black when someone records or shares the screen. Nothing can stop someone filming a screen with another camera.
 - An update is code that runs on your Mac. By default it comes from this project.
 

@@ -1,5 +1,10 @@
 # Changes
 
+## 0.35.0
+- Ask people to sign in at home too, on the Accounts page. It uses the same accounts as outside, and each person sees only the channels you pick for them. Every channel at home is a tick of its own, for you and your family. Off until you turn it on
+- People can request an account at home as well. Home shows who is watching, and on which device
+- Update the apps on every device before you turn it on
+
 ## 0.34.0
 - Turn off web viewing, in Server settings: only the Rabbit Ears apps work, at home and from outside. Web browsers see a page that says to use the app. This also helps protect your videos, because the newest apps go black when someone records or shares the screen. Update the apps on every device before you turn it on
 
