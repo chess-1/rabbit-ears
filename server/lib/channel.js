@@ -35,8 +35,9 @@ class Channel {
   get camera() { return this.mixer.camera; }
   get onCamera() { return this.mixer.mix > 0 || !!this.mixer.fade; }
   async drawOff() { this.mixer.off = await this.graphics.offAir({ look: this.cfg.offLook, text: this.cfg.offText, image: this.image }); }
-  drawMessages() { this.graphics.setMessages(this.cfg.messages.filter((m) => m.on).map((m) => m.text)); }
-  drawScores() { if (this.scores) this.graphics.setScores(this.scores.groups(this.cfg)); }
+  // If one can't be drawn, what was there stays, and the channel plays on
+  drawMessages() { try { this.graphics.setMessages(this.cfg.messages.filter((m) => m.on).map((m) => m.text)); } catch (e) { console.error('The message could not be drawn: ' + e.message); } }
+  drawScores() { if (this.scores) try { this.graphics.setScores(this.scores.groups(this.cfg)); } catch (e) { this.graphics.key = ''; console.error('The scores could not be drawn: ' + e.message); } }
   useCamera(id) {
     if (this.camera) this.camera.stop(); this.mixer.camera = null;
     const c = this.server.cameras.find((x) => x.id === id); this.cfg.camera = c ? id : null;

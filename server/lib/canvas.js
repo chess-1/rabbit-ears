@@ -60,16 +60,16 @@ class Canvas {
   sharp(im, iw, ih, x, y, w, h) {
     const box = CK.XYWHRect(x, y, w, h), k = Math.min(4, iw / w); if (k <= 1.05) { this.c.drawImageRectCubic(im, CK.XYWHRect(0, 0, iw, ih), box, 1 / 3, 1 / 3, this.color('#000')); return; }
     const n = k > 2 ? 2 : 1.5, W = Math.ceil(w * n), H = Math.ceil(h * n), t = CK.MakeSurface(W, H), p = new CK.Paint(); t.getCanvas().clear(CK.TRANSPARENT); t.getCanvas().drawImageRectOptions(im, CK.XYWHRect(0, 0, iw, ih), CK.XYWHRect(0, 0, W, H), CK.FilterMode.Linear, CK.MipmapMode.Nearest, p);
-    const i = t.makeImageSnapshot(); this.c.drawImageRectCubic(i, CK.XYWHRect(0, 0, W, H), box, 0, 0.5, this.color('#000')); i.delete(); t.delete(); p.delete();
+    const i = t.makeImageSnapshot(); this.c.drawImageRectCubic(i, CK.XYWHRect(0, 0, W, H), box, 0, 0.5, this.color('#000')); i.delete(); t.dispose(); p.delete();
   }
   // fills the whole canvas with the picture, cutting off what does not fit
   cover(bytes) {
     const im = picture(bytes), W = this.width, H = this.height, w = im.width(), h = im.height(), s = Math.max(W / w, H / h), small = im.makeCopyWithDefaultMipmaps();
     this.c.drawImageRectOptions(small, CK.XYWHRect(0, 0, w, h), CK.XYWHRect((W - w * s) / 2, (H - h * s) / 2, w * s, h * s), CK.FilterMode.Linear, CK.MipmapMode.Linear, this.color('#000')); small.delete(); im.delete();
   }
-  read() { return this.c.readPixels(0, 0, { width: this.width, height: this.height, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB }); }
+  read() { const d = this.c.readPixels(0, 0, { width: this.width, height: this.height, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB }); if (!d) throw new Error(`There was no room to draw ${this.width} by ${this.height}. The drawing engine has ${heap()} MB.`); return d; }
   jpeg(quality) { const i = this.surface.makeImageSnapshot(), b = Buffer.from(i.encodeToBytes(CK.ImageFormat.JPEG, quality)); i.delete(); return b; }
-  free() { this.paint.delete(); this.surface.delete(); }
+  free() { this.paint.delete(); this.surface.dispose(); }       // dispose, not delete: delete leaves the picture itself behind
 }
 function picture(bytes) { const i = CK.MakeImageFromEncoded(bytes); if (!i) throw new Error('Not a picture'); return i; }
 // Gets a logo ready for a dark screen: the empty edges go, it is made a sensible size, one with no see-through parts gets round corners, and a dark one a white card to stand on
@@ -86,5 +86,6 @@ function tidy(bytes) {
 // The logo as a picture of just the height a page needs, drawn down with care: a browser shrinking a very large one makes it soft
 function sized(bytes, h) { const m = markOf(bytes); try { h = Math.min(h, m.h); const w = Math.max(1, Math.round(m.w * h / m.h)), c = new Canvas(w, h); c.clear(); c.mark(m, w, 0, w, h); const i = c.surface.makeImageSnapshot(), out = Buffer.from(i.encodeToBytes(CK.ImageFormat.PNG, 100)); i.delete(); c.free(); return out; } finally { m.im.delete(); } }
 const markOf = (bytes) => { const i = picture(bytes), im = i.makeCopyWithDefaultMipmaps(), m = { im, w: i.width(), h: i.height() }; i.delete(); return m; };
+const heap = () => Math.round(CK.HEAPU8.length / 1048576);      // how much room the drawing engine has taken
 const isPicture = (bytes) => { try { picture(bytes).delete(); return true; } catch { return false; } };
-module.exports = { ready, Canvas, widthOf, isPicture, tidy, markOf, sized };
+module.exports = { ready, Canvas, widthOf, isPicture, tidy, markOf, sized, heap };
