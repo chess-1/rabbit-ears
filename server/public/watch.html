@@ -38,6 +38,10 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 .cell.hid{background:repeating-linear-gradient(135deg,#24282e 0 14px,#1e2227 14px 28px);color:#c6ccd3}.cell.hid svg,#small .lk svg{color:#ffc857}
 dialog{width:min(420px,calc(100vw - 32px));padding:28px;border:1px solid #4a515a;border-radius:10px;background:#1d2024;color:inherit}dialog::backdrop{background:#000b}#pinF{display:flex;flex-direction:column;gap:16px}#pinF .btn{flex:1}#pin{width:100%;height:76px;border:2px solid #6b7580;border-radius:8px;background:#0f1113;color:#fff;font:600 40px Barlow,sans-serif;text-align:center;letter-spacing:.6em;padding-left:.6em;-webkit-text-security:disc}#pinS{min-height:24px;color:#ffc857;font-weight:600}
 #small{display:none}
+/* other people's stations */
+#dSt{width:min(620px,calc(100vw - 32px));max-height:min(760px,calc(100dvh - 32px));padding:0;overflow:hidden}#dSt[open]{display:flex;flex-direction:column}#dSt>*{padding:0 28px}#stTop{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 28px 16px!important}#stBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}#stFoot{padding:14px 28px 20px!important;border-top:1px solid #3a4048}#stFoot a,#stOne a.plain{color:#9cc7ff}
+#stList{list-style:none;margin:0;padding:0}#stList button{display:flex;align-items:center;gap:16px;width:100%;padding:14px 0;border:0;border-top:1px solid #3a4048;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}#stList button:hover .nm b{text-decoration:underline;text-underline-offset:3px}#stList .txt{flex:1;min-width:0;overflow-wrap:anywhere}.nm{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px}.nm b{font-size:19px}.nm em{flex:none;padding:1px 6px;border:1px solid #ff9d8f;border-radius:4px;color:#ffb3a8;font-size:13px;font-style:normal;font-weight:600;line-height:1.35}
+.stl{position:relative;flex:none;display:grid;place-items:center;width:96px;height:54px;border-radius:6px;background:#0f1113;overflow:hidden;color:#8b949e}.stl img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.stl svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6}#stSay{padding:6px 0 26px}#stOne{padding-bottom:26px!important;display:flex;flex-direction:column;gap:16px}#stOne p{margin:0}#stOne .big{display:flex;align-items:center;gap:16px}#stOne .row{margin-top:6px}#stOne a.btn{display:grid;place-items:center;text-align:center;text-decoration:none}#stOne .row>*{flex:1}
 #aAbout{margin:12px 0 0;max-width:62ch;max-height:7.5em;overflow:auto;white-space:pre-line}.cell.pre{background:#0d5c63}
 /* more channels than fit: the shows scroll, the picture and the hours stay */
 @media (min-width:761px) and (min-height:620px){[data-view=guide]{overflow:hidden}[data-view=guide] main{height:100vh;height:100dvh}#guide{min-height:0}#grid{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-color:#5b646f transparent}.hours{position:sticky!important;top:0;z-index:1;background:#0f1113;box-shadow:calc(-1*var(--who) - 6px) 0 #0f1113}}
@@ -67,9 +71,10 @@ dialog{width:min(420px,calc(100vw - 32px));padding:28px;border:1px solid #4a515a
 <button class="btn" id="out" hidden>Log out</button></header>
 <div id="stage" hidden><video id="v" muted autoplay playsinline disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback noplaybackrate"></video><div id="about" hidden><div class="dim" id="aName"></div><h1 id="aNow"></h1><div id="aTimes"></div><p id="aAbout" hidden></p><div class="dim" id="aNext"></div><div class="row" style="margin-top:18px"><button class="btn main" id="back">Watch</button><button class="btn" id="unpick" hidden>Close</button></div></div></div>
 <div id="watch" hidden><button class="btn" id="toGuide">Guide</button><div class="grow" aria-live="polite"><h1 id="name"></h1><div class="dim" id="now"></div></div><div class="row" id="surf" role="group" aria-label="Channel"><button class="btn" id="chUp"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 13l6-6 6 6"/></svg>Channel up</button><button class="btn" id="chDown"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg>Channel down</button></div><button class="btn main" id="sound">Sound on</button><button class="btn" id="full">Full screen</button><button class="btn" id="relock" hidden>Lock on this device</button></div>
-<div id="guide" hidden><div class="row" style="justify-content:space-between;margin-bottom:14px"><h1>Guide</h1><div class="row"><button class="btn" id="sooner">Earlier</button><button class="btn" id="later">Later</button></div></div><div id="grid"></div><div id="small"></div><p class="dim" id="hint" style="margin:18px 0 0">Pick a show to see when it starts and ends. Pick it again, or pick a channel, to watch what is on that channel now.</p><div id="by">Powered by <img src="/logo.svg" alt="Rabbit Ears"></div></div>
+<div id="guide" hidden><div class="row" style="justify-content:space-between;margin-bottom:14px"><h1>Guide</h1><div class="row"><button class="btn" id="stOpen">Stations</button><button class="btn" id="sooner">Earlier</button><button class="btn" id="later">Later</button></div></div><div id="grid"></div><div id="small"></div><p class="dim" id="hint" style="margin:18px 0 0">Pick a show to see when it starts and ends. Pick it again, or pick a channel, to watch what is on that channel now.</p><div id="by">Powered by <img src="/logo.svg" alt="Rabbit Ears"></div></div>
 <dialog id="dPin" aria-labelledby="pinT"><form id="pinF"><h1 id="pinT"></h1><label for="pin" class="dim">Enter the 4-digit PIN. This device will remember it.</label><input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"><div id="pinS" role="status"></div><div class="row"><button type="button" class="btn" id="pinX">Cancel</button><button class="btn main">Unlock</button></div></form></dialog>
 <dialog id="dNote" aria-labelledby="noT"><div><h1 id="noT">A message for you</h1><p id="noS"></p><button class="btn main" id="noX" autofocus>OK</button></div></dialog>
+<dialog id="dSt" aria-labelledby="stT"><div id="stTop"><h1 id="stT">Stations</h1><button class="btn" id="stX">Close</button></div><div id="stBody"><ul id="stList"></ul><div id="stSay" class="dim" role="status"></div></div><div id="stOne" hidden></div><div id="stFoot"><a href="https://github.com/chess-1/rabbit-ears-stations/issues/new?template=station.yml" target="_blank" rel="noopener noreferrer">Add your station</a></div></dialog>
 <div id="lost" class="dim" role="status" hidden>Can't reach the server. Trying again.</div>
 </main>
 <script src="/hls.js"></script>
@@ -150,7 +155,7 @@ function pick(b, c, i) {
   b.onclick = (e) => { if (!c.open || i.kind === 'off' || !e.detail || was === k) open(c.id); else choose(pickOf(c, i)); }; return b;
 }
 addEventListener('keydown', (e) => {
-  if (document.body.dataset.view !== 'guide' || $('dPin').open) return; if (e.key === 'Escape' && sel) return choose(null);
+  if (document.body.dataset.view !== 'guide' || document.querySelector('dialog[open]')) return; if (e.key === 'Escape' && sel) return choose(null);
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; const all = [...document.querySelectorAll('main button')].filter((x) => x.offsetParent && !x.disabled), f = document.activeElement; e.preventDefault();
   if (!all.includes(f)) { (document.querySelector('.cell.now') || all[0]).focus(); return; }
   const r = f.getBoundingClientRect(), mid = (q) => [(q.left + q.right) / 2, (q.top + q.bottom) / 2], over = (a, b, c, d) => Math.max(0, Math.max(a, c) - Math.min(b, d)); let best, score = 1e9;
@@ -205,6 +210,24 @@ function guide(me) {
     return el('div', { className: 'chan' }, b, el('div', { className: 'shows' }, ...list));
   }));
 }
+// ---- other people's stations, from the public list. Each one is its own server with its own sign-in, so picking one goes to its page
+const TV = 'M6.500 2.500 10 6l3.500-3.500M2.500 6h15v10.500h-15z', stLogo = (s) => { const b = el('span', { className: 'stl' }), none = () => { const i = icon('camera'); i.firstChild.setAttribute('d', TV); b.replaceChildren(i); }; if (s.logo) b.append(el('img', { loading: 'lazy', src: s.logo, alt: '', onerror: none })); else none(); return b; };
+const stName = (s) => el('span', { className: 'nm' }, el('b', { textContent: s.name }), ...(s.adult ? [el('em', { textContent: '18+', title: 'For adults only' })] : []));
+function stAll() { $('stOne').hidden = true; $('stBody').hidden = $('stFoot').hidden = false; $('stT').textContent = 'Stations'; }
+function stPick(s, from) {
+  const back = () => { stAll(); from.focus(); }, go = el('a', { className: 'btn main', href: `https://${s.address}/`, rel: 'noreferrer', textContent: s.adult ? 'I\'m 18+' : 'Open station' });
+  $('stT').textContent = s.name; $('stBody').hidden = $('stFoot').hidden = true; $('stOne').hidden = false;
+  $('stOne').replaceChildren(el('div', { className: 'big' }, stLogo(s), el('div', { className: 'grow' }, ...(s.adult ? [stName({ name: 'Adults only', adult: true })] : []), el('p', { textContent: s.description }), el('p', { className: 'dim', textContent: s.address }))),
+    el('p', { textContent: 'Someone else runs this station. Sign in with an account from its owner, or request one there. Use a password you don\'t use anywhere else.' }), el('p', { className: 'dim', textContent: 'Your browser may say the connection is not private. Home stations make their own certificate, so the browser can\'t tell who runs it.' }),
+    el('div', { className: 'row' }, el('button', { className: 'btn', textContent: 'Back', onclick: back }), go)); go.focus();
+}
+async function stShow() {
+  stAll(); if (!$('dSt').open) $('dSt').showModal(); const L = $('stList'); if (!L.children.length) $('stSay').textContent = 'Getting the list';
+  try { const r = await fetch('/api/stations'); if (!r.ok) throw 0; const { stations } = await r.json(); $('stSay').textContent = stations.length ? '' : 'No stations yet. Yours could be the first.';
+    L.replaceChildren(...stations.map((s) => { const here = s.address.replace(/:443$/, '') === location.host, b = el('button', { onclick: () => here ? $('dSt').close() : stPick(s, b) }, stLogo(s), el('span', { className: 'txt' }, stName(s), el('span', { className: 'dim', textContent: here ? 'You are watching this one' : s.description }))); return el('li', {}, b); }));
+  } catch { if (!L.children.length) $('stSay').textContent = 'The list can\'t be reached right now. Try again in a minute.'; }
+}
+$('stOpen').onclick = stShow; $('stX').onclick = () => $('dSt').close();
 // outside your home there is an account: when it ends or is signed out elsewhere, back to the sign-in page
 // a message from the server, once on each device
 let noted = ''; const note = (n) => { if (!n || noted === n.id || $('dNote').open) return; noted = n.id; $('noS').textContent = n.text; $('dNote').showModal(); $('dNote').onclose = () => { fetch('/api/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: n.id }) }).catch(() => {}); }; }; $('noX').onclick = () => $('dNote').close();
