@@ -4,7 +4,7 @@ Plays up to ten channels of your videos or pictures, fades to a UniFi camera and
 
 ## Start it
 
-New here? The [Quickstart](../README.md#quickstart) has every step. From Terminal:
+New here? The [Quickstart](../README.md#quickstart) has the Mac app and every step. To run it from Terminal instead:
 
     bash ~/Downloads/rabbit-ears-main/server/start.sh
 
