@@ -23,14 +23,14 @@ const ads = new Ads({ file: path.join(dataDir, 'ads.json') }); ads.use(typeof S.
 const open = (c, more = {}) => { const ch = new Channel({ ads, ...more, cfg: c, server: S, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder: encoders.includes('h264_videotoolbox') ? 'h264_videotoolbox' : 'libx264' }); if (more.sources) channels.unshift(ch); else channels.push(ch); return ch; };
 cfg.channels.forEach((c) => open(c));
 // What people outside may see: public channels, and a preview of its own made only from those. Everything else about it is set on the Preview tab
-const isPublic = (c) => c.cfg.public === true && !c.spatial, inOuter = (c) => isPublic(c) && (S.public.pick[c.id] ?? !c.cfg.lock.on);
+const isPublic = (c) => c.cfg.public === true && !c.spatial, inOuter = (c) => isPublic(c) && (S.public.pick[c.id] ?? !(c.cfg.lock.on || c.cfg.adult));
 function runOuter() {
   const want = S.public.on && cfg.preview.clips.on && own().some(inOuter); if (want === !!outer) return; if (!want) { outer.close(); outer = null; return; }
   outer = new Channel({ cfg: Object.create(cfg.preview, { id: { value: 'outside', enumerable: true } }), sources: () => own().filter(inOuter), server: S, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder: encoders.includes('h264_videotoolbox') ? 'h264_videotoolbox' : 'libx264' }); outer.goOnAir();
 }
 const accounts = new Accounts(path.join(dataDir, 'accounts.json'));
 const night = new Night({ cfg: S.night, save }), began = Date.now();
-const inPreview = (c) => cfg.preview.clips.pick[c.id] ?? !(c.cfg.lock.on || c.spatial);           // a locked or spatial channel only if you say so
+const inPreview = (c) => cfg.preview.clips.pick[c.id] ?? !(c.cfg.lock.on || c.cfg.adult || c.spatial);           // a locked, 18+ or spatial channel only if you say so
 // music for the Preview channel, instead of the sound of the videos
 async function runMusic(list) {
   const ch = extra(), o = cfg.preview.clips.music; if (!ch) return; const m = ch.mixer; if (m.music) m.music.close(); m.music = null; if (!o.on || !o.station || ch.asleep) return;
@@ -140,7 +140,7 @@ function viewer(req, res) {
   const vision = /[?&]for=vision\b/.test(req.url);
   // an Apple TV is shared, so it can have a PIN of its own: until it is entered the app is told nothing
   const tv = /[?&]for=tv\b/.test(req.url) && S.tv.lock.on ? { ask: !mayWatch(S, S.tv, req), each: S.tv.each } : undefined;
-  if (p === '/api/guide') return send(res, 200, { server: S.name, brand: S.brand ? `/brand.png?${S.brand}&h=400` : undefined, run: RUN, now: Date.now(), tv, channels: tv && tv.ask ? [] : channels.filter((c) => vision || !c.spatial).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true, spatial: c.spatial || undefined } : { id: c.id, name: c.cfg.name, status: c.mixer.status, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] }) });
+  if (p === '/api/guide') return send(res, 200, { server: S.name, brand: S.brand ? `/brand.png?${S.brand}&h=400` : undefined, run: RUN, now: Date.now(), tv, channels: tv && tv.ask ? [] : channels.filter((c) => vision || !c.spatial).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true, spatial: c.spatial || undefined } : { id: c.id, name: c.cfg.name, status: c.mixer.status, adult: c.cfg.adult || undefined, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] }) });
   if ((m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|thumb\.jpg|s\d+\.ts)$/.exec(p))) {
     const c = byId(m[1]); if (!c) return send(res, 404, { error: 'Not found' }); if (!mayWatch(S, c.cfg, req)) return send(res, 403, { error: 'This channel is locked.' });
     if (m[2] === 'thumb.jpg') return c.thumb().then((b) => b ? (res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=10' }), res.end(b)) : send(res, 404, { error: 'Not found' }), () => send(res, 500, { error: 'No picture' }));
@@ -167,7 +167,7 @@ function viewer(req, res) {
 
 const outside = new Public({ home: address, cfg: S.public, accounts, tmp, dataDir, send, file, art, font, pub, brand: brandArt, isArt: (p) => Object.hasOwn(ART, p), hls: (res) => file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400'),
   get: (id) => id === 'preview' ? outer : own().find((c) => c.id === id && isPublic(c)), may: (c, req) => c === outer || mayWatch(S, c.cfg, req), unlock: (req, res, forget, who, may) => unlock(req, res, forget, who, (c) => isPublic(c) && may(c.id)), notice: (d) => { const n = S.public.notice; return n.on && n.text && (!n.until || Date.now() < n.until) && d.notice !== n.id ? { id: n.id, text: n.text } : undefined; },
-  guide: (req, may) => ({ server: S.name, brand: S.brand ? `/brand.png?${S.brand}&h=400` : undefined, run: RUN, now: Date.now(), channels: [...(outer && may('preview') ? [{ ...outer.guide(), id: 'preview', locked: false, open: true }] : []), ...own().filter((c) => isPublic(c) && may(c.id)).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true } : { id: c.id, name: c.cfg.name, status: c.mixer.status, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] })] }) });
+  guide: (req, may) => ({ server: S.name, brand: S.brand ? `/brand.png?${S.brand}&h=400` : undefined, run: RUN, now: Date.now(), channels: [...(outer && may('preview') ? [{ ...outer.guide(), id: 'preview', locked: false, open: true }] : []), ...own().filter((c) => isPublic(c) && may(c.id)).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true } : { id: c.id, name: c.cfg.name, status: c.mixer.status, adult: c.cfg.adult || undefined, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] })] }) });
 const sure = (ok, text) => { if (!ok) throw Object.assign(new Refuse(text), { ask: true }); };
 async function unlock(req, res, forget, who, only) {
   const b = JSON.parse(await readBody(req, 500)), c = b.channel === 'tv' ? { id: 'tv', cfg: S.tv } : byId(String(b.channel)); if (!c || only && !(c.mixer && only(c))) return send(res, 404, { error: 'That channel was removed.' });
@@ -251,7 +251,7 @@ const state = (id) => {
   const ch = own().find((c) => c.id === id) || own()[0], c = ch.cfg, m = ch.mixer, cam = ch.camera, p = ch.playlist, cur = p.item, plan = m.status === 'live' && ch.showing === 'videos' ? p.schedule(Date.now(), Date.now() + 48 * 3600e3) : [], later = new Map(), a = addresses(), here = address();
   plan.forEach((x, i) => { if (x.kind === 'video' && (i || p.wait) && !later.has(x.name)) later.set(x.name, x.start); });
   return {
-    ch: ch.id, pub: pubState(), isPublic: c.public === true, outPreview: inOuter(ch), space: c.space, ads: c.ads, adOn: !!p.ad, lock: { on: c.lock.on, hasPin: !!c.lock.hash }, upNext: p.wait && { title: p.title(p.wait.name), at: p.wait.until, from: p.wait.from }, tabs: TABS(), between: c.between, full: own().length >= MOST, only: own().length < 2, mac,
+    ch: ch.id, pub: pubState(), isPublic: c.public === true, outPreview: inOuter(ch), adult: c.adult === true, inPreview: inPreview(ch), space: c.space, ads: c.ads, adOn: !!p.ad, lock: { on: c.lock.on, hasPin: !!c.lock.hash }, upNext: p.wait && { title: p.title(p.wait.name), at: p.wait.until, from: p.wait.from }, tabs: TABS(), between: c.between, full: own().length >= MOST, only: own().length < 2, mac,
     server: { name: S.name, brand: S.brand, brandAlways: S.brandAlways, picture: H, ads: { folder: S.ads && tilde(S.ads), state: ads.state, n: ads.good.length, seconds: Math.round(ads.good.reduce((a, i) => a + i.seconds, 0)), bad: ads.items.size - ads.good.length }, web: S.web, findable: S.findable, startOnAir: S.startOnAir, autoCheck: S.autoCheck, tv: { on: S.tv.lock.on, hasPin: !!S.tv.lock.hash, each: S.tv.each }, address: here, addressAuto: !S.address, addressState: addressState(), network: a.length > 0, others: a.filter((x) => x !== here), cameras: cameras(), site: { on: S.site.on, folder: S.site.folder.replace(os.homedir() + '/', '~/'), port: S.site.port, host: new URL(here).hostname, url: siteUrl(), state: siteState(), error: siteError, storage: S.site.storage, saves: S.site.saves && fs.existsSync(S.site.saves) ? tilde(S.site.saves) : '', back: !!S.site.kept && fs.existsSync(S.site.kept), keeping, note: siteNote, helper: hasHelper(S.site.folder), helperError: site.helper ? site.helper.error : '' } }, update: updater.state(),
     name: c.name, plays: c.plays, status: m.status, program: m.program === 'videos' ? 'main' : m.program, mix: m.mix, fading: !!m.fade, fadeTo: m.fade ? (m.fade.end ? 'camera' : 'main') : null, fadeSeconds: c.fadeSeconds, notice: m.notice, onAirSeconds: Math.floor(m.onAirFrames / fps), viewers: ch.watching(), late: m.late,
     folder: ch.videoDir, shuffle: c.shuffle.on, playing: p.cur, playingTitle: p.cur && p.title(p.cur), elapsed: p.played / fps, length: cur && p.cur ? cur.seconds : 0, videos: (c.shuffle.on && later.size ? [...p.items].sort((a, b) => { const k = (x) => x.name === p.cur && !p.wait ? 0 : later.get(x.name) || 9e15; return k(a) - k(b); }) : p.items).map(({ name, seconds, bad, rate }) => ({ name, seconds, bad, rate: c.plays === 'spatial' && rate ? Math.round(rate) : undefined, title: p.title(name), named: !!c.titles[name], about: p.about(name), at: later.get(name) })),
@@ -311,6 +311,7 @@ const actions = {
   shuffle(c, { value }) { c.playlist.shuffle(value); },
   public(c, { value, sure: yes }) { if (value && c.spatial) throw new Refuse('The spatial channel only plays at home.'); if (value && c.cfg.camera) sure(yes, 'This channel has a camera. People outside your home will see it when you fade to it.'); c.cfg.public = !!value; delete S.public.pick[c.id]; runOuter(); },
   outPreview(c, { id, value }) { const x = own().find((y) => y.id === (id || c.id)); if (!x || !isPublic(x)) throw new Refuse('Make the channel public first.'); S.public.pick[x.id] = !!value; runOuter(); },
+  adult(c, { value }) { c.cfg.adult = !!value; if (value) { delete cfg.preview.clips.pick[c.id]; delete S.public.pick[c.id]; } runOuter(); },
   lockOn(c, { value }) { if (value && !c.cfg.lock.hash) throw new Refuse('Pick a 4-digit PIN first.'); c.cfg.lock.on = !!value; if (value) delete cfg.preview.clips.pick[c.id]; },
   async lockPin(c, { pin }) { pin = String(pin || '').trim(); if (!okPin(pin)) throw new Refuse('The PIN needs to be 4 digits.'); await setPin(c.cfg.lock, pin); if (!c.cfg.lock.on) delete cfg.preview.clips.pick[c.id]; c.cfg.lock.on = true; },
   lockAgain(c) { newPass(c.cfg.lock); },
@@ -338,7 +339,7 @@ const actions = {
   addChannel(c) {
     if (own().length >= MOST) throw new Refuse(`${MOST} channels is the most for now.`);
     const names = new Set(cfg.channels.map((x) => x.name)); let n = own().length + 1; while (names.has('Channel ' + n) || fs.existsSync(path.join(videoDir, 'Channel ' + n))) n++;
-    const { id, name, folder, order, hidden, titles, about, space, pictures, resume, lock, shuffle, public: p_, ...same } = structuredClone(c.cfg), made = newChannel({ ...same, name: 'Channel ' + n, folder: 'Channel ' + n });
+    const { id, name, folder, order, hidden, titles, about, space, pictures, resume, lock, shuffle, public: p_, adult, ...same } = structuredClone(c.cfg), made = newChannel({ ...same, name: 'Channel ' + n, folder: 'Channel ' + n });
     made.pictures = { ...pictures, folders: [], title: '' }; if (fs.existsSync(c.image)) fs.copyFileSync(c.image, path.join(dataDir, 'off-air-' + made.id));
     cfg.channels.push(made); return open(made).id;
   },
