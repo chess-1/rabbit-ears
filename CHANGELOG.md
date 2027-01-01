@@ -1,5 +1,9 @@
 # Changes
 
+## 0.31.0
+- Stations, on the guide: a list of other people's stations from the public list on GitHub, with their logo, what is on and 18+. Pick one to go to its own page and sign in or request access there. Add your station opens the form
+- Your Mac reads the list, so the people watching never contact GitHub for it
+
 ## 0.30.0
 - 18+: a switch in each channel's settings for channels that are for adults only. The guide shows 18+ beside the channel name, also while it is locked. Clips of it stay off Channel Previews, inside and outside, unless you tick it there. It is a label: use a PIN to keep children out
 
