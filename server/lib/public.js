@@ -102,4 +102,4 @@ class Public {
   away(nonce) { const on = !!this.cfg.on && this.state_ === 'on', me = this.identity, o = { on, port: this.cfg.port, hosts: on ? this.hosts : [] }; if (me && /^[0-9a-f]{32,64}$/.test(nonce || '')) { o.key = me.raw; o.sig = crypto.sign('sha256', Buffer.from('Rabbit Ears, this is home: ' + nonce), me.key).toString('base64'); } return o; }
   state() { const { on, port, how, name, quality } = this.cfg; return { on, port, how, name, quality, state: this.state_, error: this.error, url: on ? this.url : '', ip: this.ip, reach: this.reach, at: this.ipAt || 0, code: on && this.identity ? this.identity.code : '' }; }
 }
-module.exports = { Public };
+module.exports = { device, Public };
