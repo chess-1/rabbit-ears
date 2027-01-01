@@ -1,5 +1,8 @@
 # Changes
 
+## 0.34.0
+- Turn off web viewing, in Server settings: only the Rabbit Ears apps work, at home and from outside. Web browsers see a page that says to use the app. This also helps protect your videos, because the newest apps go black when someone records or shares the screen. Update the apps on every device before you turn it on
+
 ## 0.33.0
 - More than one commercial break in a long wait: pick how long Up next shows before the commercials play again, from 1 to 15 minutes, in the channel's settings. It starts at 5 minutes. Pick The rest for one break only, as before. The next video still starts on time
 
