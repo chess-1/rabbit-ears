@@ -2,8 +2,8 @@
 const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), os = require('os');
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
-const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics, setBrand, setAlways } = require('./lib/graphics'), { isPicture, tidy, sized } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Accounts, No } = require('./lib/accounts'), { Public } = require('./lib/public'), { Night, info: macInfo, lockSettings } = require('./lib/night');
-const app = require('./lib/apponly'), { Stations } = require('./lib/stations'), { Ads } = require('./lib/ads'), { Health } = require('./lib/health'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
+const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics, setBrand, setAlways } = require('./lib/graphics'), { isPicture, tidy, sized } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Accounts, No } = require('./lib/accounts'), { Public, device: deviceOf } = require('./lib/public'), { Night, info: macInfo, lockSettings } = require('./lib/night');
+const app = require('./lib/apponly'), { Stations } = require('./lib/stations'), { Ads } = require('./lib/ads'), sealed = require('./lib/sealed'), { Health } = require('./lib/health'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
@@ -60,11 +60,11 @@ function addresses() {
   return Object.entries(os.networkInterfaces()).filter(([n]) => !/^(utun|ipsec|ppp|bridge|vmnet|vnic|docker|awdl|llw|tun|tap|cscotun)/.test(n)).flatMap(([n, l]) => l.filter((i) => i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')).map((i) => [rank(n), i.address])).sort((a, b) => a[0] - b[0]).map(([, a]) => `http://${a}:${port}`);
 }
 // The address people are given: found by itself, or one you typed. Either way it is opened now and then to see that it answers.
-const RUN = crypto.randomUUID(); let port = WATCH, watch, checked = { url: '', at: 0, state: 'checking' };
+const RUN = crypto.randomUUID(), SELF = crypto.randomBytes(24).toString('hex'); let port = WATCH, watch, checked = { url: '', at: 0, state: 'checking' };
 const address = () => S.address || addresses()[0] || `http://localhost:${port}`;
 async function checkAddress() {
   const url = address(); if (checked.url !== url) checked = { url, at: Date.now(), state: 'checking' }; else checked.at = Date.now();
-  let ok = false; try { const r = await fetch(url + '/api/guide', { headers: { cookie: 're_app=' + app.pass(S) }, signal: AbortSignal.timeout(3000), redirect: 'error' }); ok = (await r.json()).run === RUN; } catch {}
+  let ok = false; try { const r = await fetch(url + '/api/guide', { headers: { cookie: 're_self=' + SELF }, signal: AbortSignal.timeout(3000), redirect: 'error' }); ok = (await r.json()).run === RUN; } catch {}
   if (checked.url === url) checked.state = ok ? 'ok' : 'bad';
 }
 const addressState = () => { if (checked.url !== address() || Date.now() - checked.at > 10000) checkAddress(); return checked.state; };
@@ -131,34 +131,53 @@ async function stream(c, res) {
   if (cold) console.log(`${new Date().toLocaleString('en-US')}  a resting channel was ready in ${((Date.now() - t) / 1000).toFixed(1)} s`); if (!gone) file(res, f, 'application/vnd.apple.mpegurl', 'no-store');
 }
 const others = new Stations();      // other people's, from the list on GitHub
+const crumb = (req, name) => { for (const p of String(req.headers.cookie || '').split(';')) { const i = p.indexOf('='); if (p.slice(0, i).trim() === name) return p.slice(i + 1).trim(); } return ''; };
+// Signing in at home, with the same accounts as outside. The pass is one that only works here
+const keepIn = (v, age) => `re_me=${v}; Path=/; Max-Age=${age}; HttpOnly; SameSite=Lax`;
+async function door(req, res, p) {
+  const o = req.headers.origin; if (o && o !== 'http://' + req.headers.host || !/^application\/json\b/.test(req.headers['content-type'] || '')) return send(res, 403, { error: 'Not allowed' });
+  const pass = crumb(req, 're_me'); if (p === '/api/logout') { if (accounts.check(pass, true)) accounts.leave(pass); res.setHeader('Set-Cookie', keepIn('', 0)); return send(res, 200, { ok: true }); }
+  let j; try { j = JSON.parse(await readBody(req, 5000)); } catch {} const from = req.socket.remoteAddress, device = deviceOf(req.headers['user-agent']), b = p === '/api/swap' ? j || {} : sealed.open(j); if (!b) return send(res, 400, { error: 'That took too long. Try again.' });
+  if (p === '/api/request') { if (S.public.ask === false) return send(res, 403, { error: 'Requests are turned off.' }); try { await accounts.request({ ...b, from }); } catch (e) { if (!(e instanceof No)) throw e; return send(res, e.code === 429 ? 429 : 400, { error: e.message }); } return send(res, 200, { ok: true }); }
+  const r = p === '/api/login' ? await accounts.login({ user: String(b.user ?? ''), word: String(b.word ?? ''), from, device, home: true }) : accounts.swap({ ticket: b.ticket, id: b.id, from, home: true }); if (r.token) res.setHeader('Set-Cookie', keepIn(r.token, 60 * 86400)); const { code, token, ...more } = r; send(res, code, more);
+}
 async function prove(req, res) { let b; try { b = JSON.parse(await readBody(req, 1000)); } catch {} const c = app.prove(S, b); if (!c) return send(res, 403, app.NO); res.setHeader('Set-Cookie', c); send(res, 200, { ok: true }); }
 // ---- what viewers can reach: the page, the guide and the streams, nothing else
 function viewer(req, res) {
   const p = req.url.split('?')[0]; let m;
-  if (req.method === 'POST' && (p === '/api/unlock' || p === '/api/lock')) return void unlock(req, res, p === '/api/lock').catch(() => { if (!res.headersSent) send(res, 400, { error: 'Try again.' }); });
+  if (req.method === 'POST' && ['/api/login', '/api/swap', '/api/request', '/api/logout'].includes(p)) { if (!S.homeAuth) return send(res, 404, { error: 'Not found' }); return void door(req, res, p).catch((e) => { if (!res.headersSent) send(res, e.code === 429 ? 429 : 500, { error: e.code === 429 ? e.message : 'Try again.' }); }); }
+  if (req.method === 'POST' && (p === '/api/unlock' || p === '/api/lock')) { const w = S.homeAuth && accounts.check(crumb(req, 're_me'), true); if (S.homeAuth && !w) return send(res, 401, { error: 'Sign in first.', login: true, home: true }); return void unlock(req, res, p === '/api/lock', undefined, w ? (c) => c.id === 'tv' || !!c.mixer && accounts.mayHome(w.a, c.id, isPublic(c)) : undefined).catch(() => { if (!res.headersSent) send(res, 400, { error: 'Try again.' }); }); }
   if (req.method === 'POST' && p === '/api/prove') return void prove(req, res).catch(() => { if (!res.headersSent) send(res, 400, { error: 'Try again.' }); });
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Watching only' });
   if (p === '/api/app') return send(res, 200, { n: app.word() });
+  const self = crumb(req, 're_self') === SELF;              // this server, looking at its own address
   // only the apps: a browser gets a page that says so, and nothing else
-  if (S.appOnly && !app.ok(S, req)) { if (p === '/') return file(res, pub('app-only.html'), 'text/html; charset=utf-8'); if (!(p === '/api/away' || Object.hasOwn(ART, p) || p.startsWith('/font/'))) return send(res, 403, app.NO); if (Object.hasOwn(ART, p)) return art(res, p); if (p.startsWith('/font/')) return font(res, p.slice(6)); }
+  if (S.appOnly && !self && !app.ok(S, req)) { if (p === '/') return file(res, pub('app-only.html'), 'text/html; charset=utf-8'); if (!(p === '/api/away' || Object.hasOwn(ART, p) || p.startsWith('/font/'))) return send(res, 403, app.NO); if (Object.hasOwn(ART, p)) return art(res, p); if (p.startsWith('/font/')) return font(res, p.slice(6)); }
+  // signing in at home, when you ask for it: until then there is the sign-in page and nothing else
+  const me = S.homeAuth && !self ? accounts.check(crumb(req, 're_me'), true) : null, shut = S.homeAuth && !self && !me, sees = (c) => !S.homeAuth || self || !!me && (c.preview || c === outer ? accounts.may(me.a, 'preview') : accounts.mayHome(me.a, c.id, isPublic(c)));
+  // the preview has clips of every channel in it, so someone who may not watch them all gets the one that is made for outside
+  const from = (id) => { let c = byId(id); if (c && c.preview && me && !me.a.all) c = outer; return c && sees(c) ? c : undefined; };
+  if (p === '/api/up') return send(res, 200, { up: RUN, ask: S.public.ask !== false, home: true, login: S.homeAuth }); if (p === '/api/key') return send(res, 200, sealed.give()); if (p === '/nacl.js') return file(res, pub('nacl.js'), 'text/javascript', 'max-age=86400');
+  if (shut) { if (p === '/' && S.web) return file(res, pub('login.html'), 'text/html; charset=utf-8'); if (p === '/brand.png') return brandArt(res, req); if (Object.hasOwn(ART, p)) return art(res, p); if (p.startsWith('/font/')) return font(res, p.slice(6)); if (p !== '/api/away' && p !== '/') return send(res, 401, { error: 'Sign in first.', login: true, home: true }); }
   // a locked channel gives its name and nothing else until this device has entered the PIN
   // spatial channels are only for the Vision Pro app, so nothing else is told about them
   const vision = /[?&]for=vision\b/.test(req.url);
   // an Apple TV is shared, so it can have a PIN of its own: until it is entered the app is told nothing
   const tv = /[?&]for=tv\b/.test(req.url) && S.tv.lock.on ? { ask: !mayWatch(S, S.tv, req), each: S.tv.each } : undefined;
-  if (p === '/api/guide') return send(res, 200, { server: S.name, brand: S.brand ? `/brand.png?${S.brand}&h=400` : undefined, run: RUN, now: Date.now(), tv, channels: tv && tv.ask ? [] : channels.filter((c) => vision || !c.spatial).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true, spatial: c.spatial || undefined } : { id: c.id, name: c.cfg.name, status: c.mixer.status, adult: c.cfg.adult || undefined, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] }) });
+  if (p === '/api/guide') return send(res, 200, { server: S.name, brand: S.brand ? `/brand.png?${S.brand}&h=400` : undefined, run: RUN, now: Date.now(), tv, me: me ? { name: me.a.name, until: me.a.until || undefined } : undefined, channels: tv && tv.ask ? [] : channels.map((c) => c.preview ? from(c.id) : sees(c) ? c : undefined).filter((c) => c && (vision || !c.spatial)).map((c) => c === outer ? { ...c.guide(), id: 'preview', locked: false, open: true } : mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true, spatial: c.spatial || undefined } : { id: c.id, name: c.cfg.name, status: c.mixer.status, adult: c.cfg.adult || undefined, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] }) });
+  const on = (c) => { if (me) { me.d.ch = c === outer ? 'outside' : c.id; me.d.at = Date.now(); } };
   if ((m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|thumb\.jpg|s\d+\.ts)$/.exec(p))) {
-    const c = byId(m[1]); if (!c) return send(res, 404, { error: 'Not found' }); if (!mayWatch(S, c.cfg, req)) return send(res, 403, { error: 'This channel is locked.' });
+    const c = from(m[1]); if (!c) return send(res, 404, { error: 'Not found' }); if (c !== outer && !mayWatch(S, c.cfg, req)) return send(res, 403, { error: 'This channel is locked.' });
     if (m[2] === 'thumb.jpg') return c.thumb().then((b) => b ? (res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=10' }), res.end(b)) : send(res, 404, { error: 'Not found' }), () => send(res, 500, { error: 'No picture' }));
     if (c.spatial && m[2] !== 'thumb.jpg') return send(res, 404, { error: 'This channel is for Apple Vision Pro.' });
-    if (m[2] === 'live.m3u8') { c.viewers.set(req.socket.remoteAddress + (req.headers['user-agent'] || ''), Date.now()); return stream(c, res); }
+    if (m[2] === 'live.m3u8') { on(c); c.viewers.set(req.socket.remoteAddress + (req.headers['user-agent'] || ''), Date.now()); return stream(c, res); }
     return file(res, path.join(c.dir, m[2]), 'video/mp2t', 'private, max-age=60');
   }
-  if ((m = /^\/api\/ready\/([a-z0-9]+)$/.exec(p))) { const c = byId(m[1]); if (c && c.mixer.status === 'live' && mayWatch(S, c.cfg, req)) c.touch(); return send(res, 200, { ok: true }); }
+  if ((m = /^\/api\/ready\/([a-z0-9]+)$/.exec(p))) { const c = from(m[1]); if (c && c.mixer.status === 'live' && (c === outer || mayWatch(S, c.cfg, req))) c.touch(); return send(res, 200, { ok: true }); }
   if ((m = /^\/ch\/([a-z0-9]+)\/(playing|off\.mp4|v\/([0-9a-f]{16})\.[a-z0-9]{2,5})$/.exec(p))) {
-    const c = byId(m[1]); if (!c || !c.spatial) return send(res, 404, { error: 'Not found' }); if (!mayWatch(S, c.cfg, req)) return send(res, 403, { error: 'This channel is locked.' });
+    const c = from(m[1]); if (!c || !c.spatial) return send(res, 404, { error: 'Not found' }); if (!mayWatch(S, c.cfg, req)) return send(res, 403, { error: 'This channel is locked.' });
     if (m[2] === 'off.mp4') return void c.offClip().then((f) => f ? original(req, res, f) : send(res, 404, { error: 'Not found' }));
-    if (m[2] === 'playing') { c.viewers.set(req.socket.remoteAddress + (req.headers['user-agent'] || ''), Date.now()); const o = c.playing(); if (o.video) { o.video.url = `/ch/${c.id}/v/${keyOf(o.video.name)}${path.extname(o.video.name).toLowerCase()}`; delete o.video.name; } else if (c.mixer.off) { c.offClip(); o.off = `/ch/${c.id}/off.mp4?${c.offKey}`; } return send(res, 200, o); }
+    if (m[2] === 'playing') { on(c); c.viewers.set(req.socket.remoteAddress + (req.headers['user-agent'] || ''), Date.now()); const o = c.playing(); if (o.video) { o.video.url = `/ch/${c.id}/v/${keyOf(o.video.name)}${path.extname(o.video.name).toLowerCase()}`; delete o.video.name; } else if (c.mixer.off) { c.offClip(); o.off = `/ch/${c.id}/off.mp4?${c.offKey}`; } return send(res, 200, o); }
     const i = c.playlist.items.find((x) => keyOf(x.name) === m[3]); return i ? original(req, res, path.join(c.videoDir, i.name)) : send(res, 404, { error: 'Not found' });
   }
   if (p === '/api/away') return send(res, 200, outside.away((/[?&]n=([0-9a-f]+)/.exec(req.url) || [])[1]));      // for the apps at home: how to get here from outside
@@ -173,11 +192,11 @@ function viewer(req, res) {
 }
 
 const outside = new Public({ S, stations: others, home: address, cfg: S.public, accounts, tmp, dataDir, send, file, art, font, pub, brand: brandArt, isArt: (p) => Object.hasOwn(ART, p), hls: (res) => file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400'),
-  get: (id) => id === 'preview' ? outer : own().find((c) => c.id === id && isPublic(c)), may: (c, req) => c === outer || mayWatch(S, c.cfg, req), unlock: (req, res, forget, who, may) => unlock(req, res, forget, who, (c) => isPublic(c) && may(c.id)), notice: (d) => { const n = S.public.notice; return n.on && n.text && (!n.until || Date.now() < n.until) && d.notice !== n.id ? { id: n.id, text: n.text } : undefined; },
+  get: (id) => id === 'preview' ? outer : own().find((c) => c.id === id && isPublic(c)), may: (c, req) => c === outer || mayWatch(S, c.cfg, req), unlock: (req, res, forget, who, may) => unlock(req, res, forget, who, (c) => !!c.mixer && isPublic(c) && may(c.id)), notice: (d) => { const n = S.public.notice; return n.on && n.text && (!n.until || Date.now() < n.until) && d.notice !== n.id ? { id: n.id, text: n.text } : undefined; },
   guide: (req, may) => ({ server: S.name, brand: S.brand ? `/brand.png?${S.brand}&h=400` : undefined, run: RUN, now: Date.now(), channels: [...(outer && may('preview') ? [{ ...outer.guide(), id: 'preview', locked: false, open: true }] : []), ...own().filter((c) => isPublic(c) && may(c.id)).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true } : { id: c.id, name: c.cfg.name, status: c.mixer.status, adult: c.cfg.adult || undefined, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] })] }) });
 const sure = (ok, text) => { if (!ok) throw Object.assign(new Refuse(text), { ask: true }); };
 async function unlock(req, res, forget, who, only) {
-  const b = JSON.parse(await readBody(req, 500)), c = b.channel === 'tv' ? { id: 'tv', cfg: S.tv } : byId(String(b.channel)); if (!c || only && !(c.mixer && only(c))) return send(res, 404, { error: 'That channel was removed.' });
+  const b = JSON.parse(await readBody(req, 500)), c = b.channel === 'tv' ? { id: 'tv', cfg: S.tv } : byId(String(b.channel)); if (!c || only && !only(c)) return send(res, 404, { error: 'That channel was removed.' });
   const keep = (v, age) => res.setHeader('Set-Cookie', `re_${c.id}=${v}; Path=/;${age === null ? '' : ` Max-Age=${age};`} HttpOnly; SameSite=Lax`);
   if (forget) { keep('', 0); return send(res, 200, { ok: true }); }
   if (!c.cfg.lock.on) return send(res, 200, { ok: true });
@@ -205,7 +224,7 @@ const updater = new Updater({ cfg: S, dataDir, onRestart() { cfg.resume = Object
 setTimeout(() => { if (S.autoCheck) updater.check(); }, 30000); setInterval(() => { if (S.autoCheck) updater.check(); }, 24 * 3600e3);
 
 // ---- the control room: only answers on this Mac
-const pubState = () => ({ ...outside.state(), people: accounts.list.length, requests: accounts.asked.length, ask: S.public.ask, notice: { ...S.public.notice, over: !!S.public.notice.until && Date.now() > S.public.notice.until }, from: own().map((c) => ({ id: c.id, public: isPublic(c), on: inOuter(c) })) });
+const pubState = () => ({ ...outside.state(), people: accounts.list.length, requests: accounts.asked.length, ask: S.public.ask, homeAuth: S.homeAuth === true, notice: { ...S.public.notice, over: !!S.public.notice.until && Date.now() > S.public.notice.until }, from: own().map((c) => ({ id: c.id, public: isPublic(c), on: inOuter(c) })) });
 const TABS = () => [{ id: 'home', name: 'Home', status: '', fixed: true }, { id: 'preview', name: 'Channel Previews', status: cfg.preview.clips.on ? 'live' : 'off', preview: true, fixed: true }, ...own().map((x) => ({ id: x.id, name: x.cfg.name, status: x.mixer.status, locked: x.cfg.lock.on }))];
 // skipped pictures over the last ten minutes, one count a minute
 const lates = []; let lateWas = 0; setInterval(() => { const n = channels.reduce((a, c) => a + c.mixer.late, 0); lates.push(Math.max(0, n - lateWas)); lateWas = n; if (lates.length > 10) lates.shift(); }, 60000).unref();
@@ -234,8 +253,8 @@ function overview() {
   if (S.web && st === 'bad') say('The web address is not answering.', here, { go: 'server' }, 'Server settings'); if (free !== null && free < 10e9) say('The disk is nearly full.', `${gb(free)} GB free.`); if (late > 300) say('This Mac is not keeping up.', `${late.toLocaleString('en-US')} pictures skipped in ten minutes. Stop a channel or close other apps.`);
   const u = updater.state();
   // people with an account: who is signed in, on what, and what they have on
-  const who = accounts.list.flatMap((a) => a.devices.filter(() => !accounts.why(a)).map((d) => { const on = accounts.on(d), c = on === 'outside' ? null : on && byId(on), g = on && (c || outer) && (c || outer).guide().items[0]; return { name: a.name, user: a.user, device: d.name, used: d.used, ch: on === 'outside' ? 'preview' : c ? c.id : '', on: on === 'outside' ? 'Channel Previews' : c ? plainName(c) : '', title: S.hide || !g ? '' : g.kind === 'preview' ? g.now || '' : g.title }; })).sort((a, b) => !!b.on - !!a.on || b.used - a.used);
-  for (const r of rows) r.out = who.filter((x) => x.ch === r.id).length;
+  const who = accounts.list.flatMap((a) => a.devices.filter(() => !accounts.why(a)).map((d) => { const on = accounts.on(d), c = on === 'outside' ? null : on && byId(on), g = on && (c || outer) && (c || outer).guide().items[0]; return { name: a.name, user: a.user, device: d.name + (d.home ? ', at home' : ''), home: !!d.home, used: d.used, ch: on === 'outside' ? 'preview' : c ? c.id : '', on: on === 'outside' ? 'Channel Previews' : c ? plainName(c) : '', title: S.hide || !g ? '' : g.kind === 'preview' ? g.now || '' : g.title }; })).sort((a, b) => !!b.on - !!a.on || b.used - a.used);
+  for (const r of rows) r.out = who.filter((x) => x.ch === r.id && !x.home).length;
   return { rows, problems, who, inside: rows.reduce((a, r) => a + r.viewers, 0), outside: rows.reduce((a, r) => a + r.out, 0), accounts: accounts.list.length, hide: S.hide, on: own().filter((c) => c.mixer.status === 'live').length, of: own().length, screens: { mac, lock: macInfo.lock, ...S.night },
     facts: [{ id: 'web', name: 'Watch at ' + here.replace(/^https?:\/\//, ''), text: S.appOnly ? 'Only the app can watch, not web browsers' : !S.web ? 'Turned off' : st === 'bad' ? 'Not answering' : `Working, ${((n) => n === 1 ? '1 watching' : n + ' watching')(rows.reduce((a, r) => a + r.viewers + r.out, 0))}`, ok: (S.appOnly || S.web) && st !== 'bad' },
       ...(outside.known() ? [{ id: 'ip', name: outside.ip, text: 'Your public IP address', ok: true }] : []),
@@ -373,7 +392,7 @@ const actions = {
   },
   async acctAdd(c, b) { await accounts.add(b); }, acctEdit(c, { id, name, user, email }) { accounts.edit(id, { name, user, email }); }, async acctWord(c, { id, word }) { await accounts.word(id, word); }, acctTime(c, { id, days }) { accounts.time(id, days); }, acctMost(c, { id, value }) { accounts.limit(id, value); },
   acctOff(c, { id, value }) { accounts.off(id, value); }, acctSignOut(c, { id, device }) { accounts.signOut(id, device); }, acctRemove(c, { id }) { accounts.remove(id); },
-  acctPick(c, { id, channels, preview }) { accounts.pick(id, { channels, preview }); }, acctApprove(c, b) { accounts.approve(b.id, b); }, acctDecline(c, { id }) { accounts.decline(id); }, acctOutAll() { accounts.outAll(); }, acctAsk(c, { value }) { S.public.ask = !!value; },
+  acctPick(c, { id, channels, preview, all }) { accounts.pick(id, { channels, preview, all }); }, acctApprove(c, b) { accounts.approve(b.id, b); }, acctDecline(c, { id }) { accounts.decline(id); }, acctOutAll() { accounts.outAll(); }, acctAsk(c, { value }) { S.public.ask = !!value; },
   // a message everyone outside sees once, the next time they open it
   acctNotice(c, { on, text, hours }) { const n = S.public.notice; if (!on) { n.on = false; return; } const t = String(text ?? '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ').trim().slice(0, 600); if (!t) throw new Refuse('Type the message first.'); const h = pick(hours, [0, 4, 24, 72, 168]); Object.assign(n, { on: true, text: t, id: Date.now().toString(36), until: h ? Date.now() + h * 3600e3 : 0 }); },
   picture(c, { value }) { const h = pick(value, [720, 1080]); S.picture = 'mine'; if (h === H) { S.height = h; return; } S.height = h; cfg.resume = Object.fromEntries(channels.map((x) => [x.id, x.resume()])); setTimeout(() => { save(); quit(75); }, 400); },
@@ -418,7 +437,8 @@ const actions = {
   tvOn(c, { value }) { if (value && !S.tv.lock.hash) throw new Refuse('Pick a 4-digit PIN first.'); S.tv.lock.on = !!value; },
   async tvPin(c, { pin }) { pin = String(pin || '').trim(); if (!okPin(pin)) throw new Refuse('The PIN needs to be 4 digits.'); await setPin(S.tv.lock, pin); S.tv.lock.on = true; },
   tvEach(c, { value }) { if (S.tv.each !== !!value) newPass(S.tv.lock); S.tv.each = !!value; }, tvAgain() { newPass(S.tv.lock); },
-  web(c, { value }) { S.web = !!value; }, appOnly(c, { value }) { S.appOnly = !!value; }, findable(c, { value }) { S.findable = !!value; announce(); }, startOnAir(c, { value }) { S.startOnAir = !!value; }, autoCheck(c, { value }) { S.autoCheck = !!value; },
+  web(c, { value }) { S.web = !!value; }, homeAuth(c, { value }) { if (value && !accounts.list.some((a) => !accounts.why(a))) throw new Refuse('Add an account for yourself first, or nobody could watch.'); S.homeAuth = !!value; },
+  appOnly(c, { value }) { S.appOnly = !!value; }, findable(c, { value }) { S.findable = !!value; announce(); }, startOnAir(c, { value }) { S.startOnAir = !!value; }, autoCheck(c, { value }) { S.autoCheck = !!value; },
   async updateCheck() { await updater.check(); if (updater.found && own().every((x) => x.mixer.status === 'off')) updater.install(); },
   updateInstall() { if (!updater.found) throw new Refuse('Check for updates first.'); updater.install(); },
   updateFrom(c, { repo, token }) {
@@ -431,7 +451,7 @@ const actions = {
 };
 // what can be pressed while the Preview tab is open: its own settings and the server's
 const TEXT = ['between', 'messageOn', 'speed', 'messageAdd', 'messageUse', 'messageRemove', 'tickerOn', 'tickerSpeed', 'sport', 'sportMove', 'lacrosse'];                            // the preview channel has its own message and ticker
-const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'reset', 'hide', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'brandOff', 'brandAlways', 'adsFolder', 'adsPick', 'adsOff', 'publicOn', 'publicSet', 'outPreview', 'acctAdd', 'acctEdit', 'acctWord', 'acctTime', 'acctMost', 'acctOff', 'acctSignOut', 'acctRemove', 'acctPick', 'acctApprove', 'acctDecline', 'acctOutAll', 'acctAsk', 'acctNotice', 'picture', 'address', 'siteOn', 'siteStorage', 'siteExport', 'siteImport', 'siteImportNo', 'siteBack', 'sitePort', 'siteFolder', 'sitePick', 'web', 'appOnly', 'tvOn', 'tvPin', 'tvEach', 'tvAgain', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
+const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'reset', 'hide', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'brandOff', 'brandAlways', 'adsFolder', 'adsPick', 'adsOff', 'publicOn', 'publicSet', 'outPreview', 'acctAdd', 'acctEdit', 'acctWord', 'acctTime', 'acctMost', 'acctOff', 'acctSignOut', 'acctRemove', 'acctPick', 'acctApprove', 'acctDecline', 'acctOutAll', 'acctAsk', 'acctNotice', 'picture', 'address', 'siteOn', 'siteStorage', 'siteExport', 'siteImport', 'siteImportNo', 'siteBack', 'sitePort', 'siteFolder', 'sitePick', 'web', 'appOnly', 'homeAuth', 'tvOn', 'tvPin', 'tvEach', 'tvAgain', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
  // How hard the Mac is working, in the log now and then
 function load() {
   const on = channels.filter((c) => c.mixer.status !== 'off'), up = channels.filter((c) => !c.asleep).length, late = channels.reduce((a, c) => a + c.mixer.late, 0), cpu = process.cpuUsage(load.was), secs = (Date.now() - load.at) / 1000, own_ = (cpu.user + cpu.system) / 1e4 / secs; load.was = process.cpuUsage(); load.at = Date.now();

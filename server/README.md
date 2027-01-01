@@ -30,6 +30,7 @@ If you have the Mac app, the control room is the app window instead. Closing the
 - **Public access:** Server settings > Public access lets people with an account watch your public channels from outside. Forward the port it shows to this Mac on your router. Turn on Public channel for each channel to share.
 - **Turn off web viewing:** the first thing in Server settings. Only the Rabbit Ears apps work, at home and from outside. The apps prove what they are with a signature that a browser can't make. Update the apps on every device first.
 - **Accounts:** a page of its own. Make an account for each person, approve requests, and pick which channels each one sees.
+- **Signing in at home:** Accounts > Ask people to sign in at home too. The same accounts work, and each person sees only the channels you pick. Tick Every channel at home for yourself first. Passwords are scrambled on the way, but the rest of the traffic at home is not encrypted. The local website is not part of this.
 - **Stations:** at the top right of the guide, other people's stations from the [public list](https://github.com/chess-1/rabbit-ears-stations). [Add yours](../README.md#add-your-server).
 - **Watch:** the address in Server settings, on any device on your network. It opens to the guide.
 
