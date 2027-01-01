@@ -4,6 +4,11 @@
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
 const { FFMPEG } = require('./decoder');
 
+// The Mac's video chip makes the streams, but other programs use it too, and now and then it stops answering. Then the processor does it for ten minutes:
+// that always answers, and going straight back to a busy chip only hangs again. Every channel shares the chip, so they share this too.
+const REST = +process.env.CHIP_REST || 600000;
+const chip = { until: 0, hung() { this.until = Date.now() + REST; }, pick(encoder) { return encoder === 'h264_videotoolbox' && Date.now() < this.until ? 'libx264' : encoder; } };
+
 class Mixer {
   constructor({ W, H, fps, main, graphics, cfg, dir, encoder }) {
     Object.assign(this, { W, H, fps, main, graphics, cfg, dir, encoder });
@@ -15,8 +20,8 @@ class Mixer {
   }
   // again: carrying on after it stopped or hung. The players are told that a new piece begins
   startEncoder(again) {
-    const { W, H, fps, dir } = this, big = H > 720;
-    const v = this.encoder === 'h264_videotoolbox'
+    const { W, H, fps, dir } = this, big = H > 720, by = this.by = chip.pick(this.encoder);
+    const v = by === 'h264_videotoolbox'
       ? ['-c:v', 'h264_videotoolbox', '-realtime', '1', '-allow_sw', '1', '-profile:v', 'high', '-b:v', big ? '8M' : '5M']
       : ['-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-b:v', big ? '8M' : '4M', '-maxrate', big ? '9M' : '5M', '-bufsize', '8M'];
     const args = ['-hide_banner', '-loglevel', 'error', '-nostdin',
@@ -70,7 +75,7 @@ class Mixer {
     }                                                                  // paused looks the same as off air to viewers, and picks up where it was
     if (!frame) return;
     if (this.warm) { this.warm = 0; if (this.back) { this.n -= this.back; this.burst = performance.now() + 2500; } }
-    if (this.waiting > this.fps && this.t - this.fed > this.fps * 4) { console.error('The encoder hung, starting it again.'); const p = this.enc, v = this.into; this.startEncoder(true); try { p.kill('SIGKILL'); v.destroy(); } catch {} return; }
+    if (this.waiting > this.fps && this.t - this.fed > this.fps * 4) { const was = this.by; if (was === 'h264_videotoolbox') chip.hung(); console.error(`${new Date().toLocaleString('en-US')}  The encoder hung, starting it again${was === 'h264_videotoolbox' ? ' without the video chip' : ''}.`); const p = this.enc, v = this.into; this.startEncoder(true); try { p.kill('SIGKILL'); v.destroy(); } catch {} return; }
     if (this.waiting > this.fps) { this.late++; return; }               // encoder is behind: skip picture and sound together
     const out = this.pool.pop() || Buffer.allocUnsafe(this.frameBytes);
     frame.copy(out);
@@ -139,4 +144,4 @@ function shrink(f, W, H, w = 320, h = 180) {
     for (let p = 0; p < 2; p++) for (let y = 0; y < h / 2; y++) for (let x = 0, r = W * H * (1 + p / 4) + y * s * W / 2; x < w / 2; x++) o[k++] = f[r + x * s];
     return o;
 }
-module.exports = { Mixer, shrink };
+module.exports = { Mixer, shrink, chip };
