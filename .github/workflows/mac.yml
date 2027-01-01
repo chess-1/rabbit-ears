@@ -1,12 +1,9 @@
 name: Mac app
 # Builds the app for Apple silicon and for Intel, installs the Intel one, plays something, and puts both on the Releases page.
 # Both are made on an Intel Mac: GitHub is often out of Apple silicon ones, and a build that waits for one is cancelled.
-# It starts when the version number changes. That file is always sent last, so everything else is there by then.
+# Only when asked, with Run workflow. An installed app gets new versions with Check for updates, so a new one is only needed now and then, or when mac/ changes.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['server/package.json']
 permissions:
   contents: read
 concurrency:
@@ -61,7 +58,7 @@ jobs:
           v="$(node -p "require('./server/package.json').version")"; echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
           {
             echo "**Apple silicon (M1 or newer):** Rabbit-Ears.dmg"; echo "**Intel:** Rabbit-Ears-Intel.dmg"; echo
-            echo "How to install it is in the [Quickstart](https://github.com/$GH_REPO#quickstart)."; echo; echo "## What is new"
+            echo "How to install it is in the [Quickstart](https://github.com/$GH_REPO#quickstart). Once it is open, press Check for updates in Server settings to get the newest version."; echo; echo "## What is new"
             awk -v h="## $v" '$0 == h { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md
             echo; echo "The app includes [Node.js](https://github.com/nodejs/node) and [FFmpeg](https://ffmpeg.org/download.html) (GPL, built by [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)). Their licenses are inside the app."
             echo; echo "SHA-256:"; echo '```'; (cd dmg && sha256sum *.dmg); echo '```'
