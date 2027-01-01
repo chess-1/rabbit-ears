@@ -1,5 +1,8 @@
 # Changes
 
+## 0.31.1
+- Stations is at the top right of the guide page, beside Log out
+
 ## 0.31.0
 - Stations, on the guide: a list of other people's stations from the public list on GitHub, with their logo, what is on and 18+. Pick one to go to its own page and sign in or request access there. Add your station opens the form
 - Your Mac reads the list, so the people watching never contact GitHub for it
