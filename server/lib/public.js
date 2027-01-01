@@ -2,7 +2,7 @@
 // Watching from outside. The door (lib/front.js) runs as its own boxed-in program. It can only talk to this file, over a private pipe on this Mac,
 // and this file only ever answers with public channels, to a device whose account is good right now.
 const { fork, spawn, execFile } = require('child_process'), http = require('http'), https = require('https'), fs = require('fs'), path = require('path'), crypto = require('crypto'), net = require('net');
-const { No } = require('./accounts'), { FFMPEG } = require('./decoder'), { chip } = require('./mixer'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OPENSSL = fs.existsSync('/usr/bin/openssl') ? '/usr/bin/openssl' : 'openssl';
+const { No } = require('./accounts'), { FFMPEG } = require('./decoder'), { chip } = require('./mixer'), app = require('./apponly'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OPENSSL = fs.existsSync('/usr/bin/openssl') ? '/usr/bin/openssl' : 'openssl';
 const cookie = (req, name) => { for (const p of String(req.headers.cookie || '').split(';')) { const i = p.indexOf('='); if (p.slice(0, i).trim() === name) return p.slice(i + 1).trim(); } return ''; };
 const PASS = '__Host-re', keepPass = (v, age) => `${PASS}=${v}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;
 const device = (ua) => { ua = String(ua || ''); const m = /^RabbitEars\/[\d.]+ \(([\w ]{2,20})\)/.exec(ua); if (m) return `Rabbit Ears on ${m[1]}`; const on = /iPhone/.test(ua) ? 'an iPhone' : /iPad/.test(ua) ? 'an iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'a Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'a Chromebook' : /Linux/.test(ua) ? 'Linux' : ''; const by = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ''; return by && on ? `${by} on ${on}` : by || (on ? on[0].toUpperCase() + on.slice(1) : 'A device'); };
@@ -37,11 +37,14 @@ class Public {
     if (post) { const o = req.headers.origin; if (o && o !== 'https://' + req.headers.host || !/^application\/json\b/.test(req.headers['content-type'] || '')) return send(res, 403, { error: 'Not allowed' }); }       // another website can't press these
     const body = async () => { const a = []; for await (const b of req) a.push(b); let j; try { j = JSON.parse(Buffer.concat(a)); } catch {} return j && typeof j === 'object' ? j : {}; };
     const enter = (r) => { if (r.token) res.setHeader('Set-Cookie', keepPass(r.token, 60 * 86400)); const { code, token, ...more } = r; return send(res, code, more); };
+    if (p === '/api/app') return send(res, 200, { n: app.word() }); if (p === '/api/prove') { const c = app.prove(this.S, await body()); if (!c) return send(res, 403, app.NO); res.setHeader('Set-Cookie', c); return send(res, 200, { ok: true }); }
+    const only = this.S.appOnly && !app.ok(this.S, req); if (only && p === '/') return this.page(res, 'app-only.html');
     if (p === '/api/login') { const b = await body(); return enter(await accounts.login({ user: String(b.user ?? ''), word: String(b.word ?? ''), from, device: device(req.headers['user-agent']) })); }
     if (p === '/api/swap') { const b = await body(); return enter(accounts.swap({ ticket: b.ticket, id: b.id, from })); }
     if (p === '/api/request') { if (this.cfg.ask === false) return send(res, 403, { error: 'Requests are turned off.' }); const b = await body(); try { await accounts.request({ ...b, from }); } catch (e) { if (!(e instanceof No)) throw e; return send(res, e.code === 429 ? 429 : 400, { error: e.message }); } return send(res, 200, { ok: true }); }
     const pass = cookie(req, PASS), me = accounts.check(pass); if (p === '/') return this.page(res, me ? 'watch.html' : 'login.html');
     if (!me) return send(res, 401, { error: 'Sign in first.', login: true }); if (p === '/api/logout') { accounts.leave(pass); res.setHeader('Set-Cookie', keepPass('', 0)); return send(res, 200, { ok: true }); }
+    if (only && p !== '/api/away') return send(res, 403, app.NO);
     if (!post && this.stations.route(send, res, p)) return;
     if (p === '/api/away') return send(res, 200, { ...this.away(), home: this.home() }); if (p === '/hls.js') return this.hls(res); if (p === '/api/guide') return send(res, 200, { ...this.guide(req, (id) => accounts.may(me.a, id)), notice: this.notice(me.d), me: { name: me.a.name, until: me.a.until || undefined } });
     if (p === '/api/seen') { const b = await body(); if (/^[a-z0-9]{1,20}$/.test(b.id || '')) { me.d.notice = b.id; accounts.dirty = 1; } return send(res, 200, { ok: true }); }
