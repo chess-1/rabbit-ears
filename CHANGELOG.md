@@ -1,5 +1,9 @@
 # Changes
 
+## 0.32.0
+- Steadier streams: when the Mac's video chip stops answering, because other programs are using it, the processor takes over for 10 minutes. Before, the channel went straight back to the busy chip and could freeze again and again
+- The log says when a stream hung
+
 ## 0.31.1
 - Stations is at the top right of the guide page, beside Log out
 
