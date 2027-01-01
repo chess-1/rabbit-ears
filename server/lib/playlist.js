@@ -25,12 +25,13 @@ class Playlist {
     Object.assign(this, { dir, cfg, save, w, h, fps, graphics, wait: null, card: null, items: [], cur: null, dec: null, pre: null, played: 0, sizes: new Map(), last: null });
     this.scan(); this.timer = setInterval(() => this.scan(), 2000);
   }
-  // ---- commercials: only while the Up next screen is up. It shows first, then they play for up to the minutes you picked, then it is back until the next video. They never move a start time.
-  adTime() { const a = this.cfg.ads, w = this.wait; if (!w || !a || !a.on || !this.ads || !this.ads.good.length) return null; const from = Math.max(w.from + LEAD, w.woke || 0), to = Math.min(w.from + LEAD + a.minutes * 60000, w.until - LEAD); return to - from >= 5000 ? { from, to } : null; }
+  // ---- commercials: only while the Up next screen is up. It shows first, then they play for up to the minutes you picked, then it is back. In a long wait the same again after a while, if you want. They never move a start time.
+  adTime(now = Date.now()) { const a = this.cfg.ads, w = this.wait; if (!w || !a || !a.on || !this.ads || !this.ads.good.length) return null; const long = a.minutes * 60000, n = a.every ? Math.max(0, Math.floor((now - w.from - LEAD) / (long + a.every * 60000))) : 0, at = w.from + LEAD + n * (long + a.every * 60000);
+    if (w.turn !== n) { w.turn = n; w.full = false; w.ads = 0; } const from = Math.max(at, w.woke || 0), to = Math.min(at + long, w.until - LEAD); return to - from >= 5000 ? { from, to } : null; }
   adOpen(i, to) { return { ...i, to, dec: new Decoder({ input: ['-i', i.file], w: this.w, h: this.h, fps: this.fps, audio: i.audio, big: i.big }), n: 0 }; }
   adStop() { for (const k of ['ad', 'adNext']) { const a = this[k]; this[k] = null; if (a) a.dec.stop(); } }
   adPlay(now = Date.now()) {
-    const t = this.adTime(); if (!t || now < t.from || now >= t.to) { if (this.ad) { this.adStop(); this.scene++; } return null; }
+    const t = this.adTime(now); if (!t || now < t.from || now >= t.to) { if (this.ad) { this.adStop(); this.scene++; } return null; }
     let a = this.ad; if (a && (a.dec.done || a.dec.stuck)) { if (!a.n) { const i = this.ads.items.get(a.file); if (i) i.bad = true; } a.dec.stop(); a = this.ad = this.adNext; this.adNext = null; this.scene++; }
     if (!a) { if (this.wait.full || !this.card || !this.card.frame) return null; const i = this.ads.pick((t.to - now) / 1000, !this.wait.ads); if (!i) { this.wait.full = true; return null; } this.wait.ads = (this.wait.ads || 0) + 1; a = this.ad = this.adOpen(i, t.to); this.scene++; }
     const left = this.adLeft, room = (t.to - now) / 1000 - left; if (left < 2 && !this.adNext && !this.wait.full) { const i = room >= 5 && this.ads.pick(room - 0.5); if (i) this.adNext = this.adOpen(i, t.to); else this.wait.full = true; }

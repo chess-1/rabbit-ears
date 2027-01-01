@@ -14,7 +14,7 @@ const channel = (over = {}) => ({
   pictures: { folders: [], inside: true, seconds: 10, shuffle: true, title: '' },
   camera: null, cameraSound: true, onDrop: 'videos', fadeSeconds: 2,
   space: { on: true, minutes: 30 }, shuffle: { on: false, seed: '', round: 0, done: [] }, lock: { on: false, salt: '', hash: '', version: '' },
-  between: { kind: 'dissolve', seconds: 1 }, ads: { on: false, minutes: 2 },
+  between: { kind: 'dissolve', seconds: 1 }, ads: { on: false, minutes: 2, every: 5 },
   messageOn: false, messages: [], speed: 'Normal',
   tickerOn: true, tickerSpeed: 4, sports: ['nfl', 'nhl', 'lacrosse', 'mls'].map((id, i) => ({ id, on: i < 2, live: true, next: true, final: true })), lacrosse: { nll: true, pll: true, college: false },
   offLook: 'bars', offText: 'Back soon', public: false, adult: false, ...over
