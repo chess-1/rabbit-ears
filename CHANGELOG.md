@@ -1,5 +1,8 @@
 # Changes
 
+## 0.32.1
+- Fixed: clicking a spatial channel on Home now shows it live there, like the others, instead of opening its page. The picture is flat and has no sound
+
 ## 0.32.0
 - Steadier streams: when the Mac's video chip stops answering, because other programs are using it, the processor takes over for 10 minutes. Before, the channel went straight back to the busy chip and could freeze again and again
 - The log says when a stream hung
