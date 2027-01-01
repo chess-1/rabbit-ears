@@ -14,23 +14,24 @@ If you have the Mac app, the control room is the app window instead. Closing the
 
 - **Videos:** drop them in the control room, or put them in `Movies/Rabbit Ears`. Each added channel has a folder of its own inside that one. MP4, MOV, AVI, WMV, MKV, WebM, FLV, MPG and most other formats work. Copy-protected files (such as iTunes purchases) do not.
 - **Guide names:** the pencil beside a video gives it a name and a description. Without a name, the guide shows the file name.
-- **Guide order:** drag the tabs, or use Channel settings > Place in the guide.
-- **Home:** every channel at a glance, what needs a look, and Screens off.
+- **Guide order:** drag the tabs, or use Channel settings > Basics.
+- **Home:** every channel at a glance, what needs a look, and Screens off. Click a channel to watch it in a floating window. Up to four can be open.
+- **Metrics:** at the bottom of Home. People at home and from outside, and the most watched channels. Someone counts once they have watched a channel for a minute. People are kept as codes, not names or addresses, in `watching.json` on this Mac, for a little over a year.
 - **Spatial channels:** only the Vision Pro app shows them. It gets your original files, kept in step with the schedule, so they cost the Mac almost nothing to run.
 - **Removing and resetting:** removing a channel moves its videos to the Trash. Reset, in Server settings, deletes the videos in the Rabbit Ears folder for good, with every channel and setting. Picture folders, the website folder and other files are never touched.
 - **Channel Previews:** the tab after Home. Turn it on for a channel of random clips from the others. Locked channels are left out unless you tick them. Its sound can come from an internet radio station, found through the free Radio Browser directory. Stations can have ads and talk, and are for use at home.
-- **Pictures:** Channel settings > Pictures, then choose folders. JPG, PNG, WebP, GIF, BMP, TIFF, and HEIC on a Mac. The guide shows one title for the whole channel.
-- **Cameras:** Server settings > Add a camera, with the RTSPS link from UniFi Protect. Then select it in a channel, wait for its picture, and press Fade to camera.
+- **Pictures:** Channel settings > Basics > Pictures, then choose folders. JPG, PNG, WebP, GIF, BMP, TIFF, and HEIC on a Mac. The guide shows one title for the whole channel.
+- **Cameras:** Server settings > Cameras, with the RTSPS link from UniFi Protect. Then select it in a channel, wait for its picture, and press Fade to camera.
 - **Local website:** Server settings > Local website, then browse to the folder that has your `index.html`. It gets its own address, like `http://192.168.1.42:8090`, and you can change the number. Edits to the files show on the next refresh. Everyone on your network can read what is in that folder (hidden files are left out), so keep only the website in it. It serves plain web files; PHP and databases do not run.
-- **Start times:** Channel settings > Line up start times. When a video ends, viewers see an Up next screen, with a picture from the next video, until the next start time (every 5, 10, 15, 30 or 60 minutes). Short videos mean long gaps, so pick a spacing close to how long yours run.
-- **Locks:** Channel settings > Lock this channel, with a 4-digit PIN. The guide shows the name and nothing else until a device enters the PIN once. Ask every device again, or change the PIN, to lock everyone back out.
+- **Start times:** Channel settings > Start times. When a video ends, viewers see an Up next screen, with a picture from the next video, until the next start time (every 5, 10, 15, 30 or 60 minutes). Short videos mean long gaps, so pick a spacing close to how long yours run.
+- **Locks:** Channel settings > Who can watch, with a 4-digit PIN. The guide shows the name and nothing else until a device enters the PIN once. Ask every device again, or change the PIN, to lock everyone back out.
 - **Commercials:** Server settings > Commercials, then pick a folder of short videos. Turn them on in a channel's settings. They play during the Up next screen, so they need Line up start times. In a long wait they play again, as often as you pick.
-- **18+:** Channel settings > 18+, for channels for adults only. The guide shows 18+ beside the name. It is a label, so use a lock to keep children out.
-- **Branding:** Server settings > Branding, for your own name and logo.
-- **Public access:** Server settings > Public access lets people with an account watch your public channels from outside. Forward the port it shows to this Mac on your router. Turn on Public channel for each channel to share.
-- **Turn off web viewing:** the first thing in Server settings. Only the Rabbit Ears apps work, at home and from outside. The apps prove what they are with a signature that a browser can't make. Update the apps on every device first.
+- **18+:** Channel settings > Who can watch > 18+, for channels for adults only. The guide shows 18+ beside the name. It is a label, so use a lock to keep children out.
+- **Branding:** Server settings > General, for your own name and logo.
+- **Public access:** Server settings > Away from home > Public access lets people with an account watch your public channels from outside. Forward the port it shows to this Mac on your router. Turn on Public channel for each channel to share.
+- **Apps only, no web viewing:** Server settings > At home. Only the Rabbit Ears apps work, at home and from outside. The apps prove what they are with a signature that a browser can't make. Update the apps on every device first.
 - **Accounts:** a page of its own. Make an account for each person, approve requests, and pick which channels each one sees.
-- **Signing in at home:** Accounts > Ask people to sign in at home too. The same accounts work, and each person sees only the channels you pick. Tick Every channel at home for yourself first. Passwords are scrambled on the way, but the rest of the traffic at home is not encrypted. The local website is not part of this.
+- **Signing in at home:** Server settings > At home > Ask people to sign in at home. The same accounts work, and each person sees only the channels you pick. Tick Every channel at home for yourself first. Passwords are scrambled on the way, but the rest of the traffic at home is not encrypted. The local website is not part of this.
 - **Stations:** at the top right of the guide, other people's stations from the [public list](https://github.com/chess-1/rabbit-ears-stations). [Add yours](../README.md#add-your-server).
 - **Watch:** the address in Server settings, on any device on your network. It opens to the guide.
 
@@ -46,7 +47,7 @@ If macOS asks to allow local network access, incoming connections or a folder, a
 - The check is made from the Mac. If it says working but a phone can't open it, look at the Mac's firewall and that both are on the same network.
 - Settings and camera links are in `Library/Application Support/Rabbit Ears/settings.json`, readable only by your account.
 - UniFi consoles use a self-signed certificate, so the connection is encrypted but the console's identity is not checked.
-- The picture is 1080p on Macs with 8 cores or more, and 720p on others. Change it under Picture in Server settings.
+- The picture is 1080p on Macs with 8 cores or more, and 720p on others. Change it in Server settings > General.
 - iPhone HDR videos may look a little flat, because the stream is standard range.
 - Scores use ESPN's unofficial public feeds. If they stop, the ticker hides and the channel carries on.
 
@@ -56,7 +57,7 @@ Ten, plus Channel Previews. A channel makes pictures only while someone watches 
 
 ## Updates
 
-Server settings > Check for updates. It looks at the `main` branch on GitHub, and if the version number in `server/package.json` is higher it downloads that version, checks that it loads, swaps it in and restarts. Your videos and settings are not touched. If the new version will not start, the old one comes back by itself. For a private project, add a fine-grained token with read-only Contents access to that one project.
+Server settings > Updates and reset > Check for updates. It looks at the `main` branch on GitHub, and if the version number in `server/package.json` is higher it downloads that version, checks that it loads, swaps it in and restarts. Your videos and settings are not touched. If the new version will not start, the old one comes back by itself. For a private project, add a fine-grained token with read-only Contents access to that one project.
 
 An update is code that runs on your Mac, so keep two-factor sign-in on for the GitHub account.
 

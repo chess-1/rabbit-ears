@@ -3,7 +3,7 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics, setBrand, setAlways } = require('./lib/graphics'), { isPicture, tidy, sized } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Accounts, No } = require('./lib/accounts'), { Public, device: deviceOf } = require('./lib/public'), { Night, info: macInfo, lockSettings } = require('./lib/night');
-const app = require('./lib/apponly'), { Stations } = require('./lib/stations'), { Ads } = require('./lib/ads'), sealed = require('./lib/sealed'), { Health } = require('./lib/health'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
+const app = require('./lib/apponly'), { Stations } = require('./lib/stations'), { Ads } = require('./lib/ads'), sealed = require('./lib/sealed'), { Health } = require('./lib/health'), { Counts } = require('./lib/counts'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
@@ -165,7 +165,7 @@ function viewer(req, res) {
   // an Apple TV is shared, so it can have a PIN of its own: until it is entered the app is told nothing
   const tv = /[?&]for=tv\b/.test(req.url) && S.tv.lock.on ? { ask: !mayWatch(S, S.tv, req), each: S.tv.each } : undefined;
   if (p === '/api/guide') return send(res, 200, { server: S.name, brand: S.brand ? `/brand.png?${S.brand}&h=400` : undefined, run: RUN, now: Date.now(), tv, me: me ? { name: me.a.name, until: me.a.until || undefined } : undefined, channels: tv && tv.ask ? [] : channels.map((c) => c.preview ? from(c.id) : sees(c) ? c : undefined).filter((c) => c && (vision || !c.spatial)).map((c) => c === outer ? { ...c.guide(), id: 'preview', locked: false, open: true } : mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true, spatial: c.spatial || undefined } : { id: c.id, name: c.cfg.name, status: c.mixer.status, adult: c.cfg.adult || undefined, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] }) });
-  const on = (c) => { if (me) { me.d.ch = c === outer ? 'outside' : c.id; me.d.at = Date.now(); } };
+  const on = (c) => { if (me) { me.d.ch = c === outer ? 'outside' : c.id; me.d.at = Date.now(); } const w = req.socket.remoteAddress + (req.headers['user-agent'] || ''); if (!self) counts.seen(c === outer ? 'preview' : c.id, me ? me.d.id : w, me ? 'account ' + me.a.id : w, true); };
   if ((m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|thumb\.jpg|s\d+\.ts)$/.exec(p))) {
     const c = from(m[1]); if (!c) return send(res, 404, { error: 'Not found' }); if (c !== outer && !mayWatch(S, c.cfg, req)) return send(res, 403, { error: 'This channel is locked.' });
     if (m[2] === 'thumb.jpg') return c.thumb().then((b) => b ? (res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=10' }), res.end(b)) : send(res, 404, { error: 'Not found' }), () => send(res, 500, { error: 'No picture' }));
@@ -191,7 +191,7 @@ function viewer(req, res) {
   send(res, 404, { error: 'Not found' });
 }
 
-const outside = new Public({ S, stations: others, home: address, cfg: S.public, accounts, tmp, dataDir, send, file, art, font, pub, brand: brandArt, isArt: (p) => Object.hasOwn(ART, p), hls: (res) => file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400'),
+const outside = new Public({ S, seen: (...a) => counts.seen(...a), stations: others, home: address, cfg: S.public, accounts, tmp, dataDir, send, file, art, font, pub, brand: brandArt, isArt: (p) => Object.hasOwn(ART, p), hls: (res) => file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400'),
   get: (id) => id === 'preview' ? outer : own().find((c) => c.id === id && isPublic(c)), may: (c, req) => c === outer || mayWatch(S, c.cfg, req), unlock: (req, res, forget, who, may) => unlock(req, res, forget, who, (c) => !!c.mixer && isPublic(c) && may(c.id)), notice: (d) => { const n = S.public.notice; return n.on && n.text && (!n.until || Date.now() < n.until) && d.notice !== n.id ? { id: n.id, text: n.text } : undefined; },
   guide: (req, may) => ({ server: S.name, brand: S.brand ? `/brand.png?${S.brand}&h=400` : undefined, run: RUN, now: Date.now(), channels: [...(outer && may('preview') ? [{ ...outer.guide(), id: 'preview', locked: false, open: true }] : []), ...own().filter((c) => isPublic(c) && may(c.id)).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true } : { id: c.id, name: c.cfg.name, status: c.mixer.status, adult: c.cfg.adult || undefined, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] })] }) });
 const sure = (ok, text) => { if (!ok) throw Object.assign(new Refuse(text), { ask: true }); };
@@ -224,7 +224,7 @@ const updater = new Updater({ cfg: S, dataDir, onRestart() { cfg.resume = Object
 setTimeout(() => { if (S.autoCheck) updater.check(); }, 30000); setInterval(() => { if (S.autoCheck) updater.check(); }, 24 * 3600e3);
 
 // ---- the control room: only answers on this Mac
-const pubState = () => ({ ...outside.state(), people: accounts.list.length, requests: accounts.asked.length, ask: S.public.ask, homeAuth: S.homeAuth === true, notice: { ...S.public.notice, over: !!S.public.notice.until && Date.now() > S.public.notice.until }, from: own().map((c) => ({ id: c.id, public: isPublic(c), on: inOuter(c) })) });
+const pubState = () => ({ ...outside.state(), people: accounts.list.length, requests: accounts.asked.length, ask: S.public.ask, homeAuth: S.homeAuth === true, every: accounts.list.some((a) => a.all), notice: { ...S.public.notice, over: !!S.public.notice.until && Date.now() > S.public.notice.until }, from: own().map((c) => ({ id: c.id, public: isPublic(c), on: inOuter(c) })) });
 const TABS = () => [{ id: 'home', name: 'Home', status: '', fixed: true }, { id: 'preview', name: 'Channel Previews', status: cfg.preview.clips.on ? 'live' : 'off', preview: true, fixed: true }, ...own().map((x) => ({ id: x.id, name: x.cfg.name, status: x.mixer.status, locked: x.cfg.lock.on }))];
 // skipped pictures over the last ten minutes, one count a minute
 const lates = []; let lateWas = 0; setInterval(() => { const n = channels.reduce((a, c) => a + c.mixer.late, 0); lates.push(Math.max(0, n - lateWas)); lateWas = n; if (lates.length > 10) lates.shift(); }, 60000).unref();
@@ -250,7 +250,7 @@ function overview() {
   let free = null; try { const f = fs.statfsSync(videoDir); free = f.bavail * f.bsize; } catch {}
   const late = lates.reduce((a, b) => a + b, 0), cams = cameras(), good = cams.filter((x) => x.state === 'ready').length, st = addressState(), here = address(), up = (now - began) / 60000, score = scores.summary(cfg.channels.find((c) => c.tickerOn) || cfg.channels[0]), tick = cfg.channels.some((c) => c.tickerOn);
   if (macInfo.power === 'battery') say('This Mac is on battery.', `${macInfo.battery}% left. Plug it in, or the channels stop when it runs out.`);
-  if (S.web && st === 'bad') say('The web address is not answering.', here, { go: 'server' }, 'Server settings'); if (free !== null && free < 10e9) say('The disk is nearly full.', `${gb(free)} GB free.`); if (late > 300) say('This Mac is not keeping up.', `${late.toLocaleString('en-US')} pictures skipped in ten minutes. Stop a channel or close other apps.`);
+  if (S.web && st === 'bad') say('The web address is not answering.', here, { go: 'server', at: 'home' }, 'Server settings'); if (free !== null && free < 10e9) say('The disk is nearly full.', `${gb(free)} GB free.`); if (late > 300) say('This Mac is not keeping up.', `${late.toLocaleString('en-US')} pictures skipped in ten minutes. Stop a channel or close other apps.`);
   const u = updater.state();
   // people with an account: who is signed in, on what, and what they have on
   const who = accounts.list.flatMap((a) => a.devices.filter(() => !accounts.why(a)).map((d) => { const on = accounts.on(d), c = on === 'outside' ? null : on && byId(on), g = on && (c || outer) && (c || outer).guide().items[0]; return { name: a.name, user: a.user, device: d.name + (d.home ? ', at home' : ''), home: !!d.home, used: d.used, ch: on === 'outside' ? 'preview' : c ? c.id : '', on: on === 'outside' ? 'Channel Previews' : c ? plainName(c) : '', title: S.hide || !g ? '' : g.kind === 'preview' ? g.now || '' : g.title }; })).sort((a, b) => !!b.on - !!a.on || b.used - a.used);
@@ -266,6 +266,7 @@ function overview() {
 }
 const state = (id) => {
   if (id === 'accounts') return { ...state(own()[0].id), ch: 'accounts', name: 'Accounts', plays: 'accounts', notice: '', accounts: accounts.state((x) => x === 'outside' ? 'Preview' : (byId(x) || { cfg: { name: 'a channel' } }).cfg.name) };
+  if (id === 'server') return { ...state(own()[0].id), ch: 'server', name: 'Server settings', plays: 'server', notice: '' };
   if (id === 'home') return { ...state(own()[0].id), ch: 'home', name: 'Home', plays: 'home', notice: '', tabs: TABS().map((t) => t.fixed ? t : { ...t, name: plainName(byId(t.id)) }), home: overview() };
   if (id === 'preview') {
     const c = cfg.preview, { on, seconds, place, next, lineup, list } = c.clips, ch = extra(), m = ch && ch.mixer;
@@ -373,11 +374,11 @@ const actions = {
   async removeChannel(c) {
     if (own().length < 2) throw new Refuse('Keep at least one channel.'); if (c.leaving) throw new Refuse('That channel is being removed.'); c.leaving = true;
     try { await files.takeAway(files.videosIn(c.videoDir), mac); } catch (e) { console.error(e); c.leaving = false; throw new Refuse('The videos could not be moved to the Trash, so the channel was kept.'); }
-    if (c.cfg.folder) files.tidy(c.videoDir); delete cfg.preview.clips.pick[c.id]; delete S.public.pick[c.id]; c.close(); channels.splice(channels.indexOf(c), 1); cfg.channels = cfg.channels.filter((x) => x.id !== c.id); fs.rmSync(c.image, { force: true }); runOuter(); return own()[0].id;
+    if (c.cfg.folder) files.tidy(c.videoDir); delete cfg.preview.clips.pick[c.id]; delete S.public.pick[c.id]; c.close(); channels.splice(channels.indexOf(c), 1); counts.drop(c.id); cfg.channels = cfg.channels.filter((x) => x.id !== c.id); fs.rmSync(c.image, { force: true }); runOuter(); return own()[0].id;
   },
   // back to how it was on the first day. The server restarts by itself
   reset(c, { word }) {
-    if (word !== 'RESET') throw new Refuse('Type RESET to go ahead.'); forget(); accounts.forget(); health.forget(); ads.forget(); outside.stop(); if (outer) outer.close(); outer = null;
+    if (word !== 'RESET') throw new Refuse('Type RESET to go ahead.'); forget(); accounts.forget(); health.forget(); counts.forget(); ads.forget(); outside.stop(); if (outer) outer.close(); outer = null;
     setTimeout(() => { const all = channels.splice(0); all.forEach((x) => x.close()); try { files.wipe({ videoDir, dataDir, cfg }); } catch (e) { console.error(e); } quit(75); }, 500);
   },
   hide(c, { value }) { S.hide = !!value; },
@@ -459,6 +460,7 @@ function load() {
     console.log(`${new Date().toLocaleString('en-US')}  load: ${on.length} on air, ${up} working, server ${own_.toFixed(0)}%, ${n} video programs ${c.toFixed(0)}% (100% is one core of ${os.cpus().length}), memory ${(m / 1024).toFixed(1)} GB, skipped pictures ${late}`); });
 }
 const health = new Health({ file: path.join(dataDir, 'health.json'), late: () => [...channels, outer].reduce((a, c) => a + (c && c.mixer ? c.mixer.late : 0), 0) });
+const counts = new Counts({ file: path.join(dataDir, 'watching.json'), secret: S.secret });
 load.at = Date.now(); load.was = process.cpuUsage(); setTimeout(load, 120000).unref(); setInterval(load, 900000).unref();
 // The pictures in the control room, sent as they are made: which one, its size, then the picture. One is left out when the page is behind.
 const MONITORS = ['program', 'videos', 'camera'];
@@ -491,6 +493,7 @@ const control = http.createServer(async (req, res) => {
       if (p.startsWith('/font/')) return font(res, p.slice(6));
       if (p === '/api/state') return send(res, 200, state(id));
       if (p === '/api/health') return send(res, 200, health.state(u.searchParams.get('hours') === '24' ? 24 : 1));
+      if (p === '/api/metrics') { const d = +u.searchParams.get('days'); return send(res, 200, { ...counts.state([7, 30, 90, 180, 365].includes(d) ? d : 30, new Map([['preview', 'Channel Previews'], ...own().map((c) => [c.id, plainName(c)])])), accounts: S.homeAuth === true }); }
       if (p === '/hls.js') return file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400');
       { const m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|s\d+\.ts)$/.exec(p), c = m && byId(m[1]); if (c) return m[2] === 'live.m3u8' ? stream(c, res) : file(res, path.join(c.dir, m[2]), 'video/mp2t', 'no-store'); }   // the live view on Home. Not counted as someone watching
       if (p === '/api/files') return send(res, 200, { ...files.count(id === 'all' ? files.everything(videoDir, cfg) : files.videosIn(ch.videoDir)), name: ch.cfg.name, folders: ch.cfg.pictures.folders.length, trash: mac });
@@ -503,12 +506,12 @@ const control = http.createServer(async (req, res) => {
     if (req.method !== 'POST' || req.headers['x-rabbit-ears'] !== '1') return send(res, 403, { error: 'Not allowed' });
     if (p === '/api/action') {
       const b = JSON.parse(await readBody(req, 20000)); if (!Object.hasOwn(actions, b.type)) throw new Refuse('Unknown button.');
-      const home = b.ch === 'home' || b.ch === 'accounts', pre = b.ch === 'preview' || home; if (pre && !FROM_PREVIEW.has(b.type)) throw new Refuse('Pick a channel first.'); if (b.ch && !pre && !byId(b.ch)) throw new Refuse('That channel was removed.');
+      const home = ['home', 'accounts', 'server'].includes(b.ch), pre = b.ch === 'preview' || home; if (pre && !FROM_PREVIEW.has(b.type)) throw new Refuse('Pick a channel first.'); if (b.ch && !pre && !byId(b.ch)) throw new Refuse('That channel was removed.');
       const c = pre && TEXT.includes(b.type) ? extra() || { cfg: cfg.preview, drawMessages() {}, drawScores() {} } : !pre && byId(b.ch) || own()[0]; if (!home && (pre ? extra() : byId(b.ch))) (pre ? extra() : c).touch(); const go = await actions[b.type](c, b); if (pre && outer && TEXT.includes(b.type)) { outer.drawMessages(); outer.drawScores(); } save(); return send(res, 200, state(['addChannel', 'removeChannel'].includes(b.type) ? go : home ? b.ch : pre ? 'preview' : c.id));
     }
     if (p === '/api/site-import') {
       if (!S.site.storage || !hasHelper(S.site.folder)) { req.resume(); throw new Refuse('Turn on Local site storage first.'); } const f = path.join(dataDir, `import-${Date.now()}.part`);
-      return void await one('check', async () => { try { await pipelineP(req, fs.createWriteStream(f, { mode: 0o600 })); drop(); brought = { id: Date.now().toString(36), ...await keep.check(f, dataDir) }; const { id: i, made, files: n, bytes } = brought; send(res, 200, { ...state('home'), brought: { id: i, made, files: n, size: size(bytes) } }); } finally { fs.rmSync(f, { force: true }); } });
+      return void await one('check', async () => { try { await pipelineP(req, fs.createWriteStream(f, { mode: 0o600 })); drop(); brought = { id: Date.now().toString(36), ...await keep.check(f, dataDir) }; const { id: i, made, files: n, bytes } = brought; send(res, 200, { ...state('server'), brought: { id: i, made, files: n, size: size(bytes) } }); } finally { fs.rmSync(f, { force: true }); } });
     }
     if (p === '/api/brand') {
       const b = await readBody(req, 15e6); let out; try { out = tidy(b); } catch { throw new Refuse('That logo could not be opened. Use a PNG, JPG, WebP or SVG.'); }
@@ -542,7 +545,7 @@ function announce() { if (!mac) return; if (bonjour) bonjour.kill(); bonjour = n
 const fail = (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${e.port} is already in use. Is Rabbit Ears already running?` : e.message); quit(1); };
 control.on('error', fail);
 let closing = false;
-function quit(code = 0) { if (closing) return; closing = true; health.save(); outside.stop(); if (accounts.dirty) accounts.save(); if (outer) outer.close(); channels.forEach((c) => c.close()); if (bonjour) bonjour.kill(); site.close(); drop(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(code); }
+function quit(code = 0) { if (closing) return; closing = true; health.save(); counts.save(); outside.stop(); if (accounts.dirty) accounts.save(); if (outer) outer.close(); channels.forEach((c) => c.close()); if (bonjour) bonjour.kill(); site.close(); drop(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(code); }
 process.on('SIGINT', () => quit()); process.on('SIGTERM', () => quit()); process.on('SIGHUP', () => quit());
 // Something nobody thought of went wrong: write it down, and start again with every channel where it was. Not without end, and not for a new version that never worked: start.sh puts the old one back then
 const crashFile = path.join(dataDir, 'crashes.json'), crashes = () => { try { return JSON.parse(fs.readFileSync(crashFile, 'utf8')).filter(Number.isFinite); } catch { return []; } };
