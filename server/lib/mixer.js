@@ -82,7 +82,7 @@ class Mixer {
     if (live && this.mix <= 0 && this.main.paint) this.main.paint(out);
     else if (live && this.graphics.always && !this.main.clips && (this.mix > 0 || (!this.main.wait || this.main.ad) && frame !== this.off)) this.graphics.layBadge(out);      // your logo on every channel, if you want it. Up next has it already
     if (live) this.graphics.draw(out, this.t, { message: this.cfg.messageOn, ticker: this.cfg.tickerOn, speed: this.cfg.speed, tickerSpeed: this.cfg.tickerSpeed, tag, glass: this.graphics.isGlass(this.cfg) });
-    this.out = out;
+    this.out = out; if (this.t < this.metered) this.level = loudness(sound);
     const p = this.enc; if (!p || !this.into.writable || p.exitCode !== null) return;
     this.waiting++;
     this.into.write(out, () => { if (this.enc !== p) return; this.waiting--; this.fed = this.t; if (this.pool.length < 6 && out !== this.out) this.pool.push(out); });
@@ -138,10 +138,16 @@ class Mixer {
   }
   close() { this.closed = true; if (this.music) this.music.close(); this.main.reset(); if (this.camera) this.camera.stop(); try { this.enc.kill('SIGKILL'); this.into.destroy(); } catch {} }
 }
+// The loudest moment of a piece of sound, 0 to 255
+function loudness(b) { let m = 0; for (let i = 0, n = b ? b.length - 1 : 0; i < n; i += 12) { const v = Math.abs(b.readInt16LE(i)); if (v > m) m = v; } return Math.min(255, m >> 7); }
+// Each small dot is the middle of the four around it, so lines and letters stay calm. Any size to any size
+const maps = new Map();
 function shrink(f, W, H, w = 320, h = 180) {
-    const s = W / w, o = Buffer.allocUnsafe(w * h * 3 / 2); let k = 0;
-    for (let y = 0; y < h; y++) for (let x = 0, r = y * s * W; x < w; x++) o[k++] = f[r + x * s];
-    for (let p = 0; p < 2; p++) for (let y = 0; y < h / 2; y++) for (let x = 0, r = W * H * (1 + p / 4) + y * s * W / 2; x < w / 2; x++) o[k++] = f[r + x * s];
-    return o;
+  const key = W + 'x' + H + '>' + w + 'x' + h; let m = maps.get(key);
+  if (!m) { const at = (big, small) => Uint32Array.from({ length: small }, (_, i) => Math.min(big - 2, Math.max(0, Math.round((i + 0.5) * big / small) - 1))); maps.set(key, m = [at(W, w), at(H, h), at(W / 2, w / 2), at(H / 2, h / 2)]); }
+  const o = Buffer.allocUnsafe(w * h * 3 / 2), [X, Y, CX, CY] = m, S = W * H, U = W / 2; let k = 0;
+  for (let y = 0; y < h; y++) { const r = Y[y] * W; for (let x = 0; x < w; x++) { const a = r + X[x], b = a + W; o[k++] = (f[a] + f[a + 1] + f[b] + f[b + 1] + 2) >> 2; } }
+  for (let p = 0; p < 2; p++) for (let y = 0; y < h / 2; y++) { const r = S + p * (S >> 2) + CY[y] * U; for (let x = 0; x < w / 2; x++) o[k++] = f[r + CX[x]]; }
+  return o;
 }
-module.exports = { Mixer, shrink, chip };
+module.exports = { Mixer, shrink, chip, loudness };

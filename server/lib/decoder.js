@@ -1,6 +1,6 @@
 'use strict';
 // Runs one ffmpeg that turns a file or camera into raw pictures and sound we can mix.
-const { spawn } = require('child_process'), net = require('net');
+const { spawn } = require('child_process'), net = require('net'), os = require('os');
 const FFMPEG = process.env.FFMPEG || 'ffmpeg', CHIP = process.env.VIDEO_CHIP ? process.env.VIDEO_CHIP === '1' : process.platform === 'darwin';
 
 // Reads what a program sends straight into the picture it belongs to, instead of into thousands of small pieces that are copied and thrown away.
@@ -12,20 +12,21 @@ function straight(p, room, got) {
 let made = 0;      // every picture has its own number, so two in the same place are not taken for one
 class Decoder {
   // big: let the Mac's video chip do the work. If it can't, the same file is opened again without it.
-  constructor({ input, w, h, fps, audio, live, big }) {
+  constructor({ input, w, h, fps, audio, live, big, quiet }) {
     this.frameBytes = w * h * 3 / 2;
     this.frames = []; this.part = null; this.partLen = 0; this.free = []; this.out = [];      // pictures are used again: one is three megabytes at 1080p, and new ones thirty times a second keep the computer busy cleaning up
     this.audio = []; this.audioLen = 0;
     this.maxFrames = h > 720 ? 14 : 20; this.maxAudio = 48000 * 4 * 2;
     this.live = live; this.hasAudio = audio; this.ended = false; this.err = ''; this.lastFrameAt = 0; this.got = 0; this.starve = 0;
     // extra pictures are dropped first, so they are never resized
-    const vf = `fps=${fps},scale=${w}:${h}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad=${w}:${h}:-1:-1:black,setsar=1,format=yuv420p`;
+    const vf = `fps=${fps},scale=${w}:${h}:force_original_aspect_ratio=decrease${quiet ? ':flags=bilinear' : ''}:out_color_matrix=bt709:out_range=tv,pad=${w}:${h}:-1:-1:black,setsar=1,format=yuv420p`;
     this.open = (chip) => {
-    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', ...(chip ? ['-hwaccel', 'videotoolbox'] : []), ...input,
+    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', ...(chip ? ['-hwaccel', 'videotoolbox'] : []), ...(quiet ? ['-threads', '2', '-skip_loop_filter', 'noref'] : []), ...input,
       '-map', '0:v:0', '-vf', vf, '-f', 'rawvideo', 'pipe:1'];
     // aresample pads gaps so sound stays lined up with the picture
     if (audio) args.push('-map', '0:a:0', '-af', 'aresample=48000:async=1:first_pts=0', '-ac', '2', '-f', 's16le', 'pipe:3');
     this.p = spawn(FFMPEG, args, { stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
+    if (quiet && this.p.pid) try { os.setPriority(this.p.pid, 10); } catch {}      // what people watch goes first
     const p = this.p, v = this.v = straight(p, () => this.room(), (n) => { if (this.v === v) this.arrived(n); }) || p.stdout; if (v === p.stdout) v.on('data', (b) => { if (this.v === v) this.onVideo(b); });
     this.p.stdio[3].on('data', (b) => { this.audio.push(b); this.audioLen += b.length; this.flow(); });
     this.p.stdio[3].on('end', () => { if (this.p === p) this.soundOver = true; });

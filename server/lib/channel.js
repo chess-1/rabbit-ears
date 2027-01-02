@@ -83,6 +83,15 @@ class Channel {
     if (this.spatial) { if (of === 'camera') return null; const card = this.card(); if (card) return card; const f = (this.peek ||= new Peek(this)).frame(); return f && { f, w: 640, h: 360, id: this.peek.n + ':' + this.peek.key }; }
     const m = this.mixer, f = of === 'program' ? m.out : of === 'camera' ? m.camera && m.camera.ready && m.camera.last : m.main.last; return f ? { f, w: this.W, h: this.H, id: of === 'program' ? m.t : f.n || f } : null;
   }
+  // A small picture and how loud it is, for the console. This never wakes a resting channel: no stream is made and the video chip's encoder is left alone.
+  // A channel someone is watching gives the picture it already has. For one that rests, its video is opened small, in step with the clock.
+  glimpse(w, h) {
+    const m = this.mixer; if (m.status !== 'live') { this.unpeek(); return m.off && { f: m.off, w: this.W, h: this.H, id: m.off, level: 0 }; }
+    if (!this.spatial && !this.asleep) { this.unpeek(); m.metered = m.t + 30; return m.out && { f: m.out, w: this.W, h: this.H, id: m.t, level: m.level || 0 }; }
+    if (this.clips) return null; if (!this.spatial && this.cfg.plays === 'pictures') { const f = this.slides.last || this.slides.up && this.slides.up.frame; if (!f) this.slides.load(); return f ? { f, w: this.W, h: this.H, id: f, level: 0 } : null; }
+    const card = this.card(); if (card) return { ...card, level: 0 }; const p = this.small ||= new Peek(this, { w, h, sound: true }), f = p.frame(); return f && { f, w, h, id: p.n + ':' + p.key, level: p.level };
+  }
+  unpeek() { if (this.small) { this.small.close(); this.small = null; } if (!this.asleep) return; if (this.playlist && !this.spatial) this.playlist.card = null; }
   // Between its videos a spatial channel shows Up next like the others. Nothing is made for it unless someone looks
   card() { const p = this.playlist; if (this.mixer.status !== 'live' || !p.wait) { p.card = null; return null; } p.drawCard(p.wait.name, p.wait.until, true); const c = p.card; return c && c.frame ? { f: c.frame, w: this.W, h: this.H, id: 'next ' + c.key } : null; }
   async raw() { if (this.mixer.status !== 'live') return this.mixer.off && this.mixer.small(this.mixer.off); const p = this.playlist, card = this.card(); if (card) return this.mixer.small(card.f); const n = p.wait ? p.wait.name : p.cur, i = n && p.items.find((x) => x.name === n); if (!i) return null; if (this.rawAt && Date.now() - this.rawAt < 10000) return this.rawPic; this.rawAt = Date.now(); return this.rawPic = await grab(path.join(p.dir, n), p.wait ? i.seconds / 4 : p.played / this.fps); }
@@ -104,6 +113,6 @@ class Channel {
   get marked() { const m = this.mixer; return !this.spatial && m.status === 'live' && !!this.graphics.brand && (!!this.clips || this.graphics.always); }
   watching() { const t = Date.now(); for (const [k, v] of this.viewers) if (t - v > 12000) this.viewers.delete(k); return this.viewers.size; }
   resume() { return this.clips ? { on: true } : { on: this.mixer.status !== 'off', name: this.playlist.cur, wait: !!this.playlist.wait, at: this.playlist.wait ? 0 : Math.max(0, this.playlist.played / this.fps) }; }
-  close() { this.closed = true; clearInterval(this.timer); if (this.peek) this.peek.close(); this.mixer.close(); for (const m of [this.clips, this.playlist, this.slides]) if (m) m.close(); fs.rmSync(this.dir, { recursive: true, force: true }); }
+  close() { this.closed = true; clearInterval(this.timer); this.unpeek(); if (this.peek) this.peek.close(); this.mixer.close(); for (const m of [this.clips, this.playlist, this.slides]) if (m) m.close(); fs.rmSync(this.dir, { recursive: true, force: true }); }
 }
 module.exports = { Channel };

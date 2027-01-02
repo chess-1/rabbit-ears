@@ -60,6 +60,7 @@ class Public {
       const c = accounts.may(me.a, m[1]) && this.get(m[1]); if (!c) return send(res, 404, { error: 'Not found' }); if (!this.may(c, req)) return send(res, 403, { error: 'This channel is locked.' });
       if (m[2] === 'thumb.jpg') { const b = await c.thumb().catch(() => null); if (!b) return send(res, 404, { error: 'Not found' }); res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=10' }); return res.end(b); }
       me.d.ch = c.id; me.d.at = Date.now(); c.viewers.set('out ' + me.d.id, Date.now()); this.seen(m[1], 'out ' + me.d.id, 'account ' + me.a.id, false); c.touch(); const dir = this.stream(c);
+      if (m[2] !== 'live.m3u8') fs.stat(path.join(dir, m[2]), (e, s) => { if (s) this.sent = (this.sent || 0) + s.size; });
       if (m[2] !== 'live.m3u8') return this.file(res, path.join(dir, m[2]), 'video/mp2t', 'private, max-age=60');
       const f = path.join(dir, 'live.m3u8'); let gone = false; res.on('close', () => { gone = true; }); for (let i = 0; i < 300 && !gone; i++) { try { if (fs.readFileSync(f, 'utf8').split('#EXTINF').length > 2) break; } catch {} c.touch(); await wait(40); } if (!gone) this.file(res, f, 'application/vnd.apple.mpegurl', 'no-store'); return;
     }
