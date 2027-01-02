@@ -25,7 +25,6 @@ cfg.channels.forEach((c) => open(c));
 // What people outside may see: public channels, and a preview of its own made only from those. Everything else about it is set on the Preview tab
 const isPublic = (c) => c.cfg.public === true && !c.spatial, inOuter = (c) => isPublic(c) && (S.public.pick[c.id] ?? !(c.cfg.lock.on || c.cfg.adult));
 // Clips from a channel are that channel too: the preview is for an account that may watch everything in it
-const wholeOuter = (a) => own().filter(inOuter).every((c) => accounts.may(a, c.id));
 function runOuter() {
   const want = S.public.on && cfg.preview.clips.on && own().some(inOuter); if (want === !!outer) return; if (!want) { outer.close(); outer = null; return; }
   outer = new Channel({ cfg: Object.create(cfg.preview, { id: { value: 'outside', enumerable: true } }), sources: () => own().filter(inOuter), server: S, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder: encoders.includes('h264_videotoolbox') ? 'h264_videotoolbox' : 'libx264' }); outer.goOnAir();
@@ -164,7 +163,7 @@ function viewer(req, res) {
   // signing in at home, when you ask for it: until then there is the sign-in page and nothing else
   const me = S.homeAuth && !self ? accounts.check(crumb(req, 're_me'), true) : null, shut = S.homeAuth && !self && !me, sees = (c) => !S.homeAuth || self || !!me && (c.preview || c === outer ? accounts.may(me.a, 'preview') : accounts.mayHome(me.a, c.id, isPublic(c)));
   // the preview has clips of every channel in it, so someone who may not watch them all gets the one that is made for outside
-  const from = (id) => { if (id === 'preview' && me && !me.a.all && !wholeOuter(me.a)) return undefined; let c = byId(id); if (c && c.preview && me && !me.a.all) c = outer; return c && sees(c) ? c : undefined; };
+  const from = (id) => { let c = byId(id); if (c && c.preview && me && !me.a.all) c = outer; return c && sees(c) ? c : undefined; };
   if (p === '/api/up') return send(res, 200, { up: RUN, ask: S.askHome !== false, home: true, login: S.homeAuth }); if (p === '/api/key') return send(res, 200, sealed.give()); if (p === '/nacl.js') return file(res, pub('nacl.js'), 'text/javascript', 'max-age=86400');
   if (shut) { if (p === '/') return outside.page(res, 'login.html'); if (p === '/brand.png') return brandArt(res, req); if (Object.hasOwn(ART, p)) return art(res, p); if (p.startsWith('/font/')) return font(res, p.slice(6)); if (p !== '/api/away' && p !== '/') return send(res, 401, { error: 'Sign in first.', login: true, home: true }); }
   // a locked channel gives its name and nothing else until this device has entered the PIN
@@ -199,7 +198,7 @@ function viewer(req, res) {
 }
 
 const outside = new Public({ S, seen: (...a) => counts.seen(...a), stations: others, home: address, cfg: S.public, accounts, tmp, dataDir, send, file, art, font, pub, brand: brandArt, isArt: (p) => Object.hasOwn(ART, p), hls: (res) => file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400'),
-  whole: (a) => wholeOuter(a), get: (id) => id === 'preview' ? outer : own().find((c) => c.id === id && isPublic(c)), may: (c, req) => c === outer || mayWatch(S, c.cfg, req), unlock: (req, res, forget, who, may) => unlock(req, res, forget, who, (c) => !!c.mixer && isPublic(c) && may(c.id)), notice: (d) => { const n = S.public.notice; return n.on && n.text && (!n.until || Date.now() < n.until) && d.notice !== n.id ? { id: n.id, text: n.text } : undefined; },
+  get: (id) => id === 'preview' ? outer : own().find((c) => c.id === id && isPublic(c)), may: (c, req) => c === outer || mayWatch(S, c.cfg, req), unlock: (req, res, forget, who, may) => unlock(req, res, forget, who, (c) => !!c.mixer && isPublic(c) && may(c.id)), notice: (d) => { const n = S.public.notice; return n.on && n.text && (!n.until || Date.now() < n.until) && d.notice !== n.id ? { id: n.id, text: n.text } : undefined; },
   guide: (req, may) => ({ server: S.name, brand: S.brand ? `/brand.png?${S.brand}&h=400` : undefined, run: RUN, now: Date.now(), channels: [...(outer && may('preview') ? [{ ...outer.guide(), id: 'preview', locked: false, open: true }] : []), ...own().filter((c) => isPublic(c) && may(c.id)).map((c) => mayWatch(S, c.cfg, req) ? { ...c.guide(), locked: c.cfg.lock.on, open: true } : { id: c.id, name: c.cfg.name, status: c.mixer.status, adult: c.cfg.adult || undefined, locked: true, open: false, items: [{ kind: 'locked', title: 'Locked' }] })] }) });
 const sure = (ok, text) => { if (!ok) throw Object.assign(new Refuse(text), { ask: true }); };
 async function unlock(req, res, forget, who, only) {
