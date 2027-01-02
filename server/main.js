@@ -127,7 +127,7 @@ function original(req, res, f) {
 // A channel that was resting needs a moment before there is something to play
 async function stream(c, res) {
   const cold = c.asleep, t = Date.now(); c.touch(); const f = path.join(c.dir, 'live.m3u8'), end = t + 9000; let gone = false, n = 0; res.on('close', () => { gone = true; });
-  while (Date.now() < end && !gone && !c.closed) { try { n = fs.readFileSync(f, 'utf8').split('#EXTINF').length - 1; } catch { n = 0; } if (n > 1) break; await new Promise((r) => setTimeout(r, 40)); }
+  while (Date.now() < end && !gone && !c.closed) { try { n = fs.readFileSync(f, 'utf8').split('#EXTINF').length - 1; } catch { n = 0; } if (n > 1) break; c.touch(); await new Promise((r) => setTimeout(r, 40)); }
   if (cold) console.log(`${new Date().toLocaleString('en-US')}  a resting channel was ready in ${((Date.now() - t) / 1000).toFixed(1)} s`); if (!gone) file(res, f, 'application/vnd.apple.mpegurl', 'no-store');
 }
 const others = new Stations();      // other people's, from the list on GitHub
@@ -242,10 +242,11 @@ function external(rows) {
   if (P.on && P.how === 'name' && outside.nameAt && outside.nameFor === P.name) l.push({ name: P.name, text: outside.nameOk ? `Points to your IP address. Checked ${when(outside.nameAt)}` : `Points to another address. Checked ${when(outside.nameAt)}`, ok: outside.nameOk });
   return l;
 }
-function overview() {
+// all: for the console, which has the preview people outside see as a channel of its own
+function overview(all) {
   const now = Date.now(), problems = [], say = (text, more, act, label, plain) => problems.push({ text: S.hide && plain || text, more: S.hide && plain ? '' : more, act, label }), hush = (r, now, next, info) => { if (S.hide) { if (now !== null) r.now = now; if (next !== null) r.next = next; if (info !== undefined) r.info = info; } return r; };   // hush: with names hidden, say only what kind of thing is on
-  const rows = channels.map((c) => {
-    const m = c.mixer, r = { id: c.id, name: c.preview ? 'Channel Previews' : plainName(c), status: m.status, spatial: c.spatial, viewers: c.inside, isPublic: !c.preview && S.public.on && isPublic(c), ext: S.public.on && (c.preview ? !!outer : isPublic(c)), locked: c.cfg.lock.on, now: '', info: '', done: null, next: '', nextInfo: '' }, mins = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} seconds` : s < 3600 ? `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}` : `${Math.floor(s / 3600)} hr ${Math.round(s % 3600 / 60)} min`; };
+  const both = all && outer, rows = (both ? channels.flatMap((c) => c.preview ? [c, outer] : [c]) : channels).map((c) => {
+    const m = c.mixer, r = { id: c.id, name: c === outer ? 'External preview' : c.preview ? both ? 'Internal preview' : 'Channel Previews' : plainName(c), status: m.status, spatial: c.spatial, viewers: c.inside, isPublic: !c.preview && S.public.on && isPublic(c), ext: S.public.on && (c.preview ? both ? c === outer : !!outer : isPublic(c)), int: c !== outer, locked: c.cfg.lock.on, now: '', info: '', done: null, next: '', nextInfo: '' }, mins = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} seconds` : s < 3600 ? `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}` : `${Math.floor(s / 3600)} hr ${Math.round(s % 3600 / 60)} min`; };
     if (c.preview) { const a = c.clips.about, k = c.clips, x = k.now; r.now = a ? a.channel ? `${a.title} on ${a.channel}` : a.title : !k.used().length ? 'Waiting for a channel that is on air' : c.asleep ? 'Ready when someone watches' : 'Starting'; if (x && !c.asleep) r.end = now + (x.len - k.n) / fps * 1000; if (x) { r.done = Math.min(1, k.n / x.len); r.info = `${mins((x.len - k.n) / fps * 1000)} left`; } r.next = `Clips from ${k.used().length} ${k.used().length === 1 ? 'channel' : 'channels'}`; const u = m.music; r.nextInfo = u ? `Music: ${u.station.name}` : ''; if (u && u.state === 'error') say(`${u.station.name} is not playing.`, 'Channel Previews has no sound.', { go: 'preview', at: 'sound' }, 'Pick another'); if (S.hide) r.nextInfo = u ? 'Music' : ''; return hush(r, x ? 'Playing' : null, null); }
     const p = c.playlist, bad = c.cfg.plays !== 'pictures' ? p.items.filter((i) => i.bad) : []; if (bad.length) say(`${bad.length === 1 ? 'One video' : bad.length + ' videos'} on ${c.cfg.name} can't be played.`, `${bad.slice(0, 3).map((b) => b.name).join(', ')}${bad.length > 3 ? ' and more' : ''} ${bad.length === 1 ? 'is' : 'are'} skipped.`, { go: c.id }, 'Show it', `${bad.length === 1 ? 'One video' : bad.length + ' videos'} can't be played.`);
     if (c.camera && c.camera.state === 'error') say(`${c.camera.name} has no picture.`, `${c.camera.error || ''} It is the camera for ${c.cfg.name}.`, { type: 'selectCamera', ch: c.id, id: c.cfg.camera }, 'Try again', 'A camera has no picture.');
@@ -266,7 +267,7 @@ function overview() {
   const u = updater.state();
   // people with an account: who is signed in, on what, and what they have on
   const who = accounts.list.flatMap((a) => a.devices.filter(() => !accounts.why(a)).map((d) => { const on = accounts.on(d), c = on === 'outside' ? null : on && byId(on), g = on && (c || outer) && (c || outer).guide().items[0]; return { name: a.name, user: a.user, device: d.name + (d.home ? ', at home' : ''), home: !!d.home, used: d.used, ch: on === 'outside' ? 'preview' : c ? c.id : '', on: on === 'outside' ? 'Channel Previews' : c ? plainName(c) : '', title: S.hide || !g ? '' : g.kind === 'preview' ? g.now || '' : g.title }; })).sort((a, b) => !!b.on - !!a.on || b.used - a.used);
-  for (const r of rows) r.out = who.filter((x) => x.ch === r.id && !x.home).length;
+  for (const r of rows) r.out = who.filter((x) => x.ch === (r.id === 'outside' ? 'preview' : both && r.id === 'preview' ? '' : r.id) && !x.home).length;
   return { rows, problems, who, inside: rows.reduce((a, r) => a + r.viewers, 0), outside: rows.reduce((a, r) => a + r.out, 0), accounts: accounts.list.length, hide: S.hide, on: own().filter((c) => c.mixer.status === 'live').length, of: own().length, screens: { mac, lock: macInfo.lock, ...S.night },
     facts: [{ id: 'web', name: 'Watch at ' + here.replace(/^https?:\/\//, ''), text: st === 'bad' ? 'Not answering' : S.webHome !== 'watch' ? 'Only the app can watch, not web browsers' : `Working, ${((n) => n === 1 ? '1 watching' : n + ' watching')(rows.reduce((a, r) => a + r.viewers + r.out, 0))}`, ok: st !== 'bad' },
       ...external(rows),
@@ -500,7 +501,7 @@ function live(req, res, id, of) {
   res.on('close', () => clearTimeout(timer)); res.on('error', () => {}); go();
 }
 // The console: every channel at once, in a window of its own
-let consoleAt = 0; const wall = new Wall({ channels: () => channels, hidden: () => S.hide, load: () => health.ticks(), sent: () => outside.sent || 0, facts: () => { const o = overview(); return { name: S.name, brand: S.brand || '', run: RUN, hide: S.hide, on: o.on, of: o.of, inside: o.inside, outside: o.outside, late: lates.reduce((a, b) => a + b, 0), rows: o.rows.filter((r) => byId(r.id)).map((r) => ({ ...r, rests: !!(byId(r.id) || {}).asleep })) }; } });
+let consoleAt = 0; const wall = new Wall({ channels: () => outer ? [...channels, outer] : channels, hidden: () => S.hide, load: () => health.ticks(), sent: () => outside.sent || 0, facts: () => { const o = overview(true), find = (id) => id === 'outside' ? outer : byId(id); return { name: S.name, brand: S.brand || '', run: RUN, hide: S.hide, on: o.on, of: o.of, inside: o.inside, outside: o.outside, late: lates.reduce((a, b) => a + b, 0), rows: o.rows.filter((r) => find(r.id)).map((r) => ({ ...r, rests: !!(find(r.id) || {}).asleep })) }; } });
 const redraw = () => own().forEach((c) => { if (c.playlist && c.playlist.wait) c.playlist.drawCard(); });       // an Up next screen that is showing gets the new logo at once
 const okHosts = new Set([`localhost:${CONTROL}`, `127.0.0.1:${CONTROL}`]);
 const control = http.createServer(async (req, res) => {
