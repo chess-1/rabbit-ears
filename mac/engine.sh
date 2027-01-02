@@ -6,7 +6,10 @@ set -euo pipefail
 arch="$1"; mkdir -p "$2"; out="$(cd "$2" && pwd)"; src="$out/src"; pre="$out/parts"; mkdir -p "$src" "$pre"
 cpu=arm64; [ "$arch" = x64 ] && cpu=x86_64; family=aarch64; [ "$arch" = x64 ] && family=x86_64
 export MACOSX_DEPLOYMENT_TARGET=13.0; flags="-arch $cpu -mmacosx-version-min=13.0"; jobs="$(sysctl -n hw.ncpu)"
-for t in nasm meson ninja pkg-config; do command -v $t >/dev/null || need="${need:-} ${t/pkg-config/pkgconf}"; done; [ -z "${need:-}" ] || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q $need
+# the tools it is made with. Meson and Ninja come ready made, because Homebrew builds half the world for them on an Intel Mac
+python3 -m venv "$out/tools"; "$out/tools/bin/pip" install -q meson==1.9.1 ninja==1.13.0; export PATH="$out/tools/bin:$PATH"
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+command -v nasm >/dev/null || [ "$arch" = arm64 ] || brew install -q nasm; command -v pkg-config >/dev/null || brew install -q pkgconf; echo "tools are ready after $SECONDS s"
 
 get() { # name, address, commit
   git init -q "$src/$1"; git -C "$src/$1" fetch -q --depth 1 "$2" "$3"; git -C "$src/$1" checkout -q FETCH_HEAD; [ "$(git -C "$src/$1" rev-parse HEAD)" = "$3" ] || { echo "$1 is not the one expected"; exit 1; }; }
