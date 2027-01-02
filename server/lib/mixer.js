@@ -27,6 +27,7 @@ class Mixer {
     const args = ['-hide_banner', '-loglevel', 'error', '-nostdin',
       '-probesize', '32', '-analyzeduration', '0', '-thread_queue_size', '64', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${W}x${H}`, '-r', String(fps), '-i', 'pipe:0',
       '-probesize', '32', '-analyzeduration', '0', '-thread_queue_size', '64', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', 'pipe:3',
+      '-vf', 'setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709',   // says what the colors already are. Without it a newer FFmpeg converts them, and everything looks dull
       ...v, '-g', String(fps), '-keyint_min', String(fps), '-sc_threshold', '0', '-bf', '0', '-pix_fmt', 'yuv420p',
       '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '160k',
       '-f', 'hls', '-hls_time', '1', '-hls_list_size', '12', '-hls_delete_threshold', '6', '-hls_start_number_source', 'epoch',

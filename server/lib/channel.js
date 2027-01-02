@@ -77,7 +77,7 @@ class Channel {
   offClip() {
     const f = this.mixer.off; if (!f) return Promise.resolve(null); if (this.offOf === f) return this.offMade; this.offOf = f;
     this.offKey = require('crypto').createHash('sha256').update(f).digest('hex').slice(0, 12); const out = path.join(this.dir, `off-${this.offKey}.mp4`);
-    return this.offMade = new Promise((ok) => { const p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${this.W}x${this.H}`, '-r', '5', '-i', 'pipe:0', '-vf', 'loop=149:1:0', '-c:v', this.encoder, '-b:v', '1500k', '-g', '5', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', out], { stdio: ['pipe', 'ignore', 'ignore'] }); p.on('error', () => ok(null)); p.on('close', (c) => { if (c) this.offOf = null; ok(c ? null : out); }); p.stdin.on('error', () => {}); p.stdin.end(f); });
+    return this.offMade = new Promise((ok) => { const p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${this.W}x${this.H}`, '-r', '5', '-i', 'pipe:0', '-vf', 'loop=149:1:0,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709', '-c:v', this.encoder, '-b:v', '1500k', '-g', '5', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', out], { stdio: ['pipe', 'ignore', 'ignore'] }); p.on('error', () => ok(null)); p.on('close', (c) => { if (c) this.offOf = null; ok(c ? null : out); }); p.stdin.on('error', () => {}); p.stdin.end(f); });
   }
   // Small pictures for the control room, as they are made. `of` is program, videos or camera
   look(of) {
