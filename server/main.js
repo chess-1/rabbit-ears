@@ -3,7 +3,7 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics, setBrand, setAlways } = require('./lib/graphics'), { isPicture, tidy, sized } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Accounts, No } = require('./lib/accounts'), { Public, device: deviceOf } = require('./lib/public'), { Night, info: macInfo, lockSettings } = require('./lib/night');
-const app = require('./lib/apponly'), askpage = require('./lib/askpage'), { Stations } = require('./lib/stations'), { Ads } = require('./lib/ads'), sealed = require('./lib/sealed'), { Health } = require('./lib/health'), { Wall } = require('./lib/wall'), { Space } = require('./lib/space'), { near, known } = require('./lib/near'), { Counts } = require('./lib/counts'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
+const { roomy, count } = require('./lib/pieces'), app = require('./lib/apponly'), askpage = require('./lib/askpage'), { Stations } = require('./lib/stations'), { Ads } = require('./lib/ads'), sealed = require('./lib/sealed'), { Health } = require('./lib/health'), { Wall } = require('./lib/wall'), { Space } = require('./lib/space'), { near, known } = require('./lib/near'), { Counts } = require('./lib/counts'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
@@ -128,9 +128,10 @@ function original(req, res, f) {
 }
 // A channel that was resting needs a moment before there is something to play
 async function stream(c, res) {
-  const cold = c.asleep, t = Date.now(); c.touch(); const f = path.join(c.dir, 'live.m3u8'), end = t + 9000; let gone = false, n = 0; res.on('close', () => { gone = true; });
-  while (Date.now() < end && !gone && !c.closed) { try { n = fs.readFileSync(f, 'utf8').split('#EXTINF').length - 1; } catch { n = 0; } if (n > 1) break; c.touch(); await new Promise((r) => setTimeout(r, 40)); }
-  if (cold) console.log(`${new Date().toLocaleString('en-US')}  ${gone ? 'a viewer left before a resting channel was ready, after' : n > 1 ? 'a resting channel was ready in' : 'a resting channel was NOT ready after'} ${((Date.now() - t) / 1000).toFixed(1)} s`); if (!gone) file(res, f, 'application/vnd.apple.mpegurl', 'no-store');
+  const cold = c.asleep, from = Date.now(); c.touch(); const f = path.join(c.dir, 'live.m3u8'); let gone = false, n = 0, t = ''; res.on('close', () => { gone = true; });
+  while (Date.now() < from + 9000 && !gone && !c.closed) { try { t = fs.readFileSync(f, 'utf8'); } catch { t = ''; } n = count(t); if (n > 1) break; c.touch(); await new Promise((r) => setTimeout(r, 40)); }
+  if (cold) console.log(`${new Date().toLocaleString('en-US')}  ${gone ? 'a viewer left before a resting channel was ready, after' : n > 1 ? 'a resting channel was ready in' : 'a resting channel was NOT ready after'} ${((Date.now() - from) / 1000).toFixed(1)} s`); if (gone) return; if (!t) return send(res, 404, { error: 'Not found' });
+  res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store' }); res.end(roomy(t));
 }
 const others = new Stations();      // other people's, from the list on GitHub
 const crumb = (req, name) => { for (const p of String(req.headers.cookie || '').split(';')) { const i = p.indexOf('='); if (p.slice(0, i).trim() === name) return p.slice(i + 1).trim(); } return ''; };
