@@ -40,7 +40,9 @@ class Mixer {
   clear() { try { for (const f of fs.readdirSync(this.dir)) fs.rmSync(path.join(this.dir, f), { force: true }); } catch {} }
   sleep() { this.asleep = true; const p = this.enc; this.enc = null; if (p) try { p.kill('SIGKILL'); this.into.destroy(); } catch {} this.clear(); this.out = this.shown = this.change = null; this.pool = []; if (this.music) this.music.close(); this.music = null; }
   // back: how many pictures to make right away, so a viewer has something to play at once
-  wake(back) { this.asleep = false; this.clear(); this.startEncoder(); this.back = back; this.warm = performance.now() + 4000; this.burst = 0; }
+  wake(back, look) { this.asleep = false; this.looking = !!look; this.clear(); if (!look) this.startEncoder(); this.back = look ? 0 : back; this.warm = performance.now() + 4000; this.burst = 0; }
+  // looking: only the console sees it, so pictures are made but no stream. And back, when someone watches
+  stream(on) { if (on !== this.looking) return; this.looking = !on; const p = this.enc; this.enc = null; if (p) try { p.kill('SIGKILL'); this.into.destroy(); } catch {} this.clear(); this.waiting = 0; this.pool = []; if (on) this.startEncoder(); }
   loop() {
     if (this.closed) return;
     const due = Math.floor((performance.now() - this.t0) * this.fps / 1000);

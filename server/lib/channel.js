@@ -14,7 +14,7 @@ const LINGER = +process.env.LINGER || 20000, AWAKE = process.env.AWAKE === '1'; 
 
 class Channel {
   constructor({ cfg, server, scores, save, videoDir, dataDir, tmp, W, H, fps, encoder, sources, onWake, ads }) {
-    Object.assign(this, { cfg, server, scores, save, W, H, fps, encoder, id: cfg.id, viewers: new Map(), preview: !!sources, asleep: true, touched: 0, since: performance.now(), onWake });
+    Object.assign(this, { cfg, server, scores, save, W, H, fps, encoder, id: cfg.id, viewers: new Map(), preview: !!sources, asleep: true, touched: 0, looked: 0, since: performance.now(), onWake });
     this.image = path.join(dataDir, 'off-air-' + cfg.id); this.dir = path.join(tmp, cfg.id); fs.mkdirSync(this.dir, { recursive: true });
     this.graphics = new Graphics(W, H);
     if (sources) this.clips = new Clips({ cfg, sources, w: W, h: H, fps, graphics: this.graphics });
@@ -23,11 +23,12 @@ class Channel {
     this.drawMessages(); this.drawScores(); this.ready = this.drawOff(); if (this.playlist) this.playlist.asleep = true; this.useCamera(cfg.camera); this.timer = setInterval(() => this.mind(), 500); if (AWAKE) this.touch();
   }
   // Making pictures is the heavy work, so it is done only while someone watches, here or in the control room, or while a camera is on.
-  touch() { this.touched = Date.now(); if (!this.asleep || this.closed || this.spatial) return; this.mind(); this.asleep = false; let back = BACK; if (this.playlist) { back = this.playlist.unrest(); if (this.mixer.status !== 'live' || this.main !== this.playlist) back = BACK; } this.useCamera(this.cfg.camera); this.mixer.wake(back); if (this.onWake) this.onWake(); }
+  touch(look) { if (!look) { this.touched = Date.now(); this.mixer.stream(true); } if (!this.asleep || this.closed || this.spatial) return; this.mind(); this.asleep = false; let back = BACK; if (this.playlist) { back = this.playlist.unrest(); if (this.mixer.status !== 'live' || this.main !== this.playlist) back = BACK; } this.useCamera(this.cfg.camera); this.mixer.wake(back, look); if (this.onWake) this.onWake(); }
   mind() {
     const t = performance.now(), n = Math.floor((t - this.since) * this.fps / 1000), live = this.mixer.status === 'live', list = this.main === this.playlist;
     if (this.asleep) { this.since += n * 1000 / this.fps; if (live) { this.mixer.onAirFrames += n; if (list) { this.playlist.coast(n); if (!this.playlist.canRest) this.touch(); } } return; }
-    this.since = t; if (!this.spatial && (AWAKE || Date.now() - this.touched < LINGER || this.onCamera || live && list && !this.playlist.canRest)) return;
+    const seen = Date.now() - this.looked < 3000; if (seen && Date.now() - this.touched >= LINGER && !AWAKE) this.mixer.stream(false);      // the viewers left, the console stays
+    this.since = t; if (!this.spatial && (AWAKE || seen || Date.now() - this.touched < LINGER || this.onCamera || live && list && !this.playlist.canRest)) return;
     this.camWas = this.camera ? this.camera.state : ''; this.asleep = true; if (this.playlist) this.playlist.rest(); if (this.clips) this.clips.reset(); if (this.camera) this.camera.stop(); this.mixer.camera = null; this.mixer.sleep();
   }
   get spatial() { return this.cfg.plays === 'spatial'; }   // for Apple Vision Pro only: it plays the original files itself, in step with the clock, so nothing is made here
@@ -87,6 +88,7 @@ class Channel {
   // A channel someone is watching gives the picture it already has. For one that rests, its video is opened small, in step with the clock.
   glimpse(w, h) {
     const m = this.mixer; if (m.status !== 'live') { this.unpeek(); return m.off && { f: m.off, w: this.W, h: this.H, id: m.off, level: 0 }; }
+    if (this.clips) { this.looked = Date.now(); this.touch(true); }      // clips can't be peeked at: they are put together as the channel is made
     if (!this.spatial && !this.asleep) { this.unpeek(); m.metered = m.t + 30; return m.out && { f: m.out, w: this.W, h: this.H, id: m.t, level: m.level || 0 }; }
     if (this.clips) return null; if (!this.spatial && this.cfg.plays === 'pictures') { const f = this.slides.last || this.slides.up && this.slides.up.frame; if (!f) this.slides.load(); return f ? { f, w: this.W, h: this.H, id: f, level: 0 } : null; }
     const card = this.card(); if (card) return { ...card, level: 0 }; const p = this.small ||= new Peek(this, { w, h, sound: true }), f = p.frame(); return f && { f, w, h, id: p.n + ':' + p.key, level: p.level };
