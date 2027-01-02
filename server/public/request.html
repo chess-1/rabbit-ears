@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><title>{{name}}</title>
+<style>
+@font-face{font-family:Barlow;font-weight:400;src:url(/font/400)}
+@font-face{font-family:Barlow;font-weight:600;src:url(/font/600)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;padding:40px 20px;background:#10161b;color:#f1f3f5;font:400 18px/1.45 Barlow,"Helvetica Neue",Arial,sans-serif}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(900px 620px at 12% -8%,#1b6f78 0,#1b6f7800 70%),radial-gradient(900px 700px at 102% 30%,#2c4a7c 0,#2c4a7c00 70%),radial-gradient(900px 600px at 40% 112%,#4a3552 0,#4a355200 70%),#10161b}
+main{width:min(560px,100%);margin:0 auto;display:flex;flex-direction:column;gap:20px}
+#logo{display:block;align-self:center;max-width:min(100%,360px);max-height:110px;margin-bottom:12px}#logo.re{height:64px;max-width:100%;object-fit:contain}#st{text-align:center;font-weight:600;font-size:24px;margin:-14px 0 4px;overflow-wrap:anywhere}
+section{padding:28px;border:1px solid #ffffff26;border-radius:24px;background:#ffffff12;box-shadow:inset 0 1px 0 #ffffff24,0 12px 32px #0000003d}
+h1,h2{margin:0;font-weight:600;line-height:1.25}h1{font-size:28px}h2{font-size:22px}p{margin:6px 0 0;color:#d3dae0}
+form{display:flex;flex-direction:column;gap:18px;margin-top:22px}label{display:flex;flex-direction:column;gap:6px}label span{color:#d3dae0;font-size:16px}
+input{width:100%;height:54px;padding:0 16px;border:1px solid #ffffff66;border-radius:16px;background:#0000004d;color:inherit;font:400 18px Barlow,sans-serif}
+button,.get{display:flex;align-items:center;justify-content:center;min-height:54px;padding:0 24px;border:0;border-radius:27px;background:#f1f3f5;color:#14171b;font:600 18px Barlow,sans-serif;text-decoration:none;cursor:pointer}button:hover,.get:hover{background:#dfe4e8}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid #9cc7ff;outline-offset:3px}#say{margin-top:18px;padding:12px 16px;border-radius:16px;background:#5a4512;color:#ffe3a1}
+.app{display:flex;align-items:center;gap:18px}.app img{flex:none;width:72px;height:72px}.link{display:flex;align-items:center;gap:22px;margin-top:22px}.link>div{flex:1;min-width:0}.link img{flex:none;width:148px;height:148px;border-radius:14px;background:#fff}.get{margin-top:12px}
+#by{display:flex;align-items:center;justify-content:center;gap:10px;color:#d3dae0;font-size:15px}#by img{height:24px}
+@media (max-width:560px){body{padding:28px 16px}section{padding:22px 20px}.link img{display:none}.get{margin-top:0}.link p{display:none}}
+</style>
+</head>
+<body>
+<main>
+<img id="logo" class="{{kind}}" src="{{logo}}" alt="{{name}}">
+<div id="st"{{st}}>{{name}}</div>
+<!--ask--><section id="ask"><h1>Request an account</h1><p>You can watch in the app once your request is approved.</p>
+<form id="f"><label>Full name<input id="aName" autocomplete="name" maxlength="60" required></label><label>Login name<input id="aUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" required></label><label>Password<input id="aWord" type="password" autocomplete="new-password" minlength="10" maxlength="200" aria-describedby="aS" required><span id="aS">At least 10 characters. You will sign in to the app with it.</span></label><label>Email address<input id="aMail" type="email" autocomplete="email" autocapitalize="none" maxlength="120" required></label><button id="go">Send request</button></form><div id="say" role="alert" hidden></div></section>
+<section id="done" hidden><h1 id="doneT" tabindex="-1">Your account has been requested</h1><p>You will be notified if it is approved. Get the app in the meantime, so you are ready to watch.</p></section><!--/ask-->
+<section><div class="app"><img src="/icon.svg" alt=""><div><h2>Watch on the Rabbit Ears app</h2><p>For iPhone, iPad, Apple TV and Apple Vision Pro.</p></div></div>
+<!--link--><div class="link"><div><p>Scan the code with your iPhone or iPad, or open the link on it.</p><a class="get" href="{{link}}" target="_blank" rel="noopener noreferrer">Get the app</a></div><img src="/app-qr.svg" alt="QR code that opens the link to get the app"></div><!--/link--></section>
+<div id="by"{{by}}>Powered by <img src="/logo.svg" alt="Rabbit Ears"></div>
+</main>
+<!--ask--><script>
+const $ = (i) => document.getElementById(i), say = (t) => { $('say').textContent = t || ''; $('say').hidden = !t; };
+$('f').onsubmit = async (e) => {
+  e.preventDefault(); say(''); $('go').disabled = true; $('go').textContent = 'Sending'; let code = 0, error = '';
+  try { const r = await fetch('/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('aName').value, user: $('aUser').value, word: $('aWord').value, email: $('aMail').value }) }); code = r.status; error = (await r.json().catch(() => ({}))).error; } catch {}
+  $('go').disabled = false; $('go').textContent = 'Send request'; if (code !== 200) return say(error || 'Can\'t reach the server. Try again.');
+  $('f').reset(); $('ask').hidden = true; $('done').hidden = false; $('doneT').focus();
+};
+</script><!--/ask-->
+</body>
+</html>
