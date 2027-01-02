@@ -1,5 +1,8 @@
 # Changes
 
+## 0.43.1
+- An account that may only watch some channels gets the channel preview again, with clips from every public channel in it. To leave a channel out of the clips, or the preview out of an account, use the same switches as before
+
 ## 0.43.0
 A security update, after a review of the whole app. Nothing to set up.
 - The address for your home only answers devices in your home, and only to names that belong to it
