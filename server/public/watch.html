@@ -98,7 +98,7 @@ for (const k of ['loadedmetadata', 'playing']) v.addEventListener(k, () => { if 
 function tune(id) {
   if (cur === id && (hls || v.src)) return; cur = id; try { localStorage.last = id; } catch {} last = 0; lastAt = Date.now();
   if (hls) { hls.destroy(); hls = null; } on = id; v.muted = !loud(); v.onvolumechange(); v.poster = `/ch/${id}/thumb.jpg?${Math.floor(Date.now() / 10000)}`; const src = `/ch/${id}/live.m3u8`;
-  if (window.Hls && Hls.isSupported()) { hls = new Hls({ liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 8, backBufferLength: 10 }); hls.loadSource(src); hls.attachMedia(v); hls.on(Hls.Events.MANIFEST_PARSED, sound); }
+  if (window.Hls && Hls.isSupported()) { hls = new Hls(location.protocol === 'https:' ? { liveSyncDuration: 7, liveMaxLatencyDuration: 16, backBufferLength: 10 } : { liveSyncDuration: 3, liveMaxLatencyDuration: 12, backBufferLength: 10 }); hls.loadSource(src); hls.attachMedia(v); hls.on(Hls.Events.MANIFEST_PARSED, sound); }
   else { v.src = src + '?' + Date.now(); sound(); }
 }
 // if the picture stops moving for a while (server restarted, laptop slept), reconnect by itself

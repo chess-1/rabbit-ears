@@ -496,7 +496,7 @@ const fit = (w) => { const r = w.el.getBoundingClientRect(); w.x = Math.max(8, M
 function shut(w) { if (w.hls) w.hls.destroy(); w.vid.pause(); w.vid.removeAttribute('src'); w.vid.load(); WINS.delete(w.id); w.el.remove(); if (S && S.home) home(S.home); }
 function tune(w) {
   if (flat(w.id)) return; const src = `/ch/${w.id}/live.m3u8`, v = w.vid; w.el.classList.remove('going'); w.t = Date.now(); if (w.hls) w.hls.destroy(); w.hls = null;
-  if (window.Hls && Hls.isSupported()) { w.hls = new Hls({ liveSyncDurationCount: 2, backBufferLength: 10 }); w.hls.loadSource(src); w.hls.attachMedia(v); } else v.src = src; v.play().catch((e) => { if (e.name === 'NotAllowedError') { v.muted = true; v.play().catch(() => {}); } });
+  if (window.Hls && Hls.isSupported()) { w.hls = new Hls({ liveSyncDuration: 2, backBufferLength: 10 }); w.hls.loadSource(src); w.hls.attachMedia(v); } else v.src = src; v.play().catch((e) => { if (e.name === 'NotAllowedError') { v.muted = true; v.play().catch(() => {}); } });
 }
 // one window has sound at a time. The channels share one choice, the preview has its own, and both start off
 function hear(w, on) { for (const x of WINS.values()) x.vid.muted = x !== w || !on; }
