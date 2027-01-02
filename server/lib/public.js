@@ -2,7 +2,7 @@
 // Watching from outside. The door (lib/front.js) runs as its own boxed-in program. It can only talk to this file, over a private pipe on this Mac,
 // and this file only ever answers with public channels, to a device whose account is good right now.
 const { fork, spawn, execFile } = require('child_process'), http = require('http'), https = require('https'), fs = require('fs'), path = require('path'), crypto = require('crypto'), net = require('net');
-const { No } = require('./accounts'), { FFMPEG } = require('./decoder'), { chip } = require('./mixer'), app = require('./apponly'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OPENSSL = fs.existsSync('/usr/bin/openssl') ? '/usr/bin/openssl' : 'openssl';
+const { No } = require('./accounts'), { FFMPEG } = require('./decoder'), { chip } = require('./mixer'), askpage = require('./askpage'), app = require('./apponly'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OPENSSL = fs.existsSync('/usr/bin/openssl') ? '/usr/bin/openssl' : 'openssl';
 const cookie = (req, name) => { for (const p of String(req.headers.cookie || '').split(';')) { const i = p.indexOf('='); if (p.slice(0, i).trim() === name) return p.slice(i + 1).trim(); } return ''; };
 const PASS = '__Host-re', keepPass = (v, age) => `${PASS}=${v}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;
 const device = (ua) => { ua = String(ua || ''); const m = /^RabbitEars\/[\d.]+ \(([\w ]{2,20})\)/.exec(ua); if (m) return `Rabbit Ears on ${m[1]}`; const on = /iPhone/.test(ua) ? 'an iPhone' : /iPad/.test(ua) ? 'an iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'a Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'a Chromebook' : /Linux/.test(ua) ? 'Linux' : ''; const by = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ''; return by && on ? `${by} on ${on}` : by || (on ? on[0].toUpperCase() + on.slice(1) : 'A device'); };
@@ -38,7 +38,13 @@ class Public {
     const body = async () => { const a = []; for await (const b of req) a.push(b); let j; try { j = JSON.parse(Buffer.concat(a)); } catch {} return j && typeof j === 'object' ? j : {}; };
     const enter = (r) => { if (r.token) res.setHeader('Set-Cookie', keepPass(r.token, 60 * 86400)); const { code, token, ...more } = r; return send(res, code, more); };
     if (p === '/api/app') return send(res, 200, { n: app.word() }); if (p === '/api/prove') { const c = app.prove(this.S, await body()); if (!c) return send(res, 403, app.NO); res.setHeader('Set-Cookie', c); return send(res, 200, { ok: true }); }
-    const only = this.S.appOnly && !app.ok(this.S, req); if (only && p === '/') return this.page(res, 'app-only.html');
+    // Only the apps may watch. Everything is shut to a browser except what is on this list, so something added later is shut too
+    const asks = this.cfg.web === 'ask', only = (this.S.appOnly || asks) && !app.ok(this.S, req);
+    if (only) {
+      if (p === '/') return asks ? this.askPage(res) : this.page(res, 'app-only.html'); if (p === '/app-qr.svg') return asks && this.cfg.app ? send(res, 200, askpage.qr(this.cfg.app), 'image/svg+xml') : send(res, 404, { error: 'Not found' });
+      if (!['/api/login', '/api/swap', '/api/logout', '/api/request', '/api/away'].includes(p)) return send(res, 403, app.NO);
+      if (asks && ['/api/login', '/api/swap'].includes(p) && !/^RabbitEars\//.test(req.headers['user-agent'] || '')) return send(res, 403, app.NO);       // a browser has nothing to sign in to
+    }
     if (p === '/api/login') { const b = await body(); return enter(await accounts.login({ user: String(b.user ?? ''), word: String(b.word ?? ''), from, device: device(req.headers['user-agent']) })); }
     if (p === '/api/swap') { const b = await body(); return enter(accounts.swap({ ticket: b.ticket, id: b.id, from })); }
     if (p === '/api/request') { if (this.cfg.ask === false) return send(res, 403, { error: 'Requests are turned off.' }); const b = await body(); try { await accounts.request({ ...b, from }); } catch (e) { if (!(e instanceof No)) throw e; return send(res, e.code === 429 ? 429 : 400, { error: e.message }); } return send(res, 200, { ok: true }); }
@@ -60,6 +66,8 @@ class Public {
     send(res, 404, { error: 'Not found' });
   }
   stream(c) { const q = this.cfg.quality; if (q === 'best') return c.dir; let s = this.small.get(c.id); if (s && (s.size !== q || s.ch !== c)) { s.close(); s = null; } if (!s) this.small.set(c.id, s = new Smaller(c, path.join(this.tmp, `out-${c.id}-${q}`), q)); s.want(); return s.dir; }
+  // the page for asking for an account. With `show` it is the same page, for a look at it in the control room
+  askPage(res, show) { const { html, rules } = askpage.page(this.pub('request.html'), { name: this.S.name, brand: this.S.brand, ask: this.cfg.ask !== false, app: this.cfg.app }); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': rules }); res.end(show ? html.replace('<button id="go">Send request', '<button id="go" disabled>Send request') : html); }
   // the page, allowed to run its own script and nothing else
   page(res, name) { let t; try { t = fs.readFileSync(this.pub(name), 'utf8'); } catch { return this.send(res, 404, { error: 'Not found' }); } const own = [...t.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((x) => `'sha256-${crypto.createHash('sha256').update(x[1]).digest('base64')}'`).join(' '); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': `default-src 'none'; script-src 'self' ${own}; worker-src blob:; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` }); res.end(t); }
 
@@ -100,6 +108,6 @@ class Public {
   // Every address that leads here, the one picked in settings first
   get hosts() { const { how, name } = this.cfg; return [...new Set(how === 'name' ? [name, this.ip] : [this.ip, name])].filter(Boolean); }
   away(nonce) { const on = !!this.cfg.on && this.state_ === 'on', me = this.identity, o = { on, port: this.cfg.port, hosts: on ? this.hosts : [] }; if (me && /^[0-9a-f]{32,64}$/.test(nonce || '')) { o.key = me.raw; o.sig = crypto.sign('sha256', Buffer.from('Rabbit Ears, this is home: ' + nonce), me.key).toString('base64'); } return o; }
-  state() { const { on, port, how, name, quality } = this.cfg; return { on, port, how, name, quality, state: this.state_, error: this.error, url: on ? this.url : '', ip: this.ip, reach: this.reach, at: this.ipAt || 0, code: on && this.identity ? this.identity.code : '' }; }
+  state() { const { on, port, how, name, quality } = this.cfg; return { on, port, how, name, quality, web: this.cfg.web, app: this.cfg.app, state: this.state_, error: this.error, url: on ? this.url : '', ip: this.ip, reach: this.reach, at: this.ipAt || 0, code: on && this.identity ? this.identity.code : '' }; }
 }
 module.exports = { device, Public };
