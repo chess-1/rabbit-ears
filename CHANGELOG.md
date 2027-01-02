@@ -1,5 +1,9 @@
 # Changes
 
+## 0.43.3
+- A new Mac download with current engines inside: FFmpeg 8.1.4, which plays your videos, and Node 24. Check for updates does not replace those, so download it once from the Releases page and drag it over the app you have. Your channels and settings stay
+- Colors stay exactly as they are with the new video engine
+
 ## 0.43.2
 - In the console's window, the pictures keep their shape and fill the space when you resize the window or move it to another monitor. Before, they came out stretched sideways
 
