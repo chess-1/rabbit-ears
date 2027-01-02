@@ -39,7 +39,7 @@ class Public {
     const enter = (r) => { if (r.token) res.setHeader('Set-Cookie', keepPass(r.token, 60 * 86400)); const { code, token, ...more } = r; return send(res, code, more); };
     if (p === '/api/app') return send(res, 200, { n: app.word() }); if (p === '/api/prove') { const c = app.prove(this.S, await body()); if (!c) return send(res, 403, app.NO); res.setHeader('Set-Cookie', c); return send(res, 200, { ok: true }); }
     // Only the apps may watch. Everything is shut to a browser except what is on this list, so something added later is shut too
-    const asks = this.cfg.web === 'ask', only = (this.S.appOnly || asks) && !app.ok(this.S, req);
+    const asks = this.cfg.web === 'ask', only = this.cfg.web !== 'watch' && !app.ok(this.S, req);
     if (only) {
       if (p === '/') return asks ? this.askPage(res) : this.page(res, 'app-only.html'); if (p === '/app-qr.svg') return asks && this.cfg.app ? send(res, 200, askpage.qr(this.cfg.app), 'image/svg+xml') : send(res, 404, { error: 'Not found' });
       if (!['/api/login', '/api/swap', '/api/logout', '/api/request', '/api/away'].includes(p)) return send(res, 403, app.NO);
@@ -67,7 +67,7 @@ class Public {
   }
   stream(c) { const q = this.cfg.quality; if (q === 'best') return c.dir; let s = this.small.get(c.id); if (s && (s.size !== q || s.ch !== c)) { s.close(); s = null; } if (!s) this.small.set(c.id, s = new Smaller(c, path.join(this.tmp, `out-${c.id}-${q}`), q)); s.want(); return s.dir; }
   // the page for asking for an account. With `show` it is the same page, for a look at it in the control room
-  askPage(res, show) { const { html, rules } = askpage.page(this.pub('request.html'), { name: this.S.name, brand: this.S.brand, ask: this.cfg.ask !== false, app: this.cfg.app }); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': rules }); res.end(show ? html.replace('<button id="go">Send request', '<button id="go" disabled>Send request') : html); }
+  askPage(res, show, home) { const { html, rules } = askpage.page(this.pub('request.html'), { name: this.S.name, brand: this.S.brand, ask: (home ? this.S.askHome : this.cfg.ask) !== false, app: this.cfg.app, lock: home ? this.pub('nacl.js') : '' }); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': rules }); res.end(show ? html.replace('<button id="go">Send request', '<button id="go" disabled>Send request') : html); }
   // the page, allowed to run its own script and nothing else
   page(res, name) { let t; try { t = fs.readFileSync(this.pub(name), 'utf8'); } catch { return this.send(res, 404, { error: 'Not found' }); } const own = [...t.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((x) => `'sha256-${crypto.createHash('sha256').update(x[1]).digest('base64')}'`).join(' '); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': `default-src 'none'; script-src 'self' ${own}; worker-src blob:; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` }); res.end(t); }
 
