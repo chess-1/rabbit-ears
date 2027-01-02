@@ -1,5 +1,9 @@
 # Changes
 
+## 0.42.0
+- The console shows both previews: what people see at home, and, with the external service on, what people see from outside. They play live there without making a stream
+- On Channel Previews, Clips from is back on the page, right under the switch. The clip's name is no longer above the picture
+
 ## 0.41.0
 - The console opens in a window of its own on your Mac, not in the web browser. Move it to any monitor, make it any size or full screen, and it comes back where you left it
 - In the console: left and right sound meters, and Viewers, Internal and External, for each channel. A green dot shows where a channel is streaming. At the top: how many channels stream at home and outside
