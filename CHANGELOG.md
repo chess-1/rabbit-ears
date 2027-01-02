@@ -1,5 +1,9 @@
 # Changes
 
+## 0.40.0
+- Channel Previews has Channel settings like the other channels: Basics, Clips, Sound, Between clips and Words on screen. Its own page keeps the switch to turn it on, the pictures, the live message and the sports ticker
+- Under Web browser, Nothing is now called Disabled
+
 ## 0.39.0
 - Console: a button on Home opens every channel at once in a window of its own. Each one has its live picture, a sound meter, who is watching at home and from outside, the time left and what is next. The time left turns yellow in the last minute. Full screen is at the top right
 - The console makes no streams and is not counted as a viewer. A channel nobody is watching shows its video without your message and scores, because those are only drawn when someone watches. Close or hide the window and it all stops
