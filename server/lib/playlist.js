@@ -19,7 +19,7 @@ function still(file, seconds, w, h) {
 }
 
 const LEAD = +process.env.ADS_LEAD || 10000;   // the Up next screen shows at least this long before and after the commercials
-const BACK = 75;   // pictures made at once when a channel starts again: two and a half seconds
+const BACK = 210;   // pictures made at once when a channel starts again: seven seconds, so a viewer on a weak connection has something in hand
 class Playlist {
   constructor({ dir, cfg, save, w, h, fps, graphics }) {
     Object.assign(this, { dir, cfg, save, w, h, fps, graphics, wait: null, card: null, items: [], cur: null, dec: null, pre: null, played: 0, sizes: new Map(), last: null });

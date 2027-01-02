@@ -10,6 +10,8 @@ const device = (ua) => { ua = String(ua || ''); const m = /^RabbitEars\/[\d.]+ \
 // The short code people compare: twelve letters and numbers out of the key, without the ones that look alike
 const short = (pin) => { const v = pin.readBigUInt64BE(0), a = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; let t = ''; for (let i = 0; i < 12; i++) t += (i && i % 4 === 0 ? '-' : '') + a[Number(v >> BigInt(59 - 5 * i) & 31n)]; return t; };
 // A smaller copy of a channel's stream, made only while someone outside watches it
+// From outside the way here can falter, so nobody starts right at the edge: they get this many seconds to have in hand, and stay that far behind
+const AHEAD = 7;
 const SIZES = { small: ['scale=-2:480', '1000k', '96k'], normal: ['scale=-2:720', '2200k', '128k'] };
 class Smaller {
   constructor(ch, dir, size) { Object.assign(this, { ch, dir, size, at: Date.now() }); fs.mkdirSync(dir, { recursive: true }); this.timer = setInterval(() => { if (Date.now() - this.at > 25000) return this.stop(); if (!this.p) return;
@@ -18,7 +20,7 @@ class Smaller {
     this.at = Date.now(); if (this.p || this.starting) return; this.starting = true;
     try { const from = path.join(this.ch.dir, 'live.m3u8'); for (let i = 0; i < 200; i++) { this.ch.touch(); try { if (fs.readFileSync(from, 'utf8').split('#EXTINF').length > 2) break; } catch {} await wait(40); } if (this.closed) return; this.clear();
       const [vf, v, a] = SIZES[this.size], by = this.by = chip.pick(this.ch.encoder), enc = by === 'h264_videotoolbox' ? ['-c:v', 'h264_videotoolbox', '-realtime', '1', '-allow_sw', '1', '-profile:v', 'high'] : ['-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency'];
-      const p = this.p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-live_start_index', '-3', '-i', from, '-vf', vf, ...enc, '-b:v', v, '-maxrate', v, '-bufsize', v, '-g', '30', '-keyint_min', '30', '-sc_threshold', '0', '-bf', '0', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', a, '-f', 'hls', '-hls_time', '1', '-hls_list_size', '12', '-hls_delete_threshold', '6', '-hls_start_number_source', 'epoch', '-hls_flags', 'delete_segments+independent_segments+omit_endlist+temp_file', '-hls_segment_filename', path.join(this.dir, 's%d.ts'), path.join(this.dir, 'live.m3u8')], { stdio: ['ignore', 'ignore', 'pipe'] });
+      const p = this.p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-live_start_index', '-9', '-i', from, '-vf', vf, ...enc, '-b:v', v, '-maxrate', v, '-bufsize', v, '-g', '30', '-keyint_min', '30', '-sc_threshold', '0', '-bf', '0', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', a, '-f', 'hls', '-hls_time', '1', '-hls_list_size', '20', '-hls_delete_threshold', '10', '-hls_start_number_source', 'epoch', '-hls_flags', 'delete_segments+independent_segments+omit_endlist+temp_file', '-hls_segment_filename', path.join(this.dir, 's%d.ts'), path.join(this.dir, 'live.m3u8')], { stdio: ['ignore', 'ignore', 'pipe'] });
       this.born = Date.now(); let err = ''; p.stderr.on('data', (b) => { err = (err + b).slice(-400); }); p.on('error', () => {}); p.on('close', (c) => { if (this.p === p) { this.p = null; if (c && !this.closed) console.error('The smaller stream stopped. ' + err.trim()); } });
     } finally { this.starting = false; }
   }
@@ -62,7 +64,8 @@ class Public {
       me.d.ch = c.id; me.d.at = Date.now(); c.viewers.set('out ' + me.d.id, Date.now()); this.seen(m[1], 'out ' + me.d.id, 'account ' + me.a.id, false); c.touch(); const dir = this.stream(c);
       if (m[2] !== 'live.m3u8') fs.stat(path.join(dir, m[2]), (e, s) => { if (s) this.sent = (this.sent || 0) + s.size; });
       if (m[2] !== 'live.m3u8') return this.file(res, path.join(dir, m[2]), 'video/mp2t', 'private, max-age=60');
-      const f = path.join(dir, 'live.m3u8'); let gone = false; res.on('close', () => { gone = true; }); for (let i = 0; i < 300 && !gone; i++) { try { if (fs.readFileSync(f, 'utf8').split('#EXTINF').length > 2) break; } catch {} c.touch(); await wait(40); } if (!gone) this.file(res, f, 'application/vnd.apple.mpegurl', 'no-store'); return;
+      const f = path.join(dir, 'live.m3u8'); let gone = false; res.on('close', () => { gone = true; }); let t = ''; for (const from = Date.now(); !gone && Date.now() - from < 12000;) { try { t = fs.readFileSync(f, 'utf8'); } catch { t = ''; } const n = t.split('#EXTINF').length - 1; if (n >= 4 || n > 1 && Date.now() - from > 5000) break; c.touch(); await wait(40); }
+      if (gone) return; if (!t) return send(res, 503, { error: 'Not ready yet' }); res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store' }); return res.end(t.replace('#EXT-X-MEDIA-SEQUENCE', `#EXT-X-START:TIME-OFFSET=-${AHEAD}\n#EXT-X-MEDIA-SEQUENCE`));
     }
     send(res, 404, { error: 'Not found' });
   }

@@ -30,7 +30,7 @@ class Mixer {
       '-vf', 'setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709',   // says what the colors already are. Without it a newer FFmpeg converts them, and everything looks dull
       ...v, '-g', String(fps), '-keyint_min', String(fps), '-sc_threshold', '0', '-bf', '0', '-pix_fmt', 'yuv420p',
       '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '160k',
-      '-f', 'hls', '-hls_time', '1', '-hls_list_size', '12', '-hls_delete_threshold', '6', '-hls_start_number_source', 'epoch',
+      '-f', 'hls', '-hls_time', '1', '-hls_list_size', '20', '-hls_delete_threshold', '10', '-hls_start_number_source', 'epoch',
       '-hls_flags', 'delete_segments+independent_segments+omit_endlist+temp_file' + (again ? '+append_list+discont_start' : ''), '-hls_segment_filename', path.join(dir, 's%d.ts'), path.join(dir, 'live.m3u8')];
     const old = again ? null : this.enc; if (old) try { old.kill('SIGKILL'); } catch {}      // never two for one channel
     const p = this.enc = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe', 'pipe'] }), v_ = this.into = p.stdin;
@@ -78,7 +78,7 @@ class Mixer {
       this.onAirFrames++;
     }                                                                  // paused looks the same as off air to viewers, and picks up where it was
     if (!frame) return;
-    if (this.warm) { this.warm = 0; if (this.back) { this.n -= this.back; this.burst = performance.now() + 2500; } }
+    if (this.warm) { this.warm = 0; if (this.back) { this.n -= this.back; this.burst = performance.now() + 6000; } }
     if (this.waiting > this.fps && this.t - this.fed > this.fps * 4) { const was = this.by; if (was === 'h264_videotoolbox') chip.hung(); console.error(`${new Date().toLocaleString('en-US')}  The encoder hung, starting it again${was === 'h264_videotoolbox' ? ' without the video chip' : ''}.`); const p = this.enc, v = this.into; this.startEncoder(true); try { p.kill('SIGKILL'); v.destroy(); } catch {} return; }
     if (this.waiting > this.fps) { this.late++; return; }               // encoder is behind: skip picture and sound together
     const out = this.pool.pop() || Buffer.allocUnsafe(this.frameBytes);
