@@ -2,11 +2,15 @@ name: Watching from outside
 # Plays a channel the way the iPhone app does, over a shaky connection. Only when asked, with Run workflow
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Which kind of Mac
+        default: macos-15
 permissions:
   contents: read
 jobs:
   try:
-    runs-on: macos-14
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
