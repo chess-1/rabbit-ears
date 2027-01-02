@@ -9,11 +9,11 @@ version="$(node -p "require('$root/server/package.json').version")"; echo "Rabbi
 
 echo "== Node, npm and ffmpeg"
 get() { mkdir -p "pkg/$2"; [ -f "$2.tgz" ] || mv "$(npm pack --silent "$1")" "$2.tgz"; tar -xzf "$2.tgz" -C "pkg/$2" --strip-components 1; }
-get node-bin-darwin-arm64@22.24.0 node; get npm@10.9.4 npm
+get node-bin-darwin-arm64@24.24.0 node; get npm@10.9.4 npm
 cp pkg/node/bin/node "$res/runtime/bin/node"; cp pkg/node/LICENSE "$res/node-license.txt"; mv pkg/npm "$res/runtime/lib/node_modules/npm"
 printf '#!/bin/sh\nexec "$(dirname "$0")/node" "$(dirname "$0")/../lib/node_modules/npm/bin/npm-cli.js" "$@"\n' > "$res/runtime/bin/npm"
-from=https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-arm64
-gunzip -t ff.gz 2>/dev/null || curl -fsSL --retry 5 --retry-all-errors "$from.gz" -o ff.gz; gunzip -c ff.gz > "$res/runtime/bin/ffmpeg"; curl -fsSL "$from.LICENSE" -o "$res/ffmpeg-license.txt" || curl -fsSL "${from%/*}/darwin-arm64.LICENSE" -o "$res/ffmpeg-license.txt"
+# ENGINE is the folder mac/engine.sh made on a Mac
+cp "$ENGINE/ffmpeg" "$res/runtime/bin/ffmpeg"; cp "$ENGINE/license.txt" "$res/ffmpeg-license.txt"
 chmod 755 "$res/runtime/bin/"*
 
 echo "== Server"

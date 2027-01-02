@@ -9,14 +9,14 @@ rm -rf "$out"; mkdir -p "$app/Contents/MacOS" "$res/runtime" "$work"
 version="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$root/server/package.json")"; echo "Rabbit Ears $version for $arch, on $host"
 
 echo "== Node"
-cd "$work"; base=https://nodejs.org/dist/latest-v22.x; curl -fsSL "$base/SHASUMS256.txt" -o sums
+cd "$work"; base=https://nodejs.org/dist/latest-v24.x; curl -fsSL "$base/SHASUMS256.txt" -o sums
 fetch() { local n; n="$(grep -o "node-v[0-9.]*-darwin-$1.tar.gz" sums)"; curl -fsSL "$base/$n" -o "$n"; grep " $n\$" sums | shasum -a 256 -c - >&2; mkdir -p "$2"; tar -xzf "$n" -C "$2" --strip-components 1; }
 fetch "$arch" "$res/runtime"; rm -rf "$res/runtime/include" "$res/runtime/share" "$res/runtime/lib/node_modules/corepack" "$res/runtime/bin/corepack" "$res/runtime/"*.md
 if [ "$arch" = "$host" ]; then export PATH="$res/runtime/bin:$PATH"; else fetch "$host" "$work/node"; export PATH="$work/node/bin:$PATH"; fi
 
 echo "== ffmpeg"
-npm init -y >/dev/null; npm install --ignore-scripts --no-audit --no-fund ffmpeg-static@5.3.0; (cd node_modules/ffmpeg-static && npm_config_platform=darwin npm_config_arch="$arch" node install.js)
-ff="$res/runtime/bin/ffmpeg"; cp node_modules/ffmpeg-static/ffmpeg "$ff"; chmod +x "$ff"; for f in node_modules/ffmpeg-static/ffmpeg.LICENSE node_modules/ffmpeg-static/LICENSE; do [ -f "$f" ] && cp "$f" "$res/ffmpeg-license.txt" && break; done
+# made from its own source by engine.sh, because nobody offers a current one that runs on every Mac
+ff="$res/runtime/bin/ffmpeg"; bash "$root/mac/engine.sh" "$arch" "$work/engine"; cp "$work/engine/ffmpeg" "$ff"; cp "$work/engine/license.txt" "$res/ffmpeg-license.txt"
 file "$ff"; if otool -L "$ff" | tail -n +2 | grep -vE '^[[:space:]]*(/usr/lib|/System)'; then echo "ffmpeg needs something that is not on every Mac"; exit 1; fi
 grep -aq h264_videotoolbox "$ff" && echo "has the Mac's own video encoder" || echo "WARNING: no videotoolbox"
 
