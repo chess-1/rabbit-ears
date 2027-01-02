@@ -2,7 +2,7 @@
 // Watching from outside. The door (lib/front.js) runs as its own boxed-in program. It can only talk to this file, over a private pipe on this Mac,
 // and this file only ever answers with public channels, to a device whose account is good right now.
 const { fork, spawn, execFile } = require('child_process'), http = require('http'), https = require('https'), fs = require('fs'), path = require('path'), crypto = require('crypto'), net = require('net'), dns = require('dns').promises;
-const { No } = require('./accounts'), { FFMPEG } = require('./decoder'), { chip } = require('./mixer'), askpage = require('./askpage'), app = require('./apponly'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OPENSSL = fs.existsSync('/usr/bin/openssl') ? '/usr/bin/openssl' : 'openssl';
+const { No } = require('./accounts'), { FFMPEG } = require('./decoder'), { chip } = require('./mixer'), { roomy, count } = require('./pieces'), askpage = require('./askpage'), app = require('./apponly'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OPENSSL = fs.existsSync('/usr/bin/openssl') ? '/usr/bin/openssl' : 'openssl';
 const cookie = (req, name) => { for (const p of String(req.headers.cookie || '').split(';')) { const i = p.indexOf('='); if (p.slice(0, i).trim() === name) return p.slice(i + 1).trim(); } return ''; };
 const PASS = '__Host-re', keepPass = (v, age) => `${PASS}=${v}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;
 const device = (ua) => { ua = String(ua || ''); const m = /^RabbitEars\/[\d.]+ \(([\w ]{2,20})\)/.exec(ua); if (m) return `Rabbit Ears on ${m[1]}`; const on = /iPhone/.test(ua) ? 'an iPhone' : /iPad/.test(ua) ? 'an iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'a Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'a Chromebook' : /Linux/.test(ua) ? 'Linux' : ''; const by = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ''; return by && on ? `${by} on ${on}` : by || (on ? on[0].toUpperCase() + on.slice(1) : 'A device'); };
@@ -10,8 +10,6 @@ const device = (ua) => { ua = String(ua || ''); const m = /^RabbitEars\/[\d.]+ \
 // The short code people compare: twelve letters and numbers out of the key, without the ones that look alike
 const short = (pin) => { const v = pin.readBigUInt64BE(0), a = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; let t = ''; for (let i = 0; i < 12; i++) t += (i && i % 4 === 0 ? '-' : '') + a[Number(v >> BigInt(59 - 5 * i) & 31n)]; return t; };
 // A smaller copy of a channel's stream, made only while someone outside watches it
-// From outside the way here can falter, so nobody starts right at the edge: they get this many seconds to have in hand, and stay that far behind
-const AHEAD = 7;
 const SIZES = { small: ['scale=-2:480', '1000k', '96k'], normal: ['scale=-2:720', '2200k', '128k'] };
 class Smaller {
   constructor(ch, dir, size) { Object.assign(this, { ch, dir, size, at: Date.now() }); fs.mkdirSync(dir, { recursive: true }); this.timer = setInterval(() => { if (Date.now() - this.at > 25000) return this.stop(); if (!this.p) return;
@@ -64,8 +62,8 @@ class Public {
       me.d.ch = c.id; me.d.at = Date.now(); c.viewers.set('out ' + me.d.id, Date.now()); this.seen(m[1], 'out ' + me.d.id, 'account ' + me.a.id, false); c.touch(); const dir = this.stream(c);
       if (m[2] !== 'live.m3u8') fs.stat(path.join(dir, m[2]), (e, s) => { if (s) this.sent = (this.sent || 0) + s.size; });
       if (m[2] !== 'live.m3u8') return this.file(res, path.join(dir, m[2]), 'video/mp2t', 'private, max-age=60');
-      const f = path.join(dir, 'live.m3u8'); let gone = false; res.on('close', () => { gone = true; }); let t = ''; for (const from = Date.now(); !gone && Date.now() - from < 12000;) { try { t = fs.readFileSync(f, 'utf8'); } catch { t = ''; } const n = t.split('#EXTINF').length - 1; if (n >= 4 || n > 1 && Date.now() - from > 5000) break; c.touch(); await wait(40); }
-      if (gone) return; if (!t) return send(res, 503, { error: 'Not ready yet' }); res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store' }); return res.end(t.replace('#EXT-X-MEDIA-SEQUENCE', `#EXT-X-START:TIME-OFFSET=-${AHEAD}\n#EXT-X-MEDIA-SEQUENCE`));
+      const f = path.join(dir, 'live.m3u8'); let gone = false; res.on('close', () => { gone = true; }); let t = ''; for (const from = Date.now(); !gone && Date.now() - from < 12000;) { try { t = fs.readFileSync(f, 'utf8'); } catch { t = ''; } const n = count(t); if (n >= 4 || n > 1 && Date.now() - from > 5000) break; c.touch(); await wait(40); }
+      if (gone) return; if (!t) return send(res, 503, { error: 'Not ready yet' }); res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store' }); return res.end(roomy(t));
     }
     send(res, 404, { error: 'Not found' });
   }
