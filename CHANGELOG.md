@@ -1,5 +1,9 @@
 # Changes
 
+## 0.43.5
+- Watching from outside no longer plays for a second and then stops. Apple's player gave up as soon as one second of video came late. It now has time to wait for it
+- A channel that was resting starts with seven seconds ready instead of two and a half
+
 ## 0.43.4
 - After the console had been open, a video program could be left running each time someone watched the preview channel. They added up and slowed every channel down. That no longer happens
 - The log says so when a viewer gives up before a channel is ready
