@@ -3,7 +3,7 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics, setBrand, setAlways } = require('./lib/graphics'), { isPicture, tidy, sized } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Accounts, No } = require('./lib/accounts'), { Public, device: deviceOf } = require('./lib/public'), { Night, info: macInfo, lockSettings } = require('./lib/night');
-const app = require('./lib/apponly'), { Stations } = require('./lib/stations'), { Ads } = require('./lib/ads'), sealed = require('./lib/sealed'), { Health } = require('./lib/health'), { Counts } = require('./lib/counts'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
+const app = require('./lib/apponly'), askpage = require('./lib/askpage'), { Stations } = require('./lib/stations'), { Ads } = require('./lib/ads'), sealed = require('./lib/sealed'), { Health } = require('./lib/health'), { Counts } = require('./lib/counts'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
@@ -385,7 +385,8 @@ const actions = {
   // watching from outside, and who may
   async publicOn(c, { value }) { S.public.on = !!value; runOuter(); if (value) outside.start(); else outside.stop(); },
   async publicSet(c, { key, value }) {
-    const o = S.public; if (key === 'quality') { o.quality = pick(value, ['small', 'normal', 'best']); return; } if (key === 'again') { if (o.on) await outside.mind(); return; }
+    const o = S.public; if (key === 'quality') { o.quality = pick(value, ['small', 'normal', 'best']); return; } if (key === 'again') { if (o.on) await outside.mind(); return; } if (key === 'web') { o.web = pick(value, ['watch', 'ask']); if (value === 'ask') o.ask = true; return; }
+    if (key === 'app') { const l = askpage.link(value); if (l === null) throw new Refuse('Use a link that starts with testflight.apple.com or apps.apple.com.'); o.app = l; return; }
     if (key === 'how') { if (pick(value, ['ip', 'name']) === 'name' && !o.name) throw new Refuse('Type the DNS name first.'); o.how = value; }
     else if (key === 'name') { const n = String(value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, ''); if (!/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(n)) throw new Refuse('Type a name like tv.example.com.'); o.name = n; o.how = 'name'; }
     else if (key === 'port') { const n = Math.round(+value); if (!(n >= 1024 && n <= 65535)) throw new Refuse('Use a number from 1024 to 65535.'); if ([port, CONTROL, S.site.port].includes(n)) throw new Refuse(`${n} is already used by Rabbit Ears. Pick another number.`); o.port = n; }
@@ -493,6 +494,7 @@ const control = http.createServer(async (req, res) => {
       if (p.startsWith('/font/')) return font(res, p.slice(6));
       if (p === '/api/state') return send(res, 200, state(id));
       if (p === '/api/health') return send(res, 200, health.state(u.searchParams.get('hours') === '24' ? 24 : 1));
+      if (p === '/request-page') return outside.askPage(res, true); if (p === '/app-qr.svg' && S.public.app) return send(res, 200, askpage.qr(S.public.app), 'image/svg+xml');
       if (p === '/api/metrics') { const d = +u.searchParams.get('days'); return send(res, 200, { ...counts.state([7, 30, 90, 180, 365].includes(d) ? d : 30, new Map([['preview', 'Channel Previews'], ...own().map((c) => [c.id, plainName(c)])])), accounts: S.homeAuth === true }); }
       if (p === '/hls.js') return file(res, require.resolve('hls.js/dist/hls.light.min.js'), 'text/javascript', 'max-age=86400');
       { const m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|s\d+\.ts)$/.exec(p), c = m && byId(m[1]); if (c) return m[2] === 'live.m3u8' ? stream(c, res) : file(res, path.join(c.dir, m[2]), 'video/mp2t', 'no-store'); }   // the live view on Home. Not counted as someone watching
