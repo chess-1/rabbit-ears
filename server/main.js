@@ -3,7 +3,7 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 const { execFileSync, execFile, spawn } = require('child_process'), { pipeline } = require('stream');
 const { cfg, save, forget, dataDir, videoDir, mac, newChannel } = require('./lib/store');
 const { FFMPEG } = require('./lib/decoder'), { TYPES } = require('./lib/playlist'), { Camera, parseLink, shown } = require('./lib/camera'), { Graphics, setBrand, setAlways } = require('./lib/graphics'), { isPicture, tidy, sized } = require('./lib/canvas'), { Radio, stations, KINDS } = require('./lib/radio'), { Accounts, No } = require('./lib/accounts'), { Public, device: deviceOf } = require('./lib/public'), { Night, info: macInfo, lockSettings } = require('./lib/night');
-const app = require('./lib/apponly'), askpage = require('./lib/askpage'), { Stations } = require('./lib/stations'), { Ads } = require('./lib/ads'), sealed = require('./lib/sealed'), { Health } = require('./lib/health'), { Wall } = require('./lib/wall'), { Counts } = require('./lib/counts'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
+const app = require('./lib/apponly'), askpage = require('./lib/askpage'), { Stations } = require('./lib/stations'), { Ads } = require('./lib/ads'), sealed = require('./lib/sealed'), { Health } = require('./lib/health'), { Wall } = require('./lib/wall'), { Space } = require('./lib/space'), { Counts } = require('./lib/counts'), files = require('./lib/files'), { Scores, LABEL } = require('./lib/scores'), { Channel } = require('./lib/channel'), { shrink } = require('./lib/mixer'), { Updater, validRepo } = require('./lib/updater'), { Site, hasIndex, hasHelper, tooWide } = require('./lib/site'), keep = require('./lib/keep'), { pipeline: pipelineP } = require('stream/promises'), { okPin, setPin, newPass, tryPin, mayWatch } = require('./lib/lock');
 
 const WATCH = +process.env.WATCH_PORT || 8080, CONTROL = +process.env.CONTROL_PORT || 8081, MOST = 10;
 let encoders;
@@ -260,7 +260,7 @@ function overview(all) {
     return hush(r, p.wait ? 'Waiting' : vids[0] ? 'Playing' : null, r.next && 'Next video');
   });
   if (!cfg.preview.clips.on) rows.unshift({ id: 'preview', name: 'Channel Previews', status: 'off', viewers: 0, now: 'Turned off', info: '', done: null, next: '', nextInfo: '' });
-  let free = null; try { const f = fs.statfsSync(videoDir); free = f.bavail * f.bsize; } catch {}
+  const free = space.free;
   const late = lates.reduce((a, b) => a + b, 0), cams = cameras(), good = cams.filter((x) => x.state === 'ready').length, st = addressState(), here = address(), up = (now - began) / 60000, score = scores.summary(cfg.channels.find((c) => c.tickerOn) || cfg.channels[0]), tick = cfg.channels.some((c) => c.tickerOn);
   if (macInfo.power === 'battery') say('This Mac is on battery.', `${macInfo.battery}% left. Plug it in, or the channels stop when it runs out.`);
   if (st === 'bad') say('The web address is not answering.', here, { go: 'server', at: 'home' }, 'Server settings'); if (free !== null && free < 10e9) say('The disk is nearly full.', `${gb(free)} GB free.`); if (late > 300) say('This Mac is not keeping up.', `${late.toLocaleString('en-US')} pictures skipped in ten minutes. Stop a channel or close other apps.`);
@@ -501,7 +501,7 @@ function live(req, res, id, of) {
   res.on('close', () => clearTimeout(timer)); res.on('error', () => {}); go();
 }
 // The console: every channel at once, in a window of its own
-let consoleAt = 0; const wall = new Wall({ channels: () => outer ? [...channels, outer] : channels, hidden: () => S.hide, load: () => health.ticks(), sent: () => outside.sent || 0, facts: () => { const o = overview(true), find = (id) => id === 'outside' ? outer : byId(id); return { name: S.name, brand: S.brand || '', run: RUN, hide: S.hide, on: o.on, of: o.of, inside: o.inside, outside: o.outside, late: lates.reduce((a, b) => a + b, 0), rows: o.rows.filter((r) => find(r.id)).map((r) => ({ ...r, rests: !!(find(r.id) || {}).asleep })) }; } });
+const space = new Space(videoDir); space.free; let consoleAt = 0; const wall = new Wall({ channels: () => outer ? [...channels, outer] : channels, hidden: () => S.hide, load: () => health.ticks(), sent: () => outside.sent || 0, facts: () => { const o = overview(true), find = (id) => id === 'outside' ? outer : byId(id); return { name: S.name, brand: S.brand || '', run: RUN, hide: S.hide, on: o.on, of: o.of, inside: o.inside, outside: o.outside, late: lates.reduce((a, b) => a + b, 0), rows: o.rows.filter((r) => find(r.id)).map((r) => ({ ...r, rests: !!(find(r.id) || {}).asleep })) }; } });
 const redraw = () => own().forEach((c) => { if (c.playlist && c.playlist.wait) c.playlist.drawCard(); });       // an Up next screen that is showing gets the new logo at once
 const okHosts = new Set([`localhost:${CONTROL}`, `127.0.0.1:${CONTROL}`]);
 const control = http.createServer(async (req, res) => {
