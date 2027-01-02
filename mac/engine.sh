@@ -44,7 +44,7 @@ ninja -C b install > ninja.txt || { tail -30 ninja.txt; exit 1; }
 echo "-- FFmpeg"; cd "$src/ffmpeg"
 # no encryption part: the server opens encrypted cameras and stations itself. No screens, microphones or other devices either
 PKG_CONFIG_LIBDIR="$pre/lib/pkgconfig" ./configure --prefix="$pre" --cc=clang --arch=$family --target-os=darwin --enable-cross-compile --pkg-config=pkg-config --pkg-config-flags=--static \
-  --extra-cflags="$flags" --extra-ldflags="$flags" --enable-gpl --enable-libx264 --enable-libdav1d --disable-autodetect --enable-zlib --enable-bzlib --enable-iconv --enable-videotoolbox --enable-audiotoolbox \
+  --extra-cflags="$flags" --extra-ldflags="$flags" --enable-gpl --enable-libx264 --enable-libdav1d --disable-autodetect --enable-zlib --enable-bzlib --enable-videotoolbox --enable-audiotoolbox \
   --disable-doc --disable-ffplay --disable-ffprobe --disable-debug --disable-indevs --enable-indev=lavfi --disable-outdevs > configure.txt 2>&1 || { tail -5 configure.txt; tail -40 ffbuild/config.log; exit 1; }
 make -j"$jobs" ffmpeg > make.txt 2>&1 || { tail -40 make.txt; exit 1; }
 cp ffmpeg "$out/ffmpeg"; codesign --force --sign - "$out/ffmpeg"

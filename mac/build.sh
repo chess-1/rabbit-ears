@@ -16,7 +16,8 @@ if [ "$arch" = "$host" ]; then export PATH="$res/runtime/bin:$PATH"; else fetch 
 
 echo "== ffmpeg"
 # made from its own source by engine.sh, because nobody offers a current one that runs on every Mac
-ff="$res/runtime/bin/ffmpeg"; bash "$root/mac/engine.sh" "$arch" "$work/engine"; cp "$work/engine/ffmpeg" "$ff"; cp "$work/engine/license.txt" "$res/ffmpeg-license.txt"
+ff="$res/runtime/bin/ffmpeg"; made="${ENGINES:-none}/$arch"; [ -f "$made/ffmpeg" ] || { made="$work/engine"; bash "$root/mac/engine.sh" "$arch" "$made"; }
+cp "$made/ffmpeg" "$ff"; chmod 755 "$ff"; codesign --verify --strict "$ff"; cp "$made/license.txt" "$res/ffmpeg-license.txt"
 file "$ff"; if otool -L "$ff" | tail -n +2 | grep -vE '^[[:space:]]*(/usr/lib|/System)'; then echo "ffmpeg needs something that is not on every Mac"; exit 1; fi
 grep -aq h264_videotoolbox "$ff" && echo "has the Mac's own video encoder" || echo "WARNING: no videotoolbox"
 
