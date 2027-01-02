@@ -33,11 +33,15 @@ button,.get{display:flex;align-items:center;justify-content:center;min-height:54
 <!--link--><div class="link"><div><p>Scan the code with your iPhone or iPad, or open the link on it.</p><a class="get" href="{{link}}" target="_blank" rel="noopener noreferrer">Get the app</a></div><img src="/app-qr.svg" alt="QR code that opens the link to get the app"></div><!--/link--></section>
 <div id="by"{{by}}>Powered by <img src="/logo.svg" alt="Rabbit Ears"></div>
 </main>
-<!--ask--><script>
+<!--lock--><script>{{lock}}</script>
+<!--/lock--><!--ask--><script>
 const $ = (i) => document.getElementById(i), say = (t) => { $('say').textContent = t || ''; $('say').hidden = !t; };
+// at home the page is not encrypted, so what is typed is scrambled first, with a lock the server gives out once
+const b64 = (a) => btoa(String.fromCharCode(...a)), un64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+async function seal(body) { if (!window.nacl) return body; const k = await (await fetch('/api/key')).json(), mine = nacl.box.keyPair(), nonce = nacl.randomBytes(24); return { n: k.n, pub: b64(mine.publicKey), nonce: b64(nonce), sealed: b64(nacl.box(new TextEncoder().encode(JSON.stringify(body)), nonce, un64(k.box), mine.secretKey)) }; }
 $('f').onsubmit = async (e) => {
   e.preventDefault(); say(''); $('go').disabled = true; $('go').textContent = 'Sending'; let code = 0, error = '';
-  try { const r = await fetch('/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('aName').value, user: $('aUser').value, word: $('aWord').value, email: $('aMail').value }) }); code = r.status; error = (await r.json().catch(() => ({}))).error; } catch {}
+  try { const r = await fetch('/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(await seal({ name: $('aName').value, user: $('aUser').value, word: $('aWord').value, email: $('aMail').value })) }); code = r.status; error = (await r.json().catch(() => ({}))).error; } catch {}
   $('go').disabled = false; $('go').textContent = 'Send request'; if (code !== 200) return say(error || 'Can\'t reach the server. Try again.');
   $('f').reset(); $('ask').hidden = true; $('done').hidden = false; $('doneT').focus();
 };
