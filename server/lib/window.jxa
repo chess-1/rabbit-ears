@@ -1,0 +1,24 @@
+// The console in a window of its own, made by macOS itself, so the Mac app does not have to be built again for it.
+//   osascript -l JavaScript window.jxa <address> <icon>
+// The page asks for things through its title: front, full or close. Each has a number, so the same one can be asked again.
+ObjC.import('Cocoa'); ObjC.import('WebKit');
+function run(argv) {
+  const app = $.NSApplication.sharedApplication; $.NSProcessInfo.processInfo.setProcessName('Rabbit Ears Console'); app.setActivationPolicy(0);
+  const icon = $.NSImage.alloc.initWithContentsOfFile(argv[1]); if (!icon.isNil()) app.setApplicationIconImage(icon);
+  const w = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(0, 0, 1440, 860), 15, 2, false);      // title, close, minimise, resize
+  w.setTitle('Rabbit Ears Console'); w.setReleasedWhenClosed(false); w.setContentMinSize($.NSMakeSize(520, 360)); w.setCollectionBehavior(128); w.setAppearance($.NSAppearance.appearanceNamed('NSAppearanceNameDarkAqua'));
+  w.setBackgroundColor($.NSColor.colorWithSRGBRedGreenBlueAlpha(0.063, 0.086, 0.106, 1)); w.center; w.setFrameAutosaveName('Rabbit Ears Console');      // it comes back where you left it
+  const web = $.WKWebView.alloc.initWithFrameConfiguration(w.contentView.bounds, $.WKWebViewConfiguration.alloc.init); web.setAutoresizingMask(18); w.contentView.addSubview(web);
+  let had = '';
+  ObjC.registerSubclass({ name: 'RabbitEarsConsole', methods: {
+    'windowWillClose:': { types: ['void', ['id']], implementation: () => { app.terminate(null); } },
+    'look:': { types: ['void', ['id']], implementation: () => {
+      const t = ObjC.unwrap(web.title) || ''; if (t === had) return; had = t; const ask = t.split('|')[1];
+      if (ask === 'close') app.terminate(null); else if (ask === 'full') w.toggleFullScreen(null); else if (ask === 'front') { if (w.isMiniaturized) w.deminiaturize(null); w.makeKeyAndOrderFront(null); app.activateIgnoringOtherApps(true); }
+    } }
+  } });
+  const me = $.RabbitEarsConsole.alloc.init; w.setDelegate(me); $.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(0.25, me, 'look:', $(), true);
+  const bar = $.NSMenu.alloc.initWithTitle(''), m = $.NSMenu.alloc.initWithTitle('Console'), top = bar.addItemWithTitleActionKeyEquivalent('', null, ''); top.setSubmenu(m);
+  for (const [name, action, key] of [['Full Screen', 'toggleFullScreen:', 'f'], ['Minimize', 'performMiniaturize:', 'm'], ['Close', 'performClose:', 'w'], ['Quit Console', 'terminate:', 'q']]) m.addItemWithTitleActionKeyEquivalent(name, action, key);
+  app.setMainMenu(bar); web.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(argv[0]))); w.makeKeyAndOrderFront(null); app.activateIgnoringOtherApps(true); app.run;
+}

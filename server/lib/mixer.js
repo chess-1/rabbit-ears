@@ -138,8 +138,8 @@ class Mixer {
   }
   close() { this.closed = true; if (this.music) this.music.close(); this.main.reset(); if (this.camera) this.camera.stop(); try { this.enc.kill('SIGKILL'); this.into.destroy(); } catch {} }
 }
-// The loudest moment of a piece of sound, 0 to 255
-function loudness(b) { let m = 0; for (let i = 0, n = b ? b.length - 1 : 0; i < n; i += 12) { const v = Math.abs(b.readInt16LE(i)); if (v > m) m = v; } return Math.min(255, m >> 7); }
+// The loudest moment of a piece of sound, left and right, 0 to 255 each. In one number: right is the upper half
+function loudness(b) { let l = 0, r = 0; for (let i = 0, n = b ? b.length - 3 : 0; i < n; i += 12) { const x = Math.abs(b.readInt16LE(i)), y = Math.abs(b.readInt16LE(i + 2)); if (x > l) l = x; if (y > r) r = y; } return Math.min(255, l >> 7) | Math.min(255, r >> 7) << 8; }
 // Each small dot is the middle of the four around it, so lines and letters stay calm. Any size to any size
 const maps = new Map();
 function shrink(f, W, H, w = 320, h = 180) {

@@ -1,7 +1,7 @@
 'use strict';
 // Watching from outside. The door (lib/front.js) runs as its own boxed-in program. It can only talk to this file, over a private pipe on this Mac,
 // and this file only ever answers with public channels, to a device whose account is good right now.
-const { fork, spawn, execFile } = require('child_process'), http = require('http'), https = require('https'), fs = require('fs'), path = require('path'), crypto = require('crypto'), net = require('net');
+const { fork, spawn, execFile } = require('child_process'), http = require('http'), https = require('https'), fs = require('fs'), path = require('path'), crypto = require('crypto'), net = require('net'), dns = require('dns').promises;
 const { No } = require('./accounts'), { FFMPEG } = require('./decoder'), { chip } = require('./mixer'), askpage = require('./askpage'), app = require('./apponly'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OPENSSL = fs.existsSync('/usr/bin/openssl') ? '/usr/bin/openssl' : 'openssl';
 const cookie = (req, name) => { for (const p of String(req.headers.cookie || '').split(';')) { const i = p.indexOf('='); if (p.slice(0, i).trim() === name) return p.slice(i + 1).trim(); } return ''; };
 const PASS = '__Host-re', keepPass = (v, age) => `${PASS}=${v}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;
@@ -86,7 +86,8 @@ class Public {
   }
   stop() { this.runs++; this.state_ = 'off'; this.reach = 'unknown'; clearInterval(this.every); const p = this.door; this.door = null; if (p) p.kill('SIGKILL'); if (this.server) { this.server.close(); this.server.closeAllConnections(); } this.server = null; for (const s of this.small.values()) s.close(); this.small.clear(); }
   async mind() { const was = this.ip; await this.findIp(); const c = await this.certificate().catch(() => null); if (c && c.fresh && this.door) this.door.send({ key: c.key, cert: c.cert }); if (this.ip !== was) console.log('The home address changed.'); this.look(); }
-  async findIp() { if (process.env.PUBLIC_IP !== undefined) { this.ip = process.env.PUBLIC_IP; this.ipAt = Date.now(); return; } for (const u of ['https://api.ipify.org', 'https://checkip.amazonaws.com']) { try { const t = (await (await fetch(u, { signal: AbortSignal.timeout(5000), redirect: 'error' })).text()).trim(); if (net.isIP(t)) { this.ip = t; this.ipAt = Date.now(); return; } } catch {} } }
+  async findIp() { await this.askIp(); const n = this.cfg.how === 'name' && this.cfg.name; if (!n || !this.ip || process.env.PUBLIC_IP !== undefined) { this.nameAt = 0; return; } try { const r = new dns.Resolver({ timeout: 4000, tries: 1 }); r.setServers(['1.1.1.1', '8.8.8.8']); const l = this.ip.includes(':') ? await r.resolve6(n) : await r.resolve4(n); this.nameFor = n; this.nameOk = l.includes(this.ip); this.nameAt = Date.now(); } catch { this.nameAt = 0; } }      // a public name server: the one at home may answer with a home address
+  async askIp() { if (process.env.PUBLIC_IP !== undefined) { this.ip = process.env.PUBLIC_IP; this.ipAt = Date.now(); return; } for (const u of ['https://api.ipify.org', 'https://checkip.amazonaws.com']) { try { const t = (await (await fetch(u, { signal: AbortSignal.timeout(5000), redirect: 'error' })).text()).trim(); if (net.isIP(t)) { this.ip = t; this.ipAt = Date.now(); return; } } catch {} } }
   // For Home: with outside viewing off nothing keeps the address up to date, so it is looked up when Home is open, at most every ten minutes
   known() { if (Date.now() - Math.max(this.ipAt || 0, this.asked || 0) > 600000) { this.asked = Date.now(); this.findIp().catch(() => {}); } return this.ip; }
   get host() { return this.cfg.how === 'name' ? this.cfg.name : this.ip; }
