@@ -1,6 +1,6 @@
 // The console in a window of its own, made by macOS itself, so the Mac app does not have to be built again for it.
 //   osascript -l JavaScript window.jxa <address> <icon>
-// The page asks for things through its title: front, full or close. Each has a number, so the same one can be asked again.
+// The page asks for things through its title: front or close. Each has a number, so the same one can be asked again.
 ObjC.import('Cocoa'); ObjC.import('WebKit');
 function run(argv) {
   const app = $.NSApplication.sharedApplication; $.NSProcessInfo.processInfo.setProcessName('Rabbit Ears Console'); app.setActivationPolicy(0);
@@ -14,7 +14,7 @@ function run(argv) {
     'windowWillClose:': { types: ['void', ['id']], implementation: () => { app.terminate(null); } },
     'look:': { types: ['void', ['id']], implementation: () => {
       const t = ObjC.unwrap(web.title) || ''; if (t === had) return; had = t; const ask = t.split('|')[1];
-      if (ask === 'close') app.terminate(null); else if (ask === 'full') w.toggleFullScreen(null); else if (ask === 'front') { if (w.isMiniaturized) w.deminiaturize(null); w.makeKeyAndOrderFront(null); app.activateIgnoringOtherApps(true); }
+      if (ask === 'close') app.terminate(null); else if (ask === 'front') { if (w.isMiniaturized) w.deminiaturize(null); w.makeKeyAndOrderFront(null); app.activateIgnoringOtherApps(true); }
     } }
   } });
   const me = $.RabbitEarsConsole.alloc.init; w.setDelegate(me); $.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(0.25, me, 'look:', $(), true);
