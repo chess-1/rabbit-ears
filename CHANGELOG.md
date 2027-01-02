@@ -1,5 +1,8 @@
 # Changes
 
+## 0.42.2
+- Free space on Home is the same number your Mac shows. Before, it left out the space macOS clears by itself when it is needed
+
 ## 0.42.1
 - In the console, each preview shows Internal and External like the other channels, and says not available for the side it is not for
 - The console's Full screen button is gone. Use the green button of its window
