@@ -12,7 +12,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +37,29 @@ jobs:
         with:
           name: screenshots
           path: build/shots
+  # the same look on Apple silicon. The release does not wait for it, because GitHub is sometimes out of these Macs
+  apple-silicon:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: got
+      - name: Install it, open it, play, quit
+        run: |
+          mkdir -p build/arm64; cp got/Rabbit-Ears.dmg build/Rabbit-Ears-arm64.dmg
+          vol="$(hdiutil attach -nobrowse build/Rabbit-Ears-arm64.dmg | grep -o '/Volumes/.*')"; cp -R "$vol/Rabbit Ears.app" build/arm64/; hdiutil detach "$vol"
+          bash mac/try.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-apple-silicon
+          path: build/shots
   release:
     needs: build
     runs-on: ubuntu-latest
@@ -60,7 +83,7 @@ jobs:
             echo "**Apple silicon (M1 or newer):** Rabbit-Ears.dmg"; echo "**Intel:** Rabbit-Ears-Intel.dmg"; echo
             echo "How to install it is in the [Quickstart](https://github.com/$GH_REPO#quickstart). Once it is open, press Check for updates in Server settings to get the newest version."; echo; echo "## What is new"
             awk -v h="## $v" '$0 == h { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md
-            echo; echo "The app includes [Node.js](https://github.com/nodejs/node) and [FFmpeg](https://ffmpeg.org/download.html) (GPL, built by [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)). Their licenses are inside the app."
+            echo; echo "The app includes [Node.js](https://github.com/nodejs/node) and [FFmpeg](https://ffmpeg.org/download.html) (GPL, made from its own source by [mac/engine.sh](https://github.com/$GH_REPO/blob/main/mac/engine.sh)). Their licenses are inside the app."
             echo; echo "SHA-256:"; echo '```'; (cd dmg && sha256sum *.dmg); echo '```'
           } > notes.md
           if gh release view "v$v" >/dev/null 2>&1; then gh release upload "v$v" dmg/*.dmg --clobber; gh release edit "v$v" --notes-file notes.md
