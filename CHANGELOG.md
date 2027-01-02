@@ -1,5 +1,15 @@
 # Changes
 
+## 0.43.0
+A security update, after a review of the whole app. Nothing to set up.
+- The address for your home only answers devices in your home, and only to names that belong to it
+- An account that may only watch some channels gets the channel preview only when it may watch every channel that has clips in it
+- PIN tries are limited much more, and the PIN is encrypted on its way in a web browser at home too
+- The control room, the console and the web pages can't be shown inside another website
+- Starting over also clears what was being watched and files left from a backup
+- Internet radio, updates, the folder with your settings and the check that proves an app is the real one are all stricter
+
+
 ## 0.42.2
 - Free space on Home is the same number your Mac shows. Before, it left out the space macOS clears by itself when it is needed
 
