@@ -1,0 +1,41 @@
+#!/bin/bash
+# Watches from outside with Apple's own player, the way the iPhone app does, over a connection as shaky as a phone's, and counts how long the picture stands still.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"; mkdir -p /tmp/player
+cat > /tmp/player/play.swift <<'S'
+import AVFoundation
+let item = AVPlayerItem(asset: AVURLAsset(url: URL(string: CommandLine.arguments[1])!)), player = AVPlayer(playerItem: item), secs = Int(CommandLine.arguments[2])!
+player.isMuted = true; player.play(); let t0 = Date(); var last = -1.0, still = 0, first = 0.0, line = "", stops = 0, moving = false
+Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+    let t = player.currentTime().seconds, gone = Date().timeIntervalSince(t0), ahead = (item.loadedTimeRanges.last?.timeRangeValue).map { $0.end.seconds - t } ?? 0
+    if t.isFinite, t > last, last >= 0 { if first == 0 { first = gone }; moving = true; line += "|" } else if first > 0 { still += 1; if moving { stops += 1 }; moving = false; line += "." } else { line += "_" }
+    last = t.isFinite ? t : last
+    if Int(gone * 2) % 10 == 0 { line += String(format: " %.0fs ahead %.1f ", gone, ahead) }
+    if item.status == .failed { print("FAILED", item.error as Any); exit(2) }
+    if gone > Double(secs) { print(line); print(String(format: "first picture after %.1f s, stopped %d times, still for %.1f s of %d", first, stops, Double(still) / 2, secs)); exit(0) }
+}
+RunLoop.main.run()
+S
+swiftc -O -o /tmp/player/play /tmp/player/play.swift 2>/dev/null
+# the go-between, like the one in the app, with a phone's connection: a wait on every request, a narrow road, and now and then nothing at all
+cat > /tmp/player/road.js <<'J'
+const https = require('https'), http = require('http'), fs = require('fs'), os = require('os'), { spawn, execFileSync } = require('child_process'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), [, , dir, name, SECS] = process.argv, B = 18900, d = fs.mkdtempSync(os.tmpdir() + '/road-');
+fs.mkdirSync(d + '/v'); execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=1280x720:r=24:d=200', '-f', 'lavfi', '-i', 'sine=300:d=200', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', d + '/v/one.mp4']);
+const s = spawn('node', [dir + '/server.js'], { env: { ...process.env, NO_OPEN: '1', WATCH_PORT: B, CONTROL_PORT: B + 1, RABBIT_EARS_DATA: d + '/data', RABBIT_EARS_VIDEOS: d + '/v', SCORES_BASE: 'http://127.0.0.1:1', UPDATE_API: 'http://127.0.0.1:1', PUBLIC_IP: '127.0.0.1', PICTURE: '720' }, stdio: ['ignore', 'ignore', 'inherit'] });
+const act = async (type, more = {}) => (await fetch(`http://localhost:${B + 1}/api/action`, { method: 'POST', headers: { 'X-Rabbit-Ears': '1' }, body: JSON.stringify({ type, ...more }) })).json();
+const ask = (path, o = {}) => new Promise((ok, no) => { const r = https.request({ host: '127.0.0.1', port: B + 2, path, method: o.body ? 'POST' : 'GET', rejectUnauthorized: false, headers: { 'User-Agent': 'RabbitEars/1.0 (iPhone)', ...(o.cookie ? { cookie: o.cookie } : {}), ...(o.body ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(o.body) } : {}) } }, (a) => { const b = []; a.on('data', (x) => b.push(x)); a.on('end', () => ok({ code: a.statusCode, h: a.headers, b: Buffer.concat(b) })); }); r.on('error', no); r.end(o.body); });
+(async () => {
+  let bad = 1; try {
+    let x; for (let i = 0; i < 100; i++) { await wait(300); try { x = await (await fetch(`http://localhost:${B + 1}/api/state`)).json(); if (x.videos.length) break; } catch {} } const ch = x.ch;
+    await act('start', { ch }); await act('public', { ch, value: true }); await act('publicSet', { key: 'port', value: B + 2 }); await act('publicOn', { value: true }); await act('acctAdd', { name: 'Tom', user: 'tomb', word: 'harbor-violet-lamp-7', days: 0, devices: 2 });
+    for (let i = 0; i < 80; i++) { await wait(250); try { if ((await ask('/api/up')).code === 200) break; } catch {} } const cookie = (await ask('/api/login', { body: JSON.stringify({ user: 'tomb', word: 'harbor-violet-lamp-7' }) })).h['set-cookie'][0].split(';')[0];
+    let free = 0, t0 = Date.now(); const MBPS = 4, gap = () => { const t = (Date.now() - t0) / 1000 % 15; return t > 9 && t < 12 ? (12 - t) * 1000 : 0; };        // three seconds of nothing in every fifteen
+    http.createServer(async (q, r) => { const a = await ask(q.url, { cookie }).catch(() => null); if (!a) { r.writeHead(502); return r.end(); } const now = Date.now(), at = Math.max(now, free); free = at + a.b.length * 8 / (MBPS * 1000); await wait(free - now + 180 + Math.random() * 120 + gap()); r.writeHead(a.code, { 'Content-Type': a.h['content-type'] || '', 'Content-Length': a.b.length, Connection: 'close' }); r.end(a.b); }).listen(B + 3, '127.0.0.1');
+    await wait(4000); for (const go of ['resting channel', 'again right after']) { t0 = Date.now(); free = 0; const p = spawn('/tmp/player/play', [`http://127.0.0.1:${B + 3}/ch/${ch}/live.m3u8`, SECS], { stdio: 'inherit' }); console.log(`\n${name}, ${go}`); await new Promise((k) => p.on('exit', k)); await wait(1000); } bad = 0;
+  } catch (e) { console.error(e); } finally { s.kill(); await wait(800); fs.rmSync(d, { recursive: true, force: true }); process.exit(bad); }
+})();
+J
+(cd server && npm ci --omit=dev --silent)
+git fetch -q --depth 1 origin tag v0.43.3; rm -rf /tmp/before; git worktree add -q -f /tmp/before v0.43.3; (cd /tmp/before/server && npm ci --omit=dev --silent)
+node /tmp/player/road.js /tmp/before/server "BEFORE, 0.43.3" 45
+node /tmp/player/road.js "$root/server" "NOW" 45
