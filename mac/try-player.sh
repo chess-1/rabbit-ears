@@ -2,6 +2,10 @@
 # Watches from outside with Apple's own player, the way the iPhone app does, over a connection as shaky as a phone's, and counts how long the picture stands still.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"; mkdir -p /tmp/player
+# the engine people have: the one inside the Mac download
+curl -fsSL -o /tmp/player/r.dmg https://github.com/chess-1/rabbit-ears/releases/latest/download/Rabbit-Ears.dmg; hdiutil attach -quiet -nobrowse -mountpoint /tmp/player/dmg /tmp/player/r.dmg
+mkdir -p /tmp/player/bin; for f in $(find -E /tmp/player/dmg -type f -name 'ffmpeg*' -perm +111 | tr ' ' '?'); do cp "$f" /tmp/player/bin/ffmpeg; "/tmp/player/bin/ffmpeg" -version >/dev/null 2>&1 && break; done
+export PATH="/tmp/player/bin:$PATH" FFMPEG=/tmp/player/bin/ffmpeg; ffmpeg -version | head -1
 cat > /tmp/player/play.swift <<'S'
 import AVFoundation
 let item = AVPlayerItem(asset: AVURLAsset(url: URL(string: CommandLine.arguments[1])!)), player = AVPlayer(playerItem: item), secs = Int(CommandLine.arguments[2])!
