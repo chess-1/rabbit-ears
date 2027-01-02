@@ -130,7 +130,7 @@ function original(req, res, f) {
 async function stream(c, res) {
   const cold = c.asleep, t = Date.now(); c.touch(); const f = path.join(c.dir, 'live.m3u8'), end = t + 9000; let gone = false, n = 0; res.on('close', () => { gone = true; });
   while (Date.now() < end && !gone && !c.closed) { try { n = fs.readFileSync(f, 'utf8').split('#EXTINF').length - 1; } catch { n = 0; } if (n > 1) break; c.touch(); await new Promise((r) => setTimeout(r, 40)); }
-  if (cold) console.log(`${new Date().toLocaleString('en-US')}  a resting channel was ready in ${((Date.now() - t) / 1000).toFixed(1)} s`); if (!gone) file(res, f, 'application/vnd.apple.mpegurl', 'no-store');
+  if (cold) console.log(`${new Date().toLocaleString('en-US')}  ${gone ? 'a viewer left before a resting channel was ready, after' : n > 1 ? 'a resting channel was ready in' : 'a resting channel was NOT ready after'} ${((Date.now() - t) / 1000).toFixed(1)} s`); if (!gone) file(res, f, 'application/vnd.apple.mpegurl', 'no-store');
 }
 const others = new Stations();      // other people's, from the list on GitHub
 const crumb = (req, name) => { for (const p of String(req.headers.cookie || '').split(';')) { const i = p.indexOf('='); if (p.slice(0, i).trim() === name) return p.slice(i + 1).trim(); } return ''; };
