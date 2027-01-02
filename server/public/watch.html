@@ -168,9 +168,15 @@ const label = (c, cls = '') => { const s = el('span', { className: 'who ' + cls 
 // ---- locked channels: enter the PIN once, and this device remembers
 let asking = null;
 function ask(c) { asking = c.id; $('pinT').textContent = `${c.name} is locked`; $('pin').value = ''; $('pinS').textContent = ''; if (!$('dPin').open) $('dPin').showModal(); $('pin').focus(); }
+// At home the connection is not encrypted, so the PIN is locked up first, like a password
+const b64 = (a) => btoa(String.fromCharCode(...a)), un64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); let lockJs = null;
+async function seal(body) {
+  if (location.protocol === 'https:') return body; if (!lockJs) lockJs = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/nacl.js'; s.onload = ok; s.onerror = () => { lockJs = null; no(); }; document.head.append(s); });
+  await lockJs; const k = await (await fetch('/api/key')).json(), mine = nacl.box.keyPair(), nonce = nacl.randomBytes(24); return { n: k.n, pub: b64(mine.publicKey), nonce: b64(nonce), sealed: b64(nacl.box(new TextEncoder().encode(JSON.stringify(body)), nonce, un64(k.box), mine.secretKey)) };
+}
 async function tryPin() {
   const id = asking, pin = $('pin').value; if (!/^\d{4}$/.test(pin)) { $('pinS').textContent = 'The PIN is 4 digits.'; return; } $('pinS').textContent = 'Checking';
-  const r = await fetch('/api/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: id, pin }) }).catch(() => null), j = r && await r.json().catch(() => ({}));
+  const r = await fetch('/api/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(await seal({ channel: id, pin })) }).catch(() => null), j = r && await r.json().catch(() => ({}));
   if (!r || !r.ok) { $('pinS').textContent = r ? j.error || 'Try again.' : 'The server is not answering.'; $('pin').value = ''; $('pin').focus(); return; }
   await load(); asking = null; $('dPin').close(); open(id);
 }
