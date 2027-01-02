@@ -234,10 +234,18 @@ const TABS = () => [{ id: 'home', name: 'Home', status: '', fixed: true }, { id:
 const lates = []; let lateWas = 0; setInterval(() => { const n = channels.reduce((a, c) => a + c.mixer.late, 0); lates.push(Math.max(0, n - lateWas)); lateWas = n; if (lates.length > 10) lates.shift(); }, 60000).unref();
 const gb = (n) => n / 1e9 < 10 ? (n / 1e9).toFixed(1) : String(Math.round(n / 1e9));
 const plainName = (c) => S.hide ? `Channel ${own().indexOf(c) + 1}` : c.cfg.name;
+// On Home: is the outside open, and is the address people use still right
+function external(rows) {
+  const ip = outside.known(), P = S.public, o = outside.state(), n = rows.filter((r) => r.ext && (r.status === 'live' || r.status === 'waiting')).length, when = (t) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), l = [];
+  const on = o.state === 'on'; l.push({ id: 'ext', name: !P.on ? 'External service is off' : on ? 'External service is running' : o.state === 'error' ? 'External service has stopped' : 'External service is starting', text: !P.on ? 'Nobody can watch from outside' : on ? `${n} ${n === 1 ? 'channel' : 'channels'} streaming, port ${P.port}${o.reach === 'yes' ? ', answering from outside' : ''}` : o.error || 'One moment', ok: !P.on || o.state !== 'error' && o.reach !== 'other' });
+  if (ip) { const old = Date.now() - outside.ipAt > 25 * 60000; l.push({ id: 'ip', name: ip, text: `Your public IP address, ${old ? 'not checked since' : 'up to date. Checked'} ${when(outside.ipAt)}`, ok: !old }); } else if (P.on) l.push({ name: 'Public IP address not found', text: 'It is looked up again every 10 minutes', ok: false });
+  if (P.on && P.how === 'name' && outside.nameAt && outside.nameFor === P.name) l.push({ name: P.name, text: outside.nameOk ? `Points to your IP address. Checked ${when(outside.nameAt)}` : `Points to another address. Checked ${when(outside.nameAt)}`, ok: outside.nameOk });
+  return l;
+}
 function overview() {
   const now = Date.now(), problems = [], say = (text, more, act, label, plain) => problems.push({ text: S.hide && plain || text, more: S.hide && plain ? '' : more, act, label }), hush = (r, now, next, info) => { if (S.hide) { if (now !== null) r.now = now; if (next !== null) r.next = next; if (info !== undefined) r.info = info; } return r; };   // hush: with names hidden, say only what kind of thing is on
   const rows = channels.map((c) => {
-    const m = c.mixer, r = { id: c.id, name: c.preview ? 'Channel Previews' : plainName(c), status: m.status, spatial: c.spatial, viewers: c.inside, isPublic: !c.preview && S.public.on && isPublic(c), locked: c.cfg.lock.on, now: '', info: '', done: null, next: '', nextInfo: '' }, mins = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} seconds` : s < 3600 ? `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}` : `${Math.floor(s / 3600)} hr ${Math.round(s % 3600 / 60)} min`; };
+    const m = c.mixer, r = { id: c.id, name: c.preview ? 'Channel Previews' : plainName(c), status: m.status, spatial: c.spatial, viewers: c.inside, isPublic: !c.preview && S.public.on && isPublic(c), ext: S.public.on && (c.preview ? !!outer : isPublic(c)), locked: c.cfg.lock.on, now: '', info: '', done: null, next: '', nextInfo: '' }, mins = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} seconds` : s < 3600 ? `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}` : `${Math.floor(s / 3600)} hr ${Math.round(s % 3600 / 60)} min`; };
     if (c.preview) { const a = c.clips.about, k = c.clips, x = k.now; r.now = a ? a.channel ? `${a.title} on ${a.channel}` : a.title : !k.used().length ? 'Waiting for a channel that is on air' : c.asleep ? 'Ready when someone watches' : 'Starting'; if (x && !c.asleep) r.end = now + (x.len - k.n) / fps * 1000; if (x) { r.done = Math.min(1, k.n / x.len); r.info = `${mins((x.len - k.n) / fps * 1000)} left`; } r.next = `Clips from ${k.used().length} ${k.used().length === 1 ? 'channel' : 'channels'}`; const u = m.music; r.nextInfo = u ? `Music: ${u.station.name}` : ''; if (u && u.state === 'error') say(`${u.station.name} is not playing.`, 'Channel Previews has no sound.', { go: 'preview', at: 'sound' }, 'Pick another'); if (S.hide) r.nextInfo = u ? 'Music' : ''; return hush(r, x ? 'Playing' : null, null); }
     const p = c.playlist, bad = c.cfg.plays !== 'pictures' ? p.items.filter((i) => i.bad) : []; if (bad.length) say(`${bad.length === 1 ? 'One video' : bad.length + ' videos'} on ${c.cfg.name} can't be played.`, `${bad.slice(0, 3).map((b) => b.name).join(', ')}${bad.length > 3 ? ' and more' : ''} ${bad.length === 1 ? 'is' : 'are'} skipped.`, { go: c.id }, 'Show it', `${bad.length === 1 ? 'One video' : bad.length + ' videos'} can't be played.`);
     if (c.camera && c.camera.state === 'error') say(`${c.camera.name} has no picture.`, `${c.camera.error || ''} It is the camera for ${c.cfg.name}.`, { type: 'selectCamera', ch: c.id, id: c.cfg.camera }, 'Try again', 'A camera has no picture.');
@@ -261,7 +269,7 @@ function overview() {
   for (const r of rows) r.out = who.filter((x) => x.ch === r.id && !x.home).length;
   return { rows, problems, who, inside: rows.reduce((a, r) => a + r.viewers, 0), outside: rows.reduce((a, r) => a + r.out, 0), accounts: accounts.list.length, hide: S.hide, on: own().filter((c) => c.mixer.status === 'live').length, of: own().length, screens: { mac, lock: macInfo.lock, ...S.night },
     facts: [{ id: 'web', name: 'Watch at ' + here.replace(/^https?:\/\//, ''), text: st === 'bad' ? 'Not answering' : S.webHome !== 'watch' ? 'Only the app can watch, not web browsers' : `Working, ${((n) => n === 1 ? '1 watching' : n + ' watching')(rows.reduce((a, r) => a + r.viewers + r.out, 0))}`, ok: st !== 'bad' },
-      ...(outside.known() ? [{ id: 'ip', name: outside.ip, text: 'Your public IP address', ok: true }] : []),
+      ...external(rows),
       ...(crashes().slice(-1).filter((t) => Date.now() - t < 86400000).map((t) => ({ name: 'Started itself again', text: 'After a problem, ' + new Date(t).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' }), ok: false }))),
       ...(macInfo.power ? [{ name: 'Staying awake', text: macInfo.power === 'plugged' ? 'Plugged in. Leave the lid open.' : 'On battery', ok: macInfo.power === 'plugged' }] : []),
       { name: 'Keeping up', text: late ? `${late.toLocaleString('en-US')} pictures skipped in ten minutes` : 'No skipped pictures', ok: late <= 300 }, { name: `${channels.filter((c) => !c.asleep).length} of ${channels.length} ${channels.length === 1 ? 'channel' : 'channels'} making pictures`, text: 'Channels rest until someone watches', ok: true }, ...(free !== null ? [{ name: `${gb(free)} GB free`, text: 'On the disk with your videos', ok: free > 10e9 }] : []),
@@ -386,6 +394,12 @@ const actions = {
     setTimeout(() => { const all = channels.splice(0); all.forEach((x) => x.close()); try { files.wipe({ videoDir, dataDir, cfg }); } catch (e) { console.error(e); } quit(75); }, 500);
   },
   hide(c, { value }) { S.hide = !!value; },
+  // The console in a window of its own. If it is open already, it comes to the front
+  async consoleWindow() {
+    if (!mac) throw new Refuse('This works on a Mac.'); if (wall.raise()) return; if (consoleAt && Date.now() - consoleAt < 5000) return; consoleAt = Date.now();
+    const p = spawn('/usr/bin/osascript', ['-l', 'JavaScript', path.join(__dirname, 'lib', 'window.jxa'), `http://localhost:${CONTROL}/console?window=1`, pub('icon.png')], { detached: true, stdio: ['ignore', 'ignore', 'pipe'] }); let err = '', gone = false; p.stderr.on('data', (b) => { err = (err + b).slice(-300); }); p.on('error', (e) => { err = e.message; gone = true; }); p.on('exit', () => { gone = true; }); p.unref(); p.stderr.unref();
+    for (let i = 0; i < 20 && !gone; i++) await new Promise((r) => setTimeout(r, 100)); if (gone) { consoleAt = 0; console.error('The console window: ' + err.trim()); throw new Refuse('The console window could not be opened.'); }
+  },
   // watching from outside, and who may
   async publicOn(c, { value }) { S.public.on = !!value; runOuter(); if (value) outside.start(); else outside.stop(); },
   async publicSet(c, { key, value }) {
@@ -458,7 +472,7 @@ const actions = {
 };
 // what can be pressed while the Preview tab is open: its own settings and the server's
 const TEXT = ['between', 'messageOn', 'speed', 'messageAdd', 'messageUse', 'messageRemove', 'tickerOn', 'tickerSpeed', 'sport', 'sportMove', 'lacrosse'];                            // the preview channel has its own message and ticker
-const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'reset', 'hide', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'brandOff', 'brandAlways', 'adsFolder', 'adsPick', 'adsOff', 'publicOn', 'publicSet', 'outPreview', 'acctAdd', 'acctEdit', 'acctWord', 'acctTime', 'acctMost', 'acctOff', 'acctSignOut', 'acctRemove', 'acctPick', 'acctApprove', 'acctDecline', 'acctOutAll', 'acctAsk', 'acctNotice', 'picture', 'address', 'siteOn', 'siteStorage', 'siteExport', 'siteImport', 'siteImportNo', 'siteBack', 'sitePort', 'siteFolder', 'sitePick', 'web', 'homeAuth', 'tvOn', 'tvPin', 'tvEach', 'tvAgain', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
+const FROM_PREVIEW = new Set([...TEXT, 'preview', 'music', 'startAll', 'stopAll', 'reset', 'hide', 'consoleWindow', 'screensOff', 'lockSettings', 'night', 'addChannel', 'addCamera', 'testCamera', 'removeCamera', 'serverName', 'brandOff', 'brandAlways', 'adsFolder', 'adsPick', 'adsOff', 'publicOn', 'publicSet', 'outPreview', 'acctAdd', 'acctEdit', 'acctWord', 'acctTime', 'acctMost', 'acctOff', 'acctSignOut', 'acctRemove', 'acctPick', 'acctApprove', 'acctDecline', 'acctOutAll', 'acctAsk', 'acctNotice', 'picture', 'address', 'siteOn', 'siteStorage', 'siteExport', 'siteImport', 'siteImportNo', 'siteBack', 'sitePort', 'siteFolder', 'sitePick', 'web', 'homeAuth', 'tvOn', 'tvPin', 'tvEach', 'tvAgain', 'findable', 'startOnAir', 'autoCheck', 'updateCheck', 'updateInstall', 'updateFrom', 'updateForgetToken']);
  // How hard the Mac is working, in the log now and then
 function load() {
   const on = channels.filter((c) => c.mixer.status !== 'off'), up = channels.filter((c) => !c.asleep).length, late = channels.reduce((a, c) => a + c.mixer.late, 0), cpu = process.cpuUsage(load.was), secs = (Date.now() - load.at) / 1000, own_ = (cpu.user + cpu.system) / 1e4 / secs; load.was = process.cpuUsage(); load.at = Date.now();
@@ -486,7 +500,7 @@ function live(req, res, id, of) {
   res.on('close', () => clearTimeout(timer)); res.on('error', () => {}); go();
 }
 // The console: every channel at once, in a window of its own
-const wall = new Wall({ channels: () => channels, hidden: () => S.hide, load: () => health.ticks(), sent: () => outside.sent || 0, facts: () => { const o = overview(); return { name: S.name, brand: S.brand || '', hide: S.hide, on: o.on, of: o.of, inside: o.inside, outside: o.outside, late: lates.reduce((a, b) => a + b, 0), rows: o.rows.filter((r) => byId(r.id)).map((r) => ({ ...r, rests: !!(byId(r.id) || {}).asleep })) }; } });
+let consoleAt = 0; const wall = new Wall({ channels: () => channels, hidden: () => S.hide, load: () => health.ticks(), sent: () => outside.sent || 0, facts: () => { const o = overview(); return { name: S.name, brand: S.brand || '', run: RUN, hide: S.hide, on: o.on, of: o.of, inside: o.inside, outside: o.outside, late: lates.reduce((a, b) => a + b, 0), rows: o.rows.filter((r) => byId(r.id)).map((r) => ({ ...r, rests: !!(byId(r.id) || {}).asleep })) }; } });
 const redraw = () => own().forEach((c) => { if (c.playlist && c.playlist.wait) c.playlist.drawCard(); });       // an Up next screen that is showing gets the new logo at once
 const okHosts = new Set([`localhost:${CONTROL}`, `127.0.0.1:${CONTROL}`]);
 const control = http.createServer(async (req, res) => {
@@ -555,7 +569,7 @@ function announce() { if (!mac) return; if (bonjour) bonjour.kill(); bonjour = n
 const fail = (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${e.port} is already in use. Is Rabbit Ears already running?` : e.message); quit(1); };
 control.on('error', fail);
 let closing = false;
-function quit(code = 0) { if (closing) return; closing = true; health.save(); counts.save(); outside.stop(); if (accounts.dirty) accounts.save(); if (outer) outer.close(); channels.forEach((c) => c.close()); if (bonjour) bonjour.kill(); site.close(); drop(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(code); }
+function quit(code = 0) { if (closing) return; closing = true; if (!code) wall.bye(); health.save(); counts.save(); outside.stop(); if (accounts.dirty) accounts.save(); if (outer) outer.close(); channels.forEach((c) => c.close()); if (bonjour) bonjour.kill(); site.close(); drop(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(code); }
 process.on('SIGINT', () => quit()); process.on('SIGTERM', () => quit()); process.on('SIGHUP', () => quit());
 // Something nobody thought of went wrong: write it down, and start again with every channel where it was. Not without end, and not for a new version that never worked: start.sh puts the old one back then
 const crashFile = path.join(dataDir, 'crashes.json'), crashes = () => { try { return JSON.parse(fs.readFileSync(crashFile, 'utf8')).filter(Number.isFinite); } catch { return []; } };
