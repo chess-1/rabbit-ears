@@ -32,6 +32,7 @@ class Mixer {
       '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '160k',
       '-f', 'hls', '-hls_time', '1', '-hls_list_size', '12', '-hls_delete_threshold', '6', '-hls_start_number_source', 'epoch',
       '-hls_flags', 'delete_segments+independent_segments+omit_endlist+temp_file' + (again ? '+append_list+discont_start' : ''), '-hls_segment_filename', path.join(dir, 's%d.ts'), path.join(dir, 'live.m3u8')];
+    const old = again ? null : this.enc; if (old) try { old.kill('SIGKILL'); } catch {}      // never two for one channel
     const p = this.enc = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe', 'pipe'] }), v_ = this.into = p.stdin;
     let err = ''; p.stderr.on('data', (b) => { err = (err + b).slice(-1000); });
     v_.on('error', () => {}); p.stdio[3].on('error', () => {}); p.on('error', (e) => { err = e.message; });
@@ -43,7 +44,7 @@ class Mixer {
   // back: how many pictures to make right away, so a viewer has something to play at once
   wake(back, look) { this.asleep = false; this.looking = !!look; this.clear(); if (!look) this.startEncoder(); this.back = look ? 0 : back; this.warm = performance.now() + 4000; this.burst = 0; }
   // looking: only the console sees it, so pictures are made but no stream. And back, when someone watches
-  stream(on) { if (on !== this.looking) return; this.looking = !on; const p = this.enc; this.enc = null; if (p) try { p.kill('SIGKILL'); this.into.destroy(); } catch {} this.clear(); this.waiting = 0; this.pool = []; if (on) this.startEncoder(); }
+  stream(on) { if (on !== this.looking) return; this.looking = !on; if (this.asleep) return; const p = this.enc; this.enc = null; if (p) try { p.kill('SIGKILL'); this.into.destroy(); } catch {} this.clear(); this.waiting = 0; this.pool = []; if (on) this.startEncoder(); }
   loop() {
     if (this.closed) return;
     const due = Math.floor((performance.now() - this.t0) * this.fps / 1000);
