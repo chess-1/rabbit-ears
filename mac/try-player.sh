@@ -43,12 +43,7 @@ J
 (cd server && npm ci --omit=dev --silent)
 git fetch -q --depth 1 origin tag v0.43.3; rm -rf /tmp/before; git worktree add -q -f /tmp/before v0.43.3; (cd /tmp/before/server && npm ci --omit=dev --silent)
 one() { node /tmp/player/road.js "$1" "$2" 28 "${3:-}" || true; }
-one /tmp/before/server "BEFORE, 0.43.3, slack 1"
-one /tmp/before/server "BEFORE with slack 3" t3
-one "$root/server" "NOW, slack 1" nostart
-one "$root/server" "NOW, slack 2" nostart,t2
-one "$root/server" "NOW, slack 3" nostart,t3
-one "$root/server" "NOW, slack 4" nostart,t4
-one /tmp/before/server "AT HOME BEFORE, slack 1" home
-one "$root/server" "AT HOME, slack 2" home,t2
-one "$root/server" "AT HOME, slack 3" home,t3
+one /tmp/before/server "BEFORE, 0.43.3"
+one "$root/server" "NOW"
+one "$root/server" "NOW, once more"
+one "$root/server" "NOW AT HOME" home
