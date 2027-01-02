@@ -58,6 +58,7 @@ const runs = (px) => px.map(name).filter((n, i, a) => n !== a[i - 1]);
     const s0 = up1 / 10 + 1; check('sound follows the picture', power(r.a, 440, up0 / 10 - 0.6, up0 / 10 - 0.1) > 0.05 && power(r.a, 880, s0, s0 + 2) > 0.05 && power(r.a, 440, s0, s0 + 2) < 0.01, [power(r.a, 440, up0 / 10 - 0.6, up0 / 10 - 0.1), power(r.a, 880, s0, s0 + 2), power(r.a, 440, s0, s0 + 2)].map((x) => x.toFixed(3)).join(' '));
     const clear = async (sec) => { await wait(3500); return (await record(sec, '1160:48')).px.filter((p) => Math.max(...p) > 235 && [...p].sort((a, b) => a - b)[1] < 25).length; };   // the red clip and the camera are one pure color, and the glass of the sign lightens it
     await until((s) => s.program === 'main', 5000); const onVideo = await clear(14); await act('fade'); await until((s) => s.program === 'camera', 5000); const onCamera = await clear(1);
+    const pure = (await record(1, '620:300')).px[0] || []; check('colors come out as they went in', Math.max(...pure) >= 222 && pure.filter((x) => x < 40).length === 2, String(pure));
     check('the LIVE tag is only for a camera', onVideo >= 20 && onCamera === 0, `${onVideo} ${onCamera}`); cam.cut();
     check('camera dropping out brings the videos back', !!await until((s) => s.program === 'main', 9000)); await cam.back();
     check('camera reconnects by itself', !!await until((s) => s.cameraState === 'ready', 15000));
