@@ -15,14 +15,14 @@ button{font:inherit;color:inherit}b{font-weight:600}[hidden]{display:none!import
 :focus-visible{outline:2px solid #9cc7ff;outline-offset:2px}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 32px;min-height:52px}header img{height:38px;max-width:220px;object-fit:contain}h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #clock{font:700 38px/1 BarlowHead,Barlow,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.f b{display:block;font-size:23px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}.f span{color:var(--dim)}.in{color:#8fc0ff}.out{color:#ffb489}.f.bad b{color:#ffc857}
+.g2{display:grid;grid-template-columns:auto auto;gap:0 18px;padding:0 16px;border-left:1px solid #ffffff33}.g2 .cap{grid-column:1/3;font-size:13px;color:var(--dim)}.g2 .f{display:flex;align-items:baseline;gap:6px}.f b{display:block;font-size:23px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}.f span{color:var(--dim)}.in{color:#8fc0ff}.out{color:#ffb489}.f.bad b{color:#ffc857}
 #full{margin-left:auto;min-height:44px;padding:0 18px;border:1px solid #ffffff26;border-radius:22px;background:#ffffff24;font-weight:600;cursor:pointer}#full:hover{background:#ffffff38}
 #say{padding:12px 18px;border-radius:16px;background:#5a4512}
 #wall{flex:1;display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,var(--w,1fr)));justify-content:center;gap:14px;align-content:start}
 .t{min-width:0;padding:10px;display:flex;flex-direction:column;gap:8px;background:#ffffff12;border:1px solid #ffffff26;border-radius:20px;box-shadow:inset 0 1px 0 #ffffff24,0 10px 26px #00000038}
-.l{display:flex;align-items:center;gap:9px}.l>i{flex:none;width:11px;height:11px;border-radius:50%;background:#8b97a1}.cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm{font-size:18px}.st{margin-right:auto;color:var(--dim);white-space:nowrap}.c{white-space:nowrap;font-size:17px;font-variant-numeric:tabular-nums}.c span{font-size:14px;color:var(--dim)}
+.l{display:flex;align-items:center;gap:9px}.l>i{flex:none;width:11px;height:11px;border-radius:50%;background:#8b97a1}.cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm{font-size:18px}.st{margin-right:auto;color:var(--dim);white-space:nowrap}.c{white-space:nowrap;font-variant-numeric:tabular-nums}.c b{font-size:17px}
 .v{display:flex;gap:7px}.p{position:relative;flex:1;min-width:0;border:2px solid #ffffff33;border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:#0b0d10}.p canvas{display:block;width:100%;height:100%}.p p{position:absolute;inset:0;margin:0;padding:12px;display:grid;place-items:center;text-align:center;color:var(--dim)}
-.m{flex:none;width:7px;border-radius:4px;background:#ffffff1f;position:relative;overflow:hidden}.m i{position:absolute;inset:0;background:#3fb68b;transform-origin:bottom;transform:scaleY(0)}
+.ms{flex:none;display:grid;grid-template-columns:7px 7px;grid-template-rows:1fr auto;gap:3px 5px;justify-items:center;font-size:11px;line-height:1;color:var(--dim)}.vw{gap:16px;border-top:1px solid #ffffff1f;padding-top:7px}.vt{color:var(--dim)}.c i{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;border:2px solid #8b97a1}.c.on i{border-color:#3fb68b;background:#3fb68b}.c.no,.c.no b{color:var(--dim);font-weight:400}.c.no b{font-size:15px}.m{width:7px;border-radius:4px;background:#ffffff1f;position:relative;overflow:hidden}.m i{position:absolute;inset:0;background:#3fb68b;transform-origin:bottom;transform:scaleY(0)}
 .w{justify-content:space-between;align-items:baseline;gap:12px}.now{font-size:16px}.left{font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bar{height:5px;border-radius:3px;background:#ffffff33;overflow:hidden}.bar i{display:block;height:5px;background:#f1f3f5;transform-origin:left;transform:scaleX(0)}
 .nx span{color:var(--dim)}.at{color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -31,7 +31,7 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 32px;min-height:52
 </style>
 </head>
 <body>
-<header><h1>Console</h1><img id="logo" src="/logo.svg" alt="Rabbit Ears"><div id="clock"></div><div class="f"><b id="fOn"></b><span>on air</span></div><div class="f"><b class="in" id="fIn"></b><span>internal</span></div><div class="f"><b class="out" id="fOut"></b><span>external</span></div><div class="f"><b id="fMb"></b><span>going out</span></div><div class="f"><b id="fMac"></b><span>Mac working</span></div><div class="f" id="fL"><b id="fLate"></b><span>skipped, 10 min</span></div><button id="full">Full screen</button></header>
+<header><h1>Console</h1><img id="logo" src="/logo.svg" alt="Rabbit Ears"><div id="clock"></div><div class="f"><b id="fOn"></b><span>on air</span></div><div class="g2"><span class="cap">Viewers</span><div class="f"><b class="in" id="fIn"></b><span>Internal</span></div><div class="f"><b class="out" id="fOut"></b><span>External</span></div></div><div class="g2"><span class="cap">Channels streaming</span><div class="f"><b class="in" id="sIn"></b><span>Internal</span></div><div class="f"><b class="out" id="sOut"></b><span>External</span></div></div><div class="f"><b id="fMb"></b><span>going out</span></div><div class="f"><b id="fMac"></b><span>Mac working</span></div><div class="f" id="fL"><b id="fLate"></b><span>skipped, 10 min</span></div><button id="full">Full screen</button></header>
 <div id="say" role="alert" hidden></div>
 <main id="wall" aria-label="Channels"></main>
 <script>
@@ -68,24 +68,27 @@ function draw(t, b) {
 // ---- the tiles
 const el = (n, c, ...k) => { const e = document.createElement(n); if (c) e.className = c; e.append(...k); return e; };
 function tile(slot) {
-  const q = {}, mk = (n, k, c, ...x) => q[k] = el(n, c, ...x), t = { slot, q, line: [], level: 0, shown: 0 };
-  t.el = el('article', 't', el('div', 'l', mk('i', 'dot'), mk('b', 'name', 'cut nm'), mk('span', 'st', 'st'), mk('span', 'c', 'c', mk('b', 'in', 'in'), ' ', el('span', '', 'in'), '\u2002', mk('b', 'out', 'out'), ' ', el('span', '', 'out'))),
-    el('div', 'v', el('div', 'p', mk('canvas', 'cv'), mk('p', 'why')), el('div', 'm', mk('i', 'meter'))),
-    el('div', 'l w', mk('b', 'now', 'cut now'), mk('b', 'left', 'left')), el('div', 'bar', mk('i', 'bar')), el('div', 'l w', mk('span', 'next', 'cut nx', el('span', '', 'Next'), ' ', mk('b', 'nx', '')), mk('span', 'at', 'at')));
+  const q = {}, mk = (n, k, c, ...x) => q[k] = el(n, c, ...x), t = { slot, q, line: [], bars: [] };
+  t.el = el('article', 't', el('div', 'l', mk('i', 'dot'), mk('b', 'name', 'cut nm'), mk('span', 'st', 'st')),
+    el('div', 'v', el('div', 'p', mk('canvas', 'cv'), mk('p', 'why')), el('div', 'ms', el('div', 'm', mk('i', 'mL')), el('div', 'm', mk('i', 'mR')), el('span', '', 'L'), el('span', '', 'R'))),
+    el('div', 'l w', mk('b', 'now', 'cut now'), mk('b', 'left', 'left')), el('div', 'bar', mk('i', 'bar')), el('div', 'l w', mk('span', 'next', 'cut nx', el('span', '', 'Next'), ' ', mk('b', 'nx', '')), mk('span', 'at', 'at')),
+    el('div', 'l vw', el('span', 'vt', 'Viewers'), mk('span', 'sin', 'c', el('i'), 'Internal ', mk('b', 'in', 'in')), mk('span', 'sout', 'c', el('i'), 'External ', mk('b', 'out', 'out'))));
   q.nx.style.fontWeight = 400; q.cv.width = W; q.cv.height = H; t.ctx = q.cv.getContext('2d', { alpha: false }); q.cv.hidden = true; return t;
 }
 const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)), p = (n) => String(n).padStart(2, '0'); return s >= 3600 ? `${Math.floor(s / 3600)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}` : `${Math.floor(s / 60)}:${p(s % 60)}`; };
+let run = '', front = null, asks = 0; const OWN = /[?&]window=1/.test(location.search), ask = (what) => { document.title = `Console|${what}|${++asks}`; };      // OWN: in its own window on the Mac, which listens to the title
 function facts(o) {
+  if (run && run !== o.run) return location.reload(); run = o.run; if (OWN) { if (o.over) return ask('close'); if (front !== null && front !== o.front) ask('front'); front = o.front; }
   F = o; ahead = o.now - Date.now(); const want = o.rows.map((r) => r.slot);
   for (const [k, t] of tiles) if (!want.includes(k)) { t.el.remove(); tiles.delete(k); }
   o.rows.forEach((r, i) => {
     let t = tiles.get(r.slot); if (!t) { t = tile(r.slot); tiles.set(r.slot, t); fit(); } if ($('wall').children[i] !== t.el) $('wall').insertBefore(t.el, $('wall').children[i] || null);
-    const q = t.q; t.r = r; set(q.name, r.name); set(q.st, { live: '', waiting: r.ad ? 'Break' : 'Up next', paused: 'Paused', off: 'Off air' }[r.status]); set(q.in, String(r.viewers)); set(q.out, String(r.out || 0)); set(q.now, r.status === 'waiting' && r.ad ? 'Commercials, then Up next' : r.now);
+    const q = t.q; t.r = r; set(q.name, r.name); set(q.st, { live: '', waiting: r.ad ? 'Break' : 'Up next', paused: 'Paused', off: 'Off air' }[r.status]); const up = r.status === 'live' || r.status === 'waiting', ext = up && r.ext; q.sin.className = 'c' + (up ? ' on' : ' no'); q.sout.className = 'c' + (ext ? ' on' : ' no'); q.sin.title = up ? 'Streaming at home' : 'Not streaming'; q.sout.title = ext ? 'Streaming outside' : 'Not streaming outside'; set(q.in, up ? String(r.viewers) : 'off'); set(q.out, ext ? String(r.out || 0) : up ? 'not public' : 'off'); set(q.now, r.status === 'waiting' && r.ad ? 'Commercials, then Up next' : r.now);
     q.next.hidden = !r.next; set(q.nx, r.next || ''); set(q.at, r.next ? r.nextInfo : ''); const rest = r.id === 'preview' && r.rests && r.status === 'live';
     if (o.hide || rest || r.status === 'off' && !t.got) { q.cv.hidden = true; t.line = []; } set(q.why, o.hide ? 'Names and pictures are hidden' : rest ? 'Resting. It starts when someone watches.' : r.status === 'off' ? 'Off air' : 'Getting the picture'); q.why.hidden = !q.cv.hidden;
   });
   const own = o.brand ? '/brand.png?' + o.brand : '/logo.svg'; if (brand !== own) { brand = own; $('logo').src = own; $('logo').alt = o.brand ? o.name || 'Your station' : 'Rabbit Ears'; }
-  set($('fOn'), `${o.on} of ${o.of}`); set($('fIn'), String(o.inside)); set($('fOut'), String(o.outside)); set($('fMb'), (o.mbps < 10 ? o.mbps.toFixed(o.mbps ? 1 : 0) : Math.round(o.mbps)) + ' Mbps'); set($('fMac'), o.mac === null ? '–' : o.mac + '%'); set($('fLate'), o.late.toLocaleString('en-US')); $('fL').className = 'f' + (o.late > 300 ? ' bad' : ''); tick();
+  set($('fOn'), `${o.on} of ${o.of}`); set($('fIn'), String(o.inside)); set($('fOut'), String(o.outside)); const live = o.rows.filter((r) => r.status === 'live' || r.status === 'waiting'); set($('sIn'), String(live.length)); set($('sOut'), String(live.filter((r) => r.ext).length)); set($('fMb'), (o.mbps < 10 ? o.mbps.toFixed(o.mbps ? 1 : 0) : Math.round(o.mbps)) + ' Mbps'); set($('fMac'), o.mac === null ? '–' : o.mac + '%'); set($('fLate'), o.late.toLocaleString('en-US')); $('fL').className = 'f' + (o.late > 300 ? ' bad' : ''); tick();
 }
 function tick() {
   const now = Date.now() + ahead; set($('clock'), new Date(now).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }));
@@ -95,14 +98,14 @@ setInterval(tick, 250);
 // As many side by side as makes them biggest while all of them fit in the window
 function fit() {
   const n = Math.max(1, tiles.size), e = $('wall'), w = e.clientWidth, h = innerHeight - e.getBoundingClientRect().top - scrollY - 20; let best = 1, wide = 0;
-  for (let c = 1; c <= n; c++) { const rows = Math.ceil(n / c), across = (w - 14 * (c - 1)) / c, down = ((h - 14 * (rows - 1)) / rows - 142) * 16 / 9 + 38, x = Math.min(across, down); if (x > wide) { wide = x; best = c; } }
+  for (let c = 1; c <= n; c++) { const rows = Math.ceil(n / c), across = (w - 14 * (c - 1)) / c, down = ((h - 14 * (rows - 1)) / rows - 176) * 16 / 9 + 50, x = Math.min(across, down); if (x > wide) { wide = x; best = c; } }
   if (wide < 260) { best = Math.max(1, Math.floor((w + 14) / 314)); wide = (w - 14 * (best - 1)) / best; }
   e.style.setProperty('--n', best); e.style.setProperty('--w', Math.floor(wide) + 'px');
 }
 addEventListener('resize', fit);
 
 // ---- the line. Each picture carries the moment it was made, and is shown a tenth of a second later, so they come at an even pace
-const WAIT = 100, free = []; let line = null, lead = 0, heard = 0;
+const WAIT = 100, free = []; let line = null, lead = 0, heard = 0, okAt = Date.now();
 function take(h, b) {
   const n = h.getUint32(0, true); if (n === FACTS) return facts(JSON.parse(new TextDecoder().decode(b))); const t = tiles.get(n); if (!t) return; t.loud = h.getUint32(20, true); if (!b.length) return;
   const at = h.getUint32(16, true), gap = performance.now() - at; if (!lead || gap < lead || gap > lead + 2000) lead = gap; else lead += (gap - lead) * .0005;      // the quickest arrival is the true pace
@@ -113,28 +116,28 @@ function frame() {
   for (const t of tiles.values()) {
     let p = null; while (t.line.length && t.line[0].at <= now) { if (p) { free.push(p.b); stats.passed++; } p = t.line.shift(); }
     if (p) { if (t.q.cv.hidden && !(F && F.hide)) { t.q.cv.hidden = false; t.q.why.hidden = true; } draw(t, p.b); stats.drawn++; if (free.length < 40) free.push(p.b); }
-    const db = t.loud ? 20 * Math.log10(t.loud / 255) : -60, to = Math.max(0, Math.min(1, (db + 42) / 42)); t.level = to > t.level ? to : Math.max(to, t.level - .025); if (Math.abs(t.level - t.shown) > .004 || !t.level && t.shown) { t.shown = t.level; t.q.meter.style.transform = `scaleY(${t.level.toFixed(3)})`; }
+[t.q.mL, t.q.mR].forEach((e, i) => { const m = t.bars[i] ||= { at: 0, shown: 0 }, v = (t.loud || 0) >> i * 8 & 255, to = v ? Math.max(0, Math.min(1, (20 * Math.log10(v / 255) + 42) / 42)) : 0; m.at = Math.max(to, m.at - .025); if (Math.abs(m.at - m.shown) > .004 || !m.at && m.shown) { m.shown = m.at; e.style.transform = `scaleY(${m.at.toFixed(3)})`; } });
   }
 }
 const stats = window.stats = { drawn: 0, passed: 0 };
 async function follow() {
-  if (line) line.abort(); if (document.hidden) { line = null; return; } const me = line = new AbortController(); heard = Date.now(); lead = 0; for (const t of tiles.values()) { t.line = []; t.loud = 0; }
+  if (line) line.abort(); const quiet = document.hidden; if (quiet && !OWN) { line = null; return; } const me = line = new AbortController(); heard = Date.now(); lead = 0; for (const t of tiles.values()) { t.line = []; t.loud = 0; }
   try {
-    const r = await fetch('/api/wall', { signal: me.signal }); if (!r.ok) throw 0; const rd = r.body.getReader(), head = new Uint8Array(HEAD), hv = new DataView(head.buffer); let got = 0, pic = null, at = 0;
+    const r = await fetch('/api/wall' + (OWN ? '?window=1' + (quiet ? '&quiet=1' : '') : ''), { signal: me.signal }); if (!r.ok) throw 0; const rd = r.body.getReader(), head = new Uint8Array(HEAD), hv = new DataView(head.buffer); let got = 0, pic = null, at = 0;
     for (;;) {
-      const { value: v, done } = await rd.read(); if (done || line !== me) break; heard = Date.now(); lost(false); let o = 0;
+      const { value: v, done } = await rd.read(); if (done || line !== me) break; heard = okAt = Date.now(); lost(false); let o = 0;
       while (o < v.length) {
         if (!pic) { const n = Math.min(HEAD - got, v.length - o); head.set(v.subarray(o, o + n), got); got += n; o += n; if (got < HEAD) break; const size = hv.getUint32(12, true); pic = size === W * H * 1.5 && free.pop() || new Uint8Array(size); at = 0; }
         const n = Math.min(pic.length - at, v.length - o); pic.set(v.subarray(o, o + n), at); at += n; o += n; if (at < pic.length) break; take(hv, pic); pic = null; got = 0;
       }
     }
-  } catch {} if (line === me) line = null;
+  } catch (e) { if (!me.signal.aborted) console.error(e); } if (line === me) line = null;
 }
 function lost(on) { if ($('say').hidden !== on) return; $('say').hidden = !on; document.body.classList.toggle('lost', on); set($('say'), on ? 'The server is not answering. Trying again.' : ''); fit(); }
-setInterval(() => { if (document.hidden) return; if (Date.now() - heard > 4000) lost(true); if (!line || Date.now() - heard > 4000) follow(); }, 1000);
+setInterval(() => { if (OWN && Date.now() - okAt > 60000) ask('close'); if (document.hidden && !OWN) return; if (Date.now() - heard > 4000) lost(true); if (!line || Date.now() - heard > 4000) follow(); }, 1000);
 document.addEventListener('visibilitychange', follow);
 const fe = () => document.fullscreenElement || document.webkitFullscreenElement, root = document.documentElement;
-$('full').onclick = () => fe() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+$('full').onclick = () => OWN ? ask('full') : fe() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
 for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { set($('full'), fe() ? 'Leave full screen' : 'Full screen'); fit(); });
 fit(); follow(); requestAnimationFrame(frame);
 </script>
