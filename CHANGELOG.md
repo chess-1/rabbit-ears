@@ -1,5 +1,9 @@
 # Changes
 
+## 0.39.0
+- Console: a button on Home opens every channel at once in a window of its own. Each one has its live picture, a sound meter, who is watching at home and from outside, the time left and what is next. The time left turns yellow in the last minute. Full screen is at the top right
+- The console makes no streams and is not counted as a viewer. A channel nobody is watching shows its video without your message and scores, because those are only drawn when someone watches. Close or hide the window and it all stops
+
 ## 0.38.0
 - At home and Away from home have the same settings now, and each side is on its own. Changing one never changes the other
 - In a web browser, people can watch, only request an account, or do nothing. Pick it for home and for outside. This takes the place of Watch in a web browser and Apps only, which covered both sides at once. What you had is carried over

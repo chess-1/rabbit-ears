@@ -97,6 +97,7 @@ Everything is run from the control room, which only opens on the Mac itself.
 | Mark a channel as adults only | **Channel settings**, Who can watch. This is a label, so add a PIN to keep children out |
 | Use your own name and logo | **Server settings**, General |
 | Ask people to sign in at home too | **Server settings**, At home |
+| See every channel live at once | **Home**, Console |
 | See how many people watch, and which channels they watch most | **Home**, Metrics |
 | Watch a few channels at once on the Mac | **Home**, then click each channel |
 | Let people outside request an account on the web, but watch only in the app | **Server settings**, Away from home, Web browser |
