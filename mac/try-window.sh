@@ -2,6 +2,7 @@
 # Opens the console's window on a Mac with a stand-in for the server, and checks that it is there, comes to the front, and closes when asked.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"; shots=build/shots; mkdir -p $shots
+node -e "const { Space } = require('./server/lib/space'), s = new Space(process.env.HOME), f = require('fs').statfsSync(process.env.HOME); s.ask().then((n) => { console.log('free: macOS says', (n / 1e9).toFixed(1), 'GB, empty now', (f.bavail * f.bsize / 1e9).toFixed(1), 'GB, shown', (s.free / 1e9).toFixed(1)); process.exit(n > 0 ? 0 : 1); })"
 cat > /tmp/stand-in.js <<'J'
 const http = require('http'), fs = require('fs'); let line, front = 0, over = false;
 const tell = () => { if (!line) return; const row = (i) => ({ id: 'c' + i, slot: i, name: 'Channel ' + i, status: 'live', viewers: i, out: 0, ext: i % 2, now: 'Test', info: '', next: 'Another', nextInfo: '9:00 PM', done: .4, end: Date.now() + 9e5 }), j = Buffer.from(JSON.stringify({ run: 'a', now: Date.now(), front, over, on: 4, of: 4, inside: 6, outside: 0, late: 0, mbps: 0, mac: 9, rows: [1, 2, 3, 4].map(row) })), h = Buffer.alloc(24); h.writeUInt32LE(65535); h.writeUInt32LE(j.length, 12); line.write(Buffer.concat([h, j])); };
