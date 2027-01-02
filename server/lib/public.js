@@ -48,16 +48,16 @@ class Public {
     if (p === '/api/login') { const b = await body(); return enter(await accounts.login({ user: String(b.user ?? ''), word: String(b.word ?? ''), from, device: device(req.headers['user-agent']) })); }
     if (p === '/api/swap') { const b = await body(); return enter(accounts.swap({ ticket: b.ticket, id: b.id, from })); }
     if (p === '/api/request') { if (this.cfg.ask === false) return send(res, 403, { error: 'Requests are turned off.' }); const b = await body(); try { await accounts.request({ ...b, from }); } catch (e) { if (!(e instanceof No)) throw e; return send(res, e.code === 429 ? 429 : 400, { error: e.message }); } return send(res, 200, { ok: true }); }
-    const pass = cookie(req, PASS), me = accounts.check(pass); if (p === '/') return this.page(res, me ? 'watch.html' : 'login.html');
+    const pass = cookie(req, PASS), me = accounts.check(pass), may = (id) => accounts.may(me.a, id) && (id !== 'preview' || this.whole(me.a)); if (p === '/') return this.page(res, me ? 'watch.html' : 'login.html');
     if (!me) return send(res, 401, { error: 'Sign in first.', login: true }); if (p === '/api/logout') { accounts.leave(pass); res.setHeader('Set-Cookie', keepPass('', 0)); return send(res, 200, { ok: true }); }
     if (only && p !== '/api/away') return send(res, 403, app.NO);
     if (!post && this.stations.route(send, res, p)) return;
-    if (p === '/api/away') return send(res, 200, { ...this.away(), home: this.home() }); if (p === '/hls.js') return this.hls(res); if (p === '/api/guide') return send(res, 200, { ...this.guide(req, (id) => accounts.may(me.a, id)), notice: this.notice(me.d), me: { name: me.a.name, until: me.a.until || undefined } });
+    if (p === '/api/away') return send(res, 200, { ...this.away(), home: this.home() }); if (p === '/hls.js') return this.hls(res); if (p === '/api/guide') return send(res, 200, { ...this.guide(req, may), notice: this.notice(me.d), me: { name: me.a.name, until: me.a.until || undefined } });
     if (p === '/api/seen') { const b = await body(); if (/^[a-z0-9]{1,20}$/.test(b.id || '')) { me.d.notice = b.id; accounts.dirty = 1; } return send(res, 200, { ok: true }); }
-    if (p === '/api/unlock' || p === '/api/lock') return this.unlock(req, res, p === '/api/lock', `out ${me.a.id}`, (id) => accounts.may(me.a, id));
-    if ((m = /^\/api\/ready\/([a-z0-9]+)$/.exec(p))) { const c = accounts.may(me.a, m[1]) && this.get(m[1]); if (c && this.may(c, req)) { c.touch(); this.stream(c); } return send(res, 200, { ok: true }); }
+    if (p === '/api/unlock' || p === '/api/lock') return this.unlock(req, res, p === '/api/lock', `out ${me.a.id}`, may);
+    if ((m = /^\/api\/ready\/([a-z0-9]+)$/.exec(p))) { const c = may(m[1]) && this.get(m[1]); if (c && this.may(c, req)) { c.touch(); this.stream(c); } return send(res, 200, { ok: true }); }
     if ((m = /^\/ch\/([a-z0-9]+)\/(live\.m3u8|thumb\.jpg|s\d+\.ts)$/.exec(p))) {
-      const c = accounts.may(me.a, m[1]) && this.get(m[1]); if (!c) return send(res, 404, { error: 'Not found' }); if (!this.may(c, req)) return send(res, 403, { error: 'This channel is locked.' });
+      const c = may(m[1]) && this.get(m[1]); if (!c) return send(res, 404, { error: 'Not found' }); if (!this.may(c, req)) return send(res, 403, { error: 'This channel is locked.' });
       if (m[2] === 'thumb.jpg') { const b = await c.thumb().catch(() => null); if (!b) return send(res, 404, { error: 'Not found' }); res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=10' }); return res.end(b); }
       me.d.ch = c.id; me.d.at = Date.now(); c.viewers.set('out ' + me.d.id, Date.now()); this.seen(m[1], 'out ' + me.d.id, 'account ' + me.a.id, false); c.touch(); const dir = this.stream(c);
       if (m[2] !== 'live.m3u8') fs.stat(path.join(dir, m[2]), (e, s) => { if (s) this.sent = (this.sent || 0) + s.size; });
@@ -70,7 +70,7 @@ class Public {
   // the page for asking for an account. With `show` it is the same page, for a look at it in the control room
   askPage(res, show, home) { const { html, rules } = askpage.page(this.pub('request.html'), { name: this.S.name, brand: this.S.brand, ask: (home ? this.S.askHome : this.cfg.ask) !== false, app: this.cfg.app, lock: home ? this.pub('nacl.js') : '' }); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': rules }); res.end(show ? html.replace('<button id="go">Send request', '<button id="go" disabled>Send request') : html); }
   // the page, allowed to run its own script and nothing else
-  page(res, name) { let t; try { t = fs.readFileSync(this.pub(name), 'utf8'); } catch { return this.send(res, 404, { error: 'Not found' }); } const own = [...t.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((x) => `'sha256-${crypto.createHash('sha256').update(x[1]).digest('base64')}'`).join(' '); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': `default-src 'none'; script-src 'self' ${own}; worker-src blob:; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` }); res.end(t); }
+  page(res, name) { let t; try { t = fs.readFileSync(this.pub(name), 'utf8'); } catch { return this.send(res, 404, { error: 'Not found' }); } const own = [...t.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((x) => `'sha256-${crypto.createHash('sha256').update(x[1]).digest('base64')}'`).join(' '); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': `default-src 'none'; script-src 'self' ${own}; object-src 'none'; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` }); res.end(t); }
 
   // ---- opening and closing it
   async start() {

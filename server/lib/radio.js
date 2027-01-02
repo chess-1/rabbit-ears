@@ -13,10 +13,14 @@ async function stations({ kind, name }) {
   const q = (more) => ask('/json/stations/search?' + new URLSearchParams({ ...(kind ? { tag: KINDS[kind][1] } : { name }), hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: '40', ...more }));
   let list = tidy(await q({ countrycode: 'US' })); if (list.length < 8) list = tidy([...list.map((x) => ({ ...x, stationuuid: x.id, state: x.from })), ...await q({})]); list = list.slice(0, 20); saved.set(key, { at: Date.now(), list }); return list;
 }
+// The beginning of an answer, however long it is
+async function few(body, most) { const a = []; let n = 0; for await (const b of body) { a.push(b); if ((n += b.length) >= most) break; } return Buffer.concat(a).toString('utf8').slice(0, most); }
+// A station is someone else's: only plain sound is read from it, by the few readers that takes, and nothing it says can make ffmpeg open anything else
+const ONLY = ['-protocol_whitelist', 'pipe', '-format_whitelist', 'mp3,aac,ogg,flac,mpegts,mov,mp4,wav', '-codec_whitelist', 'mp3,mp3float,aac,aac_fixed,aac_latm,vorbis,opus,libopus,libvorbis,flac,pcm_s16le,mp2,mp2float'];
 // A pasted link can be a small playlist file that points at the real stream.
 async function openStream(url, signal, deep = 0) {
   const r = await fetch(url, { headers: AGENT, signal, redirect: 'follow' }); if (!r.ok || !r.body) throw new Error('The station did not answer.');
-  if (/mpegurl|scpls|x-pls/i.test(r.headers.get('content-type') || '') || /\.(m3u|pls)(\?|$)/i.test(url)) { const t = (await r.text()).slice(0, 20000), m = /https?:\/\/[^\s"']+/i.exec(t); if (deep > 2 || !m || t.includes('#EXT-X')) throw new Error('That link is a kind of stream this can\'t play.'); return openStream(m[0], signal, deep + 1); }
+  if (/mpegurl|scpls|x-pls/i.test(r.headers.get('content-type') || '') || /\.(m3u|pls)(\?|$)/i.test(url)) { const t = await few(r.body, 20000), m = /https?:\/\/[^\s"']+/i.exec(t); if (deep > 2 || !m || t.includes('#EXT-X')) throw new Error('That link is a kind of stream this can\'t play.'); return openStream(m[0], signal, deep + 1); }
   if (/text\/html/i.test(r.headers.get('content-type') || '')) throw new Error('That link is a web page, not a stream.'); return r.body;
 }
 
@@ -32,7 +36,7 @@ class Radio {
     const alive = () => { clearTimeout(this.watch); this.watch = setTimeout(() => again('The station went quiet.'), 15000); }; alive();
     try {
       const body = await openStream(s.url, stop.signal); if (this.job !== mine) return;
-      p = this.p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-map', '0:a:0', '-ac', '2', '-ar', '48000', '-f', 's16le', 'pipe:1'], { stdio: ['pipe', 'pipe', 'ignore'] });
+      p = this.p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', ...ONLY, '-i', 'pipe:0', '-map', '0:a:0', '-ac', '2', '-ar', '48000', '-f', 's16le', 'pipe:1'], { stdio: ['pipe', 'pipe', 'ignore'] });
       p.stdin.on('error', () => {}); p.on('error', (e) => again(e.message)); p.on('close', () => again('The station stopped.'));
       p.stdout.on('data', (b) => { if (this.job !== mine) return; alive(); mine.played = true; this.tries = 0; this.state = 'playing'; this.error = ''; this.buf.push(b); this.len += b.length; while (this.len > 192000 * 20) this.len -= this.buf.shift().length; });   // never fall far behind
       for await (const c of body) { if (this.job !== mine) return; if (!p.stdin.write(c)) await new Promise((ok) => { p.stdin.once('drain', ok); p.once('close', ok); }); } p.stdin.end();

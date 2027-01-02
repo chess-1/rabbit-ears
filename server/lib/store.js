@@ -35,7 +35,7 @@ function read(f) {
   try { return JSON.parse(fs.readFileSync(f, 'utf8')); }
   catch (e) { const keep = f + '.unreadable-' + Date.now(); fs.copyFileSync(f, keep); console.error('Settings could not be read. Starting fresh; a copy is kept at ' + keep); return null; }
 }
-fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 }); fs.mkdirSync(videoDir, { recursive: true });
+fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 }); try { fs.chmodSync(dataDir, 0o700); for (const n of ['settings.json', 'accounts.json']) if (fs.existsSync(path.join(dataDir, n))) fs.chmodSync(path.join(dataDir, n), 0o600); } catch {} fs.mkdirSync(videoDir, { recursive: true });
 let cfg = null, was = null;
 if (fs.existsSync(file)) { const o = read(file); if (o && Array.isArray(o.channels) && o.channels.length) { was = o.server; const d = channel({ space: { on: false, minutes: 30 } }); cfg = { resume: null, ...o, server: { ...server(), ...o.server, site: { ...server().site, ...(o.server || {}).site }, public: { ...server().public, ...(o.server || {}).public, notice: { ...server().public.notice, ...((o.server || {}).public || {}).notice } }, night: { ...server().night, ...(o.server || {}).night }, tv: { ...server().tv, ...(o.server || {}).tv } }, channels: o.channels.map((c) => ({ ...d, ...c, pictures: { ...d.pictures, ...c.pictures }, space: c.space && c.space.on ? { ...d.space, ...c.space } : d.space, lock: { ...d.lock, ...c.lock }, ads: { ...d.ads, ...c.ads }, shuffle: { ...d.shuffle, done: [], ...c.shuffle } })) }; } }
 else if (fs.existsSync(oldFile)) { const o = read(oldFile); if (o) cfg = fromOld(o); }

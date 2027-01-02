@@ -59,7 +59,7 @@ class Updater {
       if (v !== version || !fs.existsSync(path.join(src, 'server.js')) || !fs.existsSync(path.join(src, 'start.sh'))) throw new Problem('The download was not complete. Nothing was changed.');
       fs.rmSync(next, { recursive: true, force: true }); fs.cpSync(src, next, { recursive: true });
       this.step = 'preparing';
-      await run('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], next, 300000).catch((e) => { console.error(e); throw new Problem('The new version\'s parts could not be downloaded. Nothing was changed.'); });
+      await run('npm', ['ci', '--ignore-scripts', '--omit=dev', '--no-audit', '--no-fund'], next, 300000).catch((e) => { console.error(e); throw new Problem('The new version\'s parts could not be downloaded. Nothing was changed.'); });
       await run(process.execPath, ['server.js', '--self-test'], next, 60000).catch((e) => { console.error(e); throw new Problem(`Version ${version} did not pass its check. Nothing was changed.`); });
       this.step = 'restarting'; fs.writeFileSync(path.join(next, '.update-pending'), version);
       const old = APP + '.previous'; fs.rmSync(old, { recursive: true, force: true }); fs.renameSync(APP, old);

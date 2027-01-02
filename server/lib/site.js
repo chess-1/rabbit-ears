@@ -1,7 +1,7 @@
 'use strict';
 // Your own website, served from one folder on its own port. Reading only: nothing outside that folder and no hidden files.
 // With Local site storage on, the site's own rabbit-ears.js gets every request first, so the site can save things. See helper.js.
-const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), { Helper, hasHelper, NAME } = require('./helper');
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), { Helper, hasHelper, NAME } = require('./helper'), { near, known } = require('./near');
 const TYPES = { html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', json: 'application/json', txt: 'text/plain; charset=utf-8', xml: 'application/xml', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', pdf: 'application/pdf', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', wasm: 'application/wasm' };
 const real = (p) => { try { return fs.realpathSync(p); } catch { return null; } };
 const hasIndex = (dir) => { try { return fs.statSync(path.join(dir, 'index.html')).isFile(); } catch { return false; } };
@@ -18,7 +18,7 @@ function find(dir, url) {
   const st = fs.statSync(f); return st.isFile() ? { file: f, size: st.size, time: st.mtime } : null;
 }
 class Site {
-  constructor(run, onSaves) { this.run = run; this.onSaves = onSaves; this.hold = null; this.server = null; this.port = 0; this.dir = ''; this.helper = null; }
+  constructor(run, onSaves, names = () => []) { this.names = names; this.run = run; this.onSaves = onSaves; this.hold = null; this.server = null; this.port = 0; this.dir = ''; this.helper = null; }
   // Local site storage. The file is never opened while this is off.
   store(on) { if (this.helper && (!on || this.helper.dir !== this.dir)) { this.helper.close(); this.helper = null; } if (on && !this.helper) { this.helper = new Helper(this.dir, this.onSaves); if (hasHelper(this.dir)) this.helper.get().catch(() => {}); } }
   // Does something while the site's own file is not running. Anyone using the website waits a moment
@@ -42,7 +42,7 @@ class Site {
     const r = fs.createReadStream(f.file, { start: a, end: z }); r.on('error', () => res.destroy()); res.on('close', () => r.destroy()); r.pipe(res);
   }
   // Opens on a port. The old one keeps going unless the new one works.
-  async open(port) { const s = http.createServer((q, r) => this.handle(q, r)); await new Promise((ok, no) => { s.once('error', no); s.listen(port, ok); }); s.removeAllListeners('error'); s.on('error', () => {}); this.close(); this.server = s; this.port = port; if (this.helper && hasHelper(this.dir)) this.helper.get().catch(() => {}); }
+  async open(port) { const s = http.createServer((q, r) => { if (!known(q.headers.host, this.names())) { r.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Rabbit-Ears-Run': this.run }); return r.end('This server does not know that name. Use the address shown in Rabbit Ears.'); } this.handle(q, r); }); s.on('connection', (k) => { if (!near(k.remoteAddress)) k.destroy(); }); await new Promise((ok, no) => { s.once('error', no); s.listen(port, ok); }); s.removeAllListeners('error'); s.on('error', () => {}); this.close(); this.server = s; this.port = port; if (this.helper && hasHelper(this.dir)) this.helper.get().catch(() => {}); }
   close() { if (this.helper) this.helper.close(); if (this.server) { this.server.close(); this.server.closeAllConnections(); this.server = null; this.port = 0; } }
 }
 module.exports = { Site, hasIndex, hasHelper, tooWide };
