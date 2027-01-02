@@ -1,5 +1,8 @@
 # Changes
 
+## 0.37.0
+- The web from outside can be only for requesting an account: Server settings > Away from home > Web browser. People see your logo, the request form, and where to get the app, with a link and a QR code. No channel, picture or sound is sent to a web browser, even for someone with an account. The apps work as before
+
 ## 0.36.0
 - A new look for the control room, with see-through panels. Accounts and Server settings are at the top beside the logo, and the channels have a row of their own
 - Server settings and Channel settings are pages now, with a menu on the left and one part at a time. Signing in at home is under Server settings > At home
