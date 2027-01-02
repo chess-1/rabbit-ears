@@ -29,10 +29,10 @@ If you have the Mac app, the control room is the app window instead. Closing the
 - **18+:** Channel settings > Who can watch > 18+, for channels for adults only. The guide shows 18+ beside the name. It is a label, so use a lock to keep children out.
 - **Branding:** Server settings > General, for your own name and logo.
 - **Public access:** Server settings > Away from home > Public access lets people with an account watch your public channels from outside. Forward the port it shows to this Mac on your router. Turn on Public channel for each channel to share.
-- **Only requests on the web:** Server settings > Away from home > Web browser. A browser outside gets one page, with the request form and where to get the app, and the server refuses it everything else. Add the link to the app there, from TestFlight or the App Store.
-- **Apps only, no web viewing:** Server settings > At home. Only the Rabbit Ears apps work, at home and from outside. The apps prove what they are with a signature that a browser can't make. Update the apps on every device first.
+- **Web browser:** Server settings > At home, and again under Away from home. In a browser people can watch, only request an account, or do nothing. Each side is on its own. With the last two, the server refuses a browser everything but that one page. The link to get the app goes under General, from TestFlight or the App Store.
+- **Only the apps:** with Only request an account or Nothing, only the Rabbit Ears apps play anything. The apps prove what they are with a signature that a browser can't make. Update the apps on every device first.
 - **Accounts:** a page of its own. Make an account for each person, approve requests, and pick which channels each one sees.
-- **Signing in at home:** Server settings > At home > Ask people to sign in at home. The same accounts work, and each person sees only the channels you pick. Tick Every channel at home for yourself first. Passwords are scrambled on the way, but the rest of the traffic at home is not encrypted. The local website is not part of this.
+- **Signing in at home:** Server settings > At home > Ask people to sign in. The same accounts work, and each person sees only the channels you pick. Tick Every channel at home for yourself first. Passwords are scrambled on the way, but the rest of the traffic at home is not encrypted. The local website is not part of this.
 - **Stations:** at the top right of the guide, other people's stations from the [public list](https://github.com/chess-1/rabbit-ears-stations). [Add yours](../README.md#add-your-server).
 - **Watch:** the address in Server settings, on any device on your network. It opens to the guide.
 
