@@ -13,10 +13,10 @@ const act = async (type, more = {}) => { const r = await fetch(`http://localhost
   const s = spawn('node', [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, APP_KEY: publicKey.export({ type: 'spki', format: 'pem' }), NO_OPEN: '1', WATCH_PORT: W, CONTROL_PORT: C, RABBIT_EARS_DATA: d + '/data', RABBIT_EARS_VIDEOS: d + '/v', SCORES_BASE: 'http://127.0.0.1:1', UPDATE_API: 'http://127.0.0.1:1', IP_LOOKUP: 'http://127.0.0.1:1' }, stdio: ['ignore', 'ignore', 'inherit'] });
   try {
     const ch = (await until(async () => { const x = await state(); return x.ch && x.videos.length && x; }, 12000)).ch; await act('start', { ch }); const list = `/ch/${ch}/live.m3u8`;
-    check('off to begin with, and the web works', (await state()).server.appOnly === false && (await home('/')).t.includes('hls') && (await home(list)).code === 200);
+    check('off to begin with, and the web works', (await state()).server.web === 'watch' && (await home('/')).t.includes('hls') && (await home(list)).code === 200);
     await act('public', { ch, value: true }); await act('publicSet', { key: 'port', value: O }); await act('publicOn', { value: true }); await until(async () => (await out('/api/up')).code === 200, 15000);
     let r = await act('acctAdd', { name: 'Tom Becker', user: 'tomb', word: 'harbor-violet-lamp-7', email: 'tom@example.com', days: 0, devices: 3 }); const me = (await out('/api/login', { body: { user: 'tomb', word: 'harbor-violet-lamp-7' } })).set; check('someone is signed in from outside', me.startsWith('__Host-re=') && (await out('/api/guide', { cookie: me })).code === 200, r.error || me.length);
-    await act('appOnly', { value: true }); check('it is on', (await state()).server.appOnly === true);
+    await act('web', { home: true, value: 'off' }); await act('web', { value: 'off' }); check('it is on', (await state()).server.web === 'off' && (await state()).pub.web === 'off');
     for (const [where, ask, had] of [['home', home, ''], ['outside', out, me]]) {
       const page = await ask('/', { cookie: had }); check(`${where}: the page says to use the app`, page.code === 200 && page.t.includes('Watch in the Rabbit Ears app') && !page.t.includes('hls'));
       const seg = where === 'home' ? '/ch/' + ch + '/s1.ts' : '/ch/' + ch + '/s1.ts', shut = await Promise.all(['/api/guide', '/api/guide?for=tv', list, seg, `/ch/${ch}/thumb.jpg`, `/api/ready/${ch}`, '/api/stations', '/hls.js'].map((p) => ask(p, { cookie: had }))); check(`${where}: nothing else opens`, shut.every((x) => x.code === 403 && x.j.app === true), shut.map((x) => x.code).join());
@@ -27,7 +27,7 @@ const act = async (type, more = {}) => { const r = await fetch(`http://localhost
       if (where === 'outside') check('the app still has to sign in', (await out('/api/guide', { cookie: won.set })).code === 401);
     }
     check('the control room sees no trouble with its own address', await until(async () => { const x = await state(); return x.server.addressState === 'ok'; }, 14000)); check('and plays', (await fetch(`http://localhost:${C}/ch/${ch}/live.m3u8`)).status === 200);
-    await act('appOnly', { value: false }); check('turned off, the web is back', (await home('/')).t.includes('hls') && (await out('/api/guide', { cookie: me })).code === 200);
+    await act('web', { home: true, value: 'watch' }); await act('web', { value: 'watch' }); check('turned off, the web is back', (await home('/')).t.includes('hls') && (await out('/api/guide', { cookie: me })).code === 200);
   } finally { s.kill('SIGKILL'); try { execFileSync('pkill', ['-9', '-f', d]); } catch {} }
   console.log(bad ? `\n${bad} failed` : '\nAll passed'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
