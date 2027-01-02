@@ -1,5 +1,9 @@
 # Changes
 
+## 0.42.1
+- In the console, each preview shows Internal and External like the other channels, and says not available for the side it is not for
+- The console's Full screen button is gone. Use the green button of its window
+
 ## 0.42.0
 - The console shows both previews: what people see at home, and, with the external service on, what people see from outside. They play live there without making a stream
 - On Channel Previews, Clips from is back on the page, right under the switch. The clip's name is no longer above the picture
