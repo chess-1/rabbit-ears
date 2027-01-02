@@ -100,7 +100,7 @@ Everything is run from the control room, which only opens on the Mac itself.
 | See how many people watch, and which channels they watch most | **Home**, Metrics |
 | Watch a few channels at once on the Mac | **Home**, then click each channel |
 | Let people outside request an account on the web, but watch only in the app | **Server settings**, Away from home, Web browser |
-| Let only the app play your channels | **Server settings**, At home, Apps only |
+| Let only the app play your channels | **Server settings**, At home or Away from home, Web browser. Pick Nothing |
 | Choose 720p or 1080p | **Server settings**, General |
 | Get a new version | **Server settings**, Updates and reset. Your videos and settings stay as they are |
 

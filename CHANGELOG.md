@@ -1,5 +1,11 @@
 # Changes
 
+## 0.38.0
+- At home and Away from home have the same settings now, and each side is on its own. Changing one never changes the other
+- In a web browser, people can watch, only request an account, or do nothing. Pick it for home and for outside. This takes the place of Watch in a web browser and Apps only, which covered both sides at once. What you had is carried over
+- Letting people request an account is a switch for each side
+- The link to get the app is under General. Signing in at home is only in Server settings, not in Accounts
+
 ## 0.37.0
 - The web from outside can be only for requesting an account: Server settings > Away from home > Web browser. People see your logo, the request form, and where to get the app, with a link and a QR code. No channel, picture or sound is sent to a web browser, even for someone with an account. The apps work as before
 
