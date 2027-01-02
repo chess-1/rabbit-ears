@@ -42,7 +42,7 @@ If macOS asks to allow local network access, incoming connections or a folder, a
 ## Good to know
 
 - If you ran this when it was called Home Channel, it keeps using your `Home Channel` folders, so nothing is lost.
-- A lock keeps family and guests out of a channel. It is not strong security: the PIN is four digits, and traffic on your home network is not encrypted.
+- A lock keeps family and guests out of a channel. It is not strong security: the PIN is four digits, and video on your home network is not encrypted.
 - Viewers see the picture a few seconds late. The control room does not.
 - Anyone on your home network can watch the channels you have not locked. From outside, people need an account, and see only public channels. The control room only opens on the Mac itself.
 - The server finds the web address by itself and checks that it answers. You can type your own in Server settings. If your router gives the Mac a new address, the server shows the new one; reserve it in UniFi to keep it fixed.

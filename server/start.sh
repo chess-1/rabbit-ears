@@ -17,7 +17,7 @@ main() {
     cd "$app" || exit 1
     if [ ! -d node_modules/hls.js ] || [ ! -d node_modules/canvaskit-wasm ]; then
       echo "Getting ready, first time only..."
-      npm install --omit=dev --no-audit --no-fund || exit 1
+      npm install --ignore-scripts --omit=dev --no-audit --no-fund || exit 1
     fi
     node server.js; local code=$?
     if [ -f "$app/.update-pending" ] && [ $code -ne 75 ] && [ $code -ne 0 ] && [ -d "$app.previous" ]; then
