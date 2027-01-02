@@ -1,5 +1,8 @@
 # Changes
 
+## 0.43.2
+- In the console's window, the pictures keep their shape and fill the space when you resize the window or move it to another monitor. Before, they came out stretched sideways
+
 ## 0.43.1
 - An account that may only watch some channels gets the channel preview again, with clips from every public channel in it. To leave a channel out of the clips, or the preview out of an account, use the same switches as before
 
