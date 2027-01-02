@@ -1,5 +1,11 @@
 # Changes
 
+## 0.41.0
+- The console opens in a window of its own on your Mac, not in the web browser. Move it to any monitor, make it any size or full screen, and it comes back where you left it
+- In the console: left and right sound meters, and Viewers, Internal and External, for each channel. A green dot shows where a channel is streaming. At the top: how many channels stream at home and outside
+- Home shows if the external service is running, and your public IP address with the date and time it was last checked. With a DNS name, it also checks that the name still points to your address
+- Hide names is always first in its row, on the left
+
 ## 0.40.0
 - Channel Previews has Channel settings like the other channels: Basics, Clips, Sound, Between clips and Words on screen. Its own page keeps the switch to turn it on, the pictures, the live message and the sports ticker
 - Under Web browser, Nothing is now called Disabled
