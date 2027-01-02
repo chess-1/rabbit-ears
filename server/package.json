@@ -1,6 +1,6 @@
 {
   "name": "rabbit-ears",
-  "version": "0.43.4",
+  "version": "0.43.5",
   "private": true,
   "description": "Plays your videos and UniFi camera as one live channel on your home network",
   "main": "server.js",
