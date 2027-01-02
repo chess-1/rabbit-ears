@@ -1,0 +1,16 @@
+name: Watching from outside
+# Plays a channel the way the iPhone app does, over a shaky connection. Only when asked, with Run workflow
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: brew install -q ffmpeg
+      - run: bash mac/try-player.sh
