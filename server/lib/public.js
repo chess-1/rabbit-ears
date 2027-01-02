@@ -48,7 +48,7 @@ class Public {
     if (p === '/api/login') { const b = await body(); return enter(await accounts.login({ user: String(b.user ?? ''), word: String(b.word ?? ''), from, device: device(req.headers['user-agent']) })); }
     if (p === '/api/swap') { const b = await body(); return enter(accounts.swap({ ticket: b.ticket, id: b.id, from })); }
     if (p === '/api/request') { if (this.cfg.ask === false) return send(res, 403, { error: 'Requests are turned off.' }); const b = await body(); try { await accounts.request({ ...b, from }); } catch (e) { if (!(e instanceof No)) throw e; return send(res, e.code === 429 ? 429 : 400, { error: e.message }); } return send(res, 200, { ok: true }); }
-    const pass = cookie(req, PASS), me = accounts.check(pass), may = (id) => accounts.may(me.a, id) && (id !== 'preview' || this.whole(me.a)); if (p === '/') return this.page(res, me ? 'watch.html' : 'login.html');
+    const pass = cookie(req, PASS), me = accounts.check(pass), may = (id) => accounts.may(me.a, id); if (p === '/') return this.page(res, me ? 'watch.html' : 'login.html');
     if (!me) return send(res, 401, { error: 'Sign in first.', login: true }); if (p === '/api/logout') { accounts.leave(pass); res.setHeader('Set-Cookie', keepPass('', 0)); return send(res, 200, { ok: true }); }
     if (only && p !== '/api/away') return send(res, 403, app.NO);
     if (!post && this.stations.route(send, res, p)) return;
