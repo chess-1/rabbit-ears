@@ -1,5 +1,9 @@
 # Changes
 
+## 0.43.4
+- After the console had been open, a video program could be left running each time someone watched the preview channel. They added up and slowed every channel down. That no longer happens
+- The log says so when a viewer gives up before a channel is ready
+
 ## 0.43.3
 - A new Mac download with current engines inside: FFmpeg 8.1.4, which plays your videos, and Node 24. Check for updates does not replace those, so download it once from the Releases page and drag it over the app you have. Your channels and settings stay
 - Colors stay exactly as they are with the new video engine
